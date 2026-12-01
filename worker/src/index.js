@@ -5,7 +5,9 @@ import { homeHtml } from './home.js';
 
 const ADMIN_SESSION_HOURS = 12;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I to avoid confusion
-const ROLES = ['Normal', 'Special'];
+// Admin is stored as accounts.admin = 1 (role column stays Special), so the old
+// role check on the table doesn't need changing. Admins can open /dev without the password.
+const ROLES = ['Normal', 'Special', 'Admin'];
 
 // Login rate limits (attempts per window)
 const LIMITS = {
@@ -98,9 +100,26 @@ async function route(request, env) {
   // Public
   if (m === 'POST' && path === '/api/login') return login(request, env);
   if (m === 'GET' && path === '/api/me') return me(request, env);
+  if (m === 'POST' && path === '/api/dev-access') return devAccess(request, env);
   if (m === 'POST' && path === '/api/logout') return logout(request, env);
   if (m === 'GET' && path === '/api/transcript') return transcript(request, env, url);
   if (m === 'GET' && path === '/api/storyboard') return storyboard(request, env, url);
+
+  // Signed-in users: game requests and play stats
+  if (path.startsWith('/api/requests') || path.startsWith('/api/stats')) {
+    await ensureSchema(env);
+    let q;
+    if (m === 'GET' && path === '/api/requests') return listRequests(request, env);
+    if (m === 'POST' && path === '/api/requests') return createRequest(request, env);
+    if ((q = match(path, '/api/requests/:id/vote'))) {
+      if (m === 'POST') return vote(request, env, q.id, true);
+      if (m === 'DELETE') return vote(request, env, q.id, false);
+    }
+    if (m === 'DELETE' && (q = match(path, '/api/requests/:id'))) return deleteOwnRequest(request, env, q.id);
+    if (m === 'GET' && path === '/api/stats') return myStats(request, env);
+    if (m === 'POST' && path === '/api/stats/play') return recordPlay(request, env);
+    if (m === 'POST' && path === '/api/stats/site') return recordSite(request, env);
+  }
 
   // Admin
   if (m === 'POST' && path === '/api/admin/login') return adminLogin(request, env);
@@ -120,6 +139,13 @@ async function route(request, env) {
     if (m === 'GET' && (p = match(path, '/api/admin/accounts/:id/sessions'))) return listSessions(env, p.id);
     if (m === 'DELETE' && (p = match(path, '/api/admin/accounts/:id/sessions'))) return revokeAllSessions(env, p.id);
     if (m === 'DELETE' && (p = match(path, '/api/admin/sessions/:sid'))) return revokeSession(env, p.sid);
+    if (m === 'GET' && (p = match(path, '/api/admin/accounts/:id/stats'))) return accountStats(env, p.id);
+    if (m === 'POST' && (p = match(path, '/api/admin/accounts/:id/level'))) return adminLevel(request, env, p.id);
+    if (m === 'GET' && path === '/api/admin/requests') return adminRequests(env);
+    if ((p = match(path, '/api/admin/requests/:id'))) {
+      if (m === 'PATCH') return adminUpdateRequest(request, env, p.id);
+      if (m === 'DELETE') return adminDeleteRequest(env, p.id);
+    }
   }
 
   if (path === '' || path === '/api') return json({ ok: true, service: 'winedog-api' });
@@ -169,6 +195,7 @@ async function login(request, env) {
 }
 
 async function me(request, env) {
+  await ensureSchema(env);
   const { account, session } = await requireUser(request, env);
   // Update "last seen" at most every 5 minutes to keep writes low.
   const now = nowSec();
@@ -199,7 +226,26 @@ async function requireUser(request, env) {
 }
 
 function publicAccount(a) {
-  return { email: a.email, name: a.name, role: a.role };
+  return { email: a.email, name: a.name, role: roleOf(a) };
+}
+
+function roleOf(a) {
+  return a.admin ? 'Admin' : a.role;
+}
+
+// Signed-in Admin accounts get a dev panel session without typing the admin password.
+async function devAccess(request, env) {
+  await ensureSchema(env);
+  const { account } = await requireUser(request, env);
+  if (!account.admin) throw new HttpError(403, 'Your account does not have the Admin role.');
+  const token = randomToken();
+  const now = nowSec();
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM admin_sessions WHERE expires_at < ?').bind(now),
+    env.DB.prepare('INSERT INTO admin_sessions (token_hash, created_at, expires_at, account_id) VALUES (?, ?, ?, ?)')
+      .bind(await sha256(token), now, now + ADMIN_SESSION_HOURS * 3600, account.id),
+  ]);
+  return json({ token, expiresIn: ADMIN_SESSION_HOURS * 3600, name: account.name || account.email });
 }
 
 // ---------------------------------------------------------------- YouTube storyboards
@@ -407,9 +453,15 @@ async function adminLogin(request, env) {
 async function requireAdmin(request, env) {
   const token = bearer(request);
   if (!token) throw new HttpError(401, 'Admin login required');
-  const row = await env.DB.prepare('SELECT expires_at FROM admin_sessions WHERE token_hash = ?')
+  await ensureSchema(env);
+  const row = await env.DB.prepare('SELECT * FROM admin_sessions WHERE token_hash = ?')
     .bind(await sha256(token)).first();
   if (!row || row.expires_at < nowSec()) throw new HttpError(401, 'Admin login required');
+  // Opened through an Admin account: stop working as soon as that account loses the role or is disabled.
+  if (row.account_id) {
+    const a = await env.DB.prepare('SELECT admin, disabled FROM accounts WHERE id = ?').bind(row.account_id).first();
+    if (!a || !a.admin || a.disabled) throw new HttpError(401, 'Admin login required');
+  }
 }
 
 async function adminLogout(request, env) {
@@ -431,15 +483,17 @@ async function createAccount(request, env) {
   const body = await readJson(request);
   const email = normEmail(body.email);
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(400, 'Enter a valid email.');
-  const role = ROLES.includes(body.role) ? body.role : 'Normal';
+  const pick = ROLES.includes(body.role) ? body.role : 'Normal';
+  const role = pick === 'Admin' ? 'Special' : pick;
+  const admin = pick === 'Admin' ? 1 : 0;
   const code = body.code ? cleanCode(body.code) : await uniqueRandomCode(env);
   await assertCodeFree(env, code);
   const now = nowSec();
   const exists = await env.DB.prepare('SELECT id FROM accounts WHERE email = ?').bind(email).first();
   if (exists) throw new HttpError(409, 'An account with that email already exists.');
   const r = await env.DB.prepare(
-    'INSERT INTO accounts (email, name, role, code, notes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
-  ).bind(email, String(body.name ?? '').trim().slice(0, 100), role, code, String(body.notes ?? '').slice(0, 2000), now, now).run();
+    'INSERT INTO accounts (email, name, role, admin, code, notes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+  ).bind(email, String(body.name ?? '').trim().slice(0, 100), role, admin, code, String(body.notes ?? '').slice(0, 2000), now, now).run();
   const id = r.meta.last_row_id;
 
   let emailResult = null;
@@ -464,8 +518,10 @@ async function updateAccount(request, env, id) {
   if (body.name !== undefined) { sets.push('name = ?'); vals.push(String(body.name).trim().slice(0, 100)); }
   if (body.notes !== undefined) { sets.push('notes = ?'); vals.push(String(body.notes).slice(0, 2000)); }
   if (body.role !== undefined) {
-    if (!ROLES.includes(body.role)) throw new HttpError(400, 'Role must be Normal or Special.');
-    sets.push('role = ?'); vals.push(body.role);
+    if (!ROLES.includes(body.role)) throw new HttpError(400, 'Role must be Normal, Special or Admin.');
+    const admin = body.role === 'Admin' ? 1 : 0;
+    sets.push('role = ?', 'admin = ?'); vals.push(admin ? 'Special' : body.role, admin);
+    if (!admin && account.admin) stmts.push(env.DB.prepare('DELETE FROM admin_sessions WHERE account_id = ?').bind(account.id));
   }
   let logoutAll = false;
   if (body.code !== undefined && body.code !== '') {
@@ -493,6 +549,11 @@ async function deleteAccount(env, id) {
   const account = await getAccount(env, id);
   await env.DB.batch([
     env.DB.prepare('DELETE FROM sessions WHERE account_id = ?').bind(account.id),
+    env.DB.prepare('DELETE FROM game_request_votes WHERE account_id = ?').bind(account.id),
+    env.DB.prepare('DELETE FROM game_request_votes WHERE request_id IN (SELECT id FROM game_requests WHERE account_id = ?)').bind(account.id),
+    env.DB.prepare('DELETE FROM game_requests WHERE account_id = ?').bind(account.id),
+    env.DB.prepare('DELETE FROM game_stats WHERE account_id = ?').bind(account.id),
+    env.DB.prepare('DELETE FROM admin_sessions WHERE account_id = ?').bind(account.id),
     env.DB.prepare('DELETE FROM accounts WHERE id = ?').bind(account.id),
   ]);
   return json({ ok: true });
@@ -526,6 +587,273 @@ async function getAccount(env, id) {
   const a = await env.DB.prepare('SELECT * FROM accounts WHERE id = ?').bind(Number(id)).first();
   if (!a) throw new HttpError(404, 'Account not found.');
   return a;
+}
+
+// ---------------------------------------------------------------- new tables
+// The game request and stats tables are created here the first time they're needed,
+// so nothing has to be run by hand on the database. The same SQL is in schema.sql.
+
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS game_requests (
+     id         INTEGER PRIMARY KEY AUTOINCREMENT,
+     account_id INTEGER NOT NULL,
+     title      TEXT NOT NULL,
+     details    TEXT NOT NULL DEFAULT '',
+     status     TEXT NOT NULL DEFAULT 'open',
+     created_at INTEGER NOT NULL
+   )`,
+  `CREATE TABLE IF NOT EXISTS game_request_votes (
+     request_id INTEGER NOT NULL,
+     account_id INTEGER NOT NULL,
+     created_at INTEGER NOT NULL,
+     PRIMARY KEY (request_id, account_id)
+   )`,
+  `CREATE INDEX IF NOT EXISTS game_request_votes_account ON game_request_votes(account_id)`,
+  `CREATE TABLE IF NOT EXISTS game_stats (
+     account_id      INTEGER NOT NULL,
+     game_path       TEXT NOT NULL,
+     game_name       TEXT NOT NULL DEFAULT '',
+     plays           INTEGER NOT NULL DEFAULT 0,
+     seconds         INTEGER NOT NULL DEFAULT 0,
+     first_played_at INTEGER NOT NULL,
+     last_played_at  INTEGER NOT NULL,
+     PRIMARY KEY (account_id, game_path)
+   )`,
+];
+// New columns on existing tables. SQLite has no "ADD COLUMN IF NOT EXISTS", so a
+// "duplicate column" error just means it was already added.
+const COLUMNS = [
+  'ALTER TABLE accounts ADD COLUMN admin INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE admin_sessions ADD COLUMN account_id INTEGER',
+  'ALTER TABLE accounts ADD COLUMN site_seconds INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE accounts ADD COLUMN level_bonus INTEGER NOT NULL DEFAULT 0',
+];
+let schemaReady = null;
+function ensureSchema(env) {
+  if (!schemaReady) {
+    schemaReady = (async () => {
+      await env.DB.batch(SCHEMA.map((sql) => env.DB.prepare(sql)));
+      for (const sql of COLUMNS) {
+        try { await env.DB.prepare(sql).run(); }
+        catch (e) { if (!/duplicate column/i.test(String(e?.message || e) + String(e?.cause?.message || ''))) throw e; }
+      }
+    })().catch((e) => { schemaReady = null; throw e; });
+  }
+  return schemaReady;
+}
+
+// ---------------------------------------------------------------- game requests
+
+const REQUEST_STATUSES = ['open', 'added', 'declined'];
+const REQUESTS_PER_DAY = 5;
+
+async function listRequests(request, env) {
+  const { account } = await requireUser(request, env);
+  const { results } = await env.DB.prepare(
+    `SELECT r.id, r.title, r.details, r.status, r.created_at, r.account_id = ?1 AS mine,
+            (SELECT COUNT(*) FROM game_request_votes v WHERE v.request_id = r.id) AS votes,
+            EXISTS (SELECT 1 FROM game_request_votes v WHERE v.request_id = r.id AND v.account_id = ?1) AS voted
+       FROM game_requests r
+      ORDER BY (r.status = 'open') DESC, votes DESC, r.created_at DESC
+      LIMIT 300`
+  ).bind(account.id).all();
+  return json({ requests: results.map((r) => ({ ...r, mine: !!r.mine, voted: !!r.voted })) });
+}
+
+async function createRequest(request, env) {
+  const { account } = await requireUser(request, env);
+  const body = await readJson(request);
+  const title = String(body.title ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  const details = String(body.details ?? '').trim().slice(0, 500);
+  if (title.length < 2) throw new HttpError(400, 'Type the name of the game.');
+
+  // Same game already asked for: add a vote to it instead of making a copy.
+  const same = await env.DB.prepare('SELECT id FROM game_requests WHERE title = ? COLLATE NOCASE').bind(title).first();
+  if (same) {
+    await env.DB.prepare('INSERT OR IGNORE INTO game_request_votes (request_id, account_id, created_at) VALUES (?, ?, ?)')
+      .bind(same.id, account.id, nowSec()).run();
+    return json({ ok: true, id: same.id, existed: true });
+  }
+
+  const now = nowSec();
+  const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM game_requests WHERE account_id = ? AND created_at > ?')
+    .bind(account.id, now - 86400).first();
+  if (recent.n >= REQUESTS_PER_DAY) throw new HttpError(429, `You can request up to ${REQUESTS_PER_DAY} games a day. Try again tomorrow.`);
+
+  const r = await env.DB.prepare('INSERT INTO game_requests (account_id, title, details, status, created_at) VALUES (?, ?, ?, ?, ?)')
+    .bind(account.id, title, details, 'open', now).run();
+  const id = r.meta.last_row_id;
+  await env.DB.prepare('INSERT OR IGNORE INTO game_request_votes (request_id, account_id, created_at) VALUES (?, ?, ?)')
+    .bind(id, account.id, now).run();
+  return json({ ok: true, id });
+}
+
+async function vote(request, env, id, on) {
+  const { account } = await requireUser(request, env);
+  const req = await env.DB.prepare('SELECT id FROM game_requests WHERE id = ?').bind(Number(id)).first();
+  if (!req) throw new HttpError(404, 'That request was removed.');
+  if (on) {
+    await env.DB.prepare('INSERT OR IGNORE INTO game_request_votes (request_id, account_id, created_at) VALUES (?, ?, ?)')
+      .bind(req.id, account.id, nowSec()).run();
+  } else {
+    await env.DB.prepare('DELETE FROM game_request_votes WHERE request_id = ? AND account_id = ?').bind(req.id, account.id).run();
+  }
+  return json({ ok: true });
+}
+
+async function deleteOwnRequest(request, env, id) {
+  const { account } = await requireUser(request, env);
+  const req = await env.DB.prepare('SELECT id, account_id FROM game_requests WHERE id = ?').bind(Number(id)).first();
+  if (!req) throw new HttpError(404, 'That request was already removed.');
+  if (req.account_id !== account.id) throw new HttpError(403, 'You can only remove your own requests.');
+  await deleteRequestRows(env, req.id);
+  return json({ ok: true });
+}
+
+function deleteRequestRows(env, id) {
+  return env.DB.batch([
+    env.DB.prepare('DELETE FROM game_request_votes WHERE request_id = ?').bind(id),
+    env.DB.prepare('DELETE FROM game_requests WHERE id = ?').bind(id),
+  ]);
+}
+
+async function adminRequests(env) {
+  const [reqs, votes] = await env.DB.batch([
+    env.DB.prepare(
+      `SELECT r.*, a.name AS by_name, a.email AS by_email
+         FROM game_requests r LEFT JOIN accounts a ON a.id = r.account_id
+        ORDER BY r.created_at DESC`
+    ),
+    env.DB.prepare(
+      `SELECT v.request_id, v.account_id, v.created_at, a.name, a.email
+         FROM game_request_votes v LEFT JOIN accounts a ON a.id = v.account_id
+        ORDER BY v.created_at`
+    ),
+  ]);
+  const byReq = new Map();
+  for (const v of votes.results) {
+    if (!byReq.has(v.request_id)) byReq.set(v.request_id, []);
+    byReq.get(v.request_id).push({ id: v.account_id, name: v.name || '', email: v.email || '', at: v.created_at });
+  }
+  const requests = reqs.results.map((r) => ({ ...r, voters: byReq.get(r.id) || [] }));
+  requests.sort((a, b) => (b.status === 'open') - (a.status === 'open') || b.voters.length - a.voters.length || b.created_at - a.created_at);
+  return json({ requests });
+}
+
+async function adminUpdateRequest(request, env, id) {
+  const body = await readJson(request);
+  if (!REQUEST_STATUSES.includes(body.status)) throw new HttpError(400, 'Status must be open, added or declined.');
+  const r = await env.DB.prepare('UPDATE game_requests SET status = ? WHERE id = ?').bind(body.status, Number(id)).run();
+  if (!r.meta.changes) throw new HttpError(404, 'Request not found.');
+  return json({ ok: true });
+}
+
+async function adminDeleteRequest(env, id) {
+  await deleteRequestRows(env, Number(id));
+  return json({ ok: true });
+}
+
+// ---------------------------------------------------------------- play stats
+// The games page sends a small update about once a minute while a game is open.
+// Each update adds the seconds played since the last one.
+
+const MAX_SECONDS_PER_UPDATE = 120;
+
+async function recordPlay(request, env) {
+  const { account } = await requireUser(request, env);
+  const body = await readJson(request);
+  const path = String(body.path ?? '').trim().slice(0, 200);
+  const name = String(body.name ?? '').trim().slice(0, 120) || path;
+  if (!path) throw new HttpError(400, 'Missing game.');
+  const seconds = Math.max(0, Math.min(MAX_SECONDS_PER_UPDATE, Math.round(Number(body.seconds) || 0)));
+  const start = body.start ? 1 : 0;
+  if (!start && !seconds) return json({ ok: true });
+  const now = nowSec();
+  await env.DB.prepare(
+    `INSERT INTO game_stats (account_id, game_path, game_name, plays, seconds, first_played_at, last_played_at)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)
+     ON CONFLICT(account_id, game_path) DO UPDATE SET
+       game_name = ?3, plays = plays + ?4, seconds = seconds + ?5, last_played_at = ?6`
+  ).bind(account.id, path, name, start, seconds, now).run();
+  return json({ ok: true });
+}
+
+// Time on the site (any tab, while the page is visible). Sent about once a minute.
+async function recordSite(request, env) {
+  const { account } = await requireUser(request, env);
+  const body = await readJson(request);
+  const seconds = Math.max(0, Math.min(MAX_SECONDS_PER_UPDATE, Math.round(Number(body.seconds) || 0)));
+  if (seconds) await env.DB.prepare('UPDATE accounts SET site_seconds = site_seconds + ? WHERE id = ?').bind(seconds, account.id).run();
+  return json({ ok: true });
+}
+
+// Levels: start at 1 and go up one for every 5 minutes on the site.
+// Admins can add, take away or set levels; that is kept as level_bonus.
+const LEVEL_SECONDS = 300;
+const MAX_LEVEL = 1000000;
+
+function earnedLevel(a) {
+  return 1 + Math.floor((a.site_seconds || 0) / LEVEL_SECONDS);
+}
+
+function levelFor(a) {
+  const into = (a.site_seconds || 0) % LEVEL_SECONDS;
+  return {
+    level: Math.max(1, earnedLevel(a) + (a.level_bonus || 0)),
+    progress: into / LEVEL_SECONDS,
+    nextInMinutes: Math.ceil((LEVEL_SECONDS - into) / 60),
+  };
+}
+
+async function adminLevel(request, env, id) {
+  const a = await getAccount(env, id);
+  const body = await readJson(request);
+  const amount = Math.round(Number(body.amount));
+  if (!Number.isFinite(amount) || amount < 0 || amount > MAX_LEVEL) throw new HttpError(400, 'Enter a level number.');
+  const current = levelFor(a).level;
+  let target;
+  if (body.action === 'add') target = current + amount;
+  else if (body.action === 'subtract') target = current - amount;
+  else if (body.action === 'set') target = amount;
+  else throw new HttpError(400, 'Action must be add, subtract or set.');
+  target = Math.max(1, Math.min(MAX_LEVEL, target));
+  await env.DB.prepare('UPDATE accounts SET level_bonus = ? WHERE id = ?').bind(target - earnedLevel(a), a.id).run();
+  return json({ ok: true, level: target });
+}
+
+function profileOf(a) {
+  return {
+    name: (a.name || '').trim() || String(a.email || '').split('@')[0],
+    role: roleOf(a),
+    siteSeconds: a.site_seconds || 0,
+    memberSince: a.created_at,
+    ...levelFor(a),
+  };
+}
+
+async function statsFor(env, accountId) {
+  const { results } = await env.DB.prepare(
+    `SELECT game_path AS path, game_name AS name, plays, seconds, first_played_at, last_played_at
+       FROM game_stats WHERE account_id = ? ORDER BY seconds DESC, plays DESC`
+  ).bind(accountId).all();
+  const totals = results.reduce((t, g) => ({ games: t.games + 1, plays: t.plays + g.plays, seconds: t.seconds + g.seconds }),
+    { games: 0, plays: 0, seconds: 0 });
+  const since = results.reduce((m, g) => Math.min(m, g.first_played_at), Infinity);
+  totals.since = Number.isFinite(since) ? since : null;
+  return { totals, games: results };
+}
+
+async function myStats(request, env) {
+  const { account } = await requireUser(request, env);
+  const stats = await statsFor(env, account.id);
+  const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM game_requests WHERE account_id = ?').bind(account.id).first();
+  const v = await env.DB.prepare('SELECT COUNT(*) AS n FROM game_request_votes WHERE account_id = ?').bind(account.id).first();
+  return json({ ...stats, requests: n, votes: v.n, profile: profileOf(account) });
+}
+
+async function accountStats(env, id) {
+  const account = await getAccount(env, id);
+  return json({ ...(await statsFor(env, account.id)), profile: profileOf(account) });
 }
 
 // ---------------------------------------------------------------- email

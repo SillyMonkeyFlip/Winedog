@@ -122,6 +122,59 @@
     return loading;
   }
 
+  // ---------------------------------------------------------------- play time
+  // Counts time while a game is open and the page is visible, and saves it to the
+  // account about once a minute (see /api/stats/play on the Worker).
+
+  const track = { game: null, unsent: 0, lastTick: 0, timer: null, flushTimer: null };
+
+  function tick() {
+    const now = Date.now();
+    if (track.game && track.lastTick && document.visibilityState === 'visible') {
+      track.unsent += Math.min(now - track.lastTick, 20000) / 1000;
+    }
+    track.lastTick = now;
+  }
+
+  function sendPlay(body, keepalive) {
+    if (!window.WDApi) return;
+    window.WDApi('/api/stats/play', { method: 'POST', body: JSON.stringify(body), keepalive }).catch(() => {});
+  }
+
+  function flushPlay(keepalive = false) {
+    tick();
+    const g = track.game;
+    const secs = Math.floor(track.unsent);
+    if (!g || secs < 1) return;
+    track.unsent -= secs;
+    // The server takes at most 120 seconds per update, so split bigger amounts.
+    for (let left = secs; left > 0; left -= 120) sendPlay({ path: g.path, name: g.name, seconds: Math.min(120, left) }, keepalive);
+  }
+
+  function startTracking(g) {
+    stopTracking();
+    track.game = g;
+    track.unsent = 0;
+    track.lastTick = Date.now();
+    sendPlay({ path: g.path, name: g.name, start: true });
+    track.timer = setInterval(tick, 5000);
+    track.flushTimer = setInterval(() => flushPlay(), 60000);
+  }
+
+  function stopTracking(keepalive = false) {
+    if (!track.game) return;
+    flushPlay(keepalive);
+    clearInterval(track.timer);
+    clearInterval(track.flushTimer);
+    track.game = null;
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushPlay(true);
+    else track.lastTick = Date.now();
+  });
+  window.addEventListener('pagehide', () => flushPlay(true));
+
   // ---------------------------------------------------------------- player
 
   function sendMute() {
@@ -164,9 +217,11 @@
     const frame = $('game-frame');
     frame.src = gameUrl(g);
     frame.focus();
+    startTracking(g);
   }
 
   function stopGame() {
+    stopTracking();
     current = null;
     const frame = $('game-frame');
     if (frame.getAttribute('src')) frame.src = 'about:blank';
@@ -208,8 +263,8 @@
   // ---------------------------------------------------------------- routing
 
   function show(view) {
-    for (const id of ['view-home', 'view-games', 'view-player', 'view-settings', 'view-videos', 'view-maps']) $(id).hidden = id !== view;
-    const tab = { 'view-home': 'home', 'view-settings': 'settings', 'view-videos': 'videos', 'view-maps': 'maps' }[view] || 'games';
+    for (const id of ['view-home', 'view-games', 'view-player', 'view-settings', 'view-videos', 'view-maps', 'view-requests', 'view-stats']) $(id).hidden = id !== view;
+    const tab = { 'view-home': 'home', 'view-settings': 'settings', 'view-videos': 'videos', 'view-maps': 'maps', 'view-requests': 'requests', 'view-stats': 'profile' }[view] || 'games';
     if (view !== 'view-videos') window.WDVideos?.pause();
     document.querySelectorAll('.rail .tab[data-tab]').forEach((t) => t.classList.toggle('active', t.dataset.tab === tab));
   }
@@ -235,6 +290,12 @@
     } else if (h === 'videos') {
       show('view-videos');
       window.WDVideos?.show();
+    } else if (h === 'requests') {
+      show('view-requests');
+      window.WDRequests?.show();
+    } else if (h === 'profile' || h === 'stats') {
+      show('view-stats');
+      window.WDStats?.show();
     } else if (h === 'settings') {
       show('view-settings');
       window.WDSettingsPage?.render();

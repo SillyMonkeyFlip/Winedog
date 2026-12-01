@@ -107,6 +107,19 @@ You can change the sender in `wrangler.toml` (`EMAIL_FROM`), then run `npm run d
 
 The admin sign-in lasts 12 hours on a device.
 
+- **Admin role:** give an account the **Admin** role (Edit → Role). While signed in to WineDog, that
+  person sees a **Dev panel** button on the home page and opens `/dev` with no password. Taking the
+  role away or disabling the account closes their dev panel straight away. The password still works too.
+- **Levels:** everyone goes up one level for every 5 minutes on the site. Click a name, then use
+  **Add**, **Subtract** or **Set** next to Level to change it.
+- **Game requests:** people ask for games on the **Requests** tab and vote. The dev panel lists every
+  request with the names of everyone who voted, and lets you mark them added, not adding, or delete them.
+- **Profile:** the **Profile** tab shows name, role, level, total time on the site and games played.
+  It's all saved on the account (in the D1 database), not just on the device.
+
+The new database tables and columns are created by the Worker itself the first time they're needed,
+so nothing has to be run by hand after pushing.
+
 ## Games on public or school wifi
 
 Many games load their files from other sites (mostly `cdn.jsdelivr.net`), which public and school

@@ -32,6 +32,9 @@
     return data;
   }
 
+  // Other tabs (requests, stats, game time) use the same signed-in connection.
+  window.WDApi = api;
+
   function showLogin() {
     $('home').hidden = true;
     $('login').hidden = false;
@@ -41,6 +44,41 @@
   // Extras (greeting, clock, games, intro) must never stop someone from getting in.
   const safely = (fn) => { try { fn(); } catch (e) { console.error(e); } };
 
+  // Time on the site, saved to the account for the Profile page and level.
+  const site = { unsent: 0, last: 0, timer: null, flusher: null };
+  function siteTick() {
+    const now = Date.now();
+    if (site.last && document.visibilityState === 'visible') site.unsent += Math.min(now - site.last, 20000) / 1000;
+    site.last = now;
+  }
+  function siteFlush(keepalive = false) {
+    if (!site.timer) return;
+    siteTick();
+    const secs = Math.min(120, Math.floor(site.unsent));
+    if (secs < 1) return;
+    site.unsent -= secs;
+    api('/api/stats/site', { method: 'POST', body: JSON.stringify({ seconds: secs }), keepalive }).catch(() => {});
+  }
+  function siteStart() {
+    siteStop();
+    site.unsent = 0;
+    site.last = Date.now();
+    site.timer = setInterval(siteTick, 5000);
+    site.flusher = setInterval(() => siteFlush(), 60000);
+  }
+  function siteStop() {
+    if (!site.timer) return;
+    siteFlush();
+    clearInterval(site.timer);
+    clearInterval(site.flusher);
+    site.timer = null;
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') siteFlush(true);
+    else site.last = Date.now();
+  });
+  window.addEventListener('pagehide', () => siteFlush(true));
+
   function showHome(data) {
     $('login').hidden = true;
     $('home-content').innerHTML = data.home; // HTML from our own Worker
@@ -48,6 +86,7 @@
     safely(() => showGreeting(data.account));
     safely(startClock);
     safely(() => window.WineDogGames?.start());
+    safely(siteStart);
   }
 
   function errorText(e, fallback) {
@@ -146,6 +185,7 @@
   });
 
   $('logout').addEventListener('click', async () => {
+    siteStop();
     try { await api('/api/logout', { method: 'POST' }); } catch {}
     store.remove(KEY);
     clearInterval(clockTimer);

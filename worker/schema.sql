@@ -40,3 +40,39 @@ CREATE TABLE IF NOT EXISTS rate_limits (
 
 -- Codes are used on their own to sign in, so each one must be unique.
 CREATE UNIQUE INDEX IF NOT EXISTS accounts_code ON accounts(code);
+
+-- Game requests and play stats. The Worker also creates these by itself the first
+-- time they're used, so running this file again is optional.
+CREATE TABLE IF NOT EXISTS game_requests (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  account_id INTEGER NOT NULL,
+  title      TEXT NOT NULL,
+  details    TEXT NOT NULL DEFAULT '',
+  status     TEXT NOT NULL DEFAULT 'open',
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS game_request_votes (
+  request_id INTEGER NOT NULL,
+  account_id INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (request_id, account_id)
+);
+CREATE INDEX IF NOT EXISTS game_request_votes_account ON game_request_votes(account_id);
+
+CREATE TABLE IF NOT EXISTS game_stats (
+  account_id      INTEGER NOT NULL,
+  game_path       TEXT NOT NULL,
+  game_name       TEXT NOT NULL DEFAULT '',
+  plays           INTEGER NOT NULL DEFAULT 0,
+  seconds         INTEGER NOT NULL DEFAULT 0,
+  first_played_at INTEGER NOT NULL,
+  last_played_at  INTEGER NOT NULL,
+  PRIMARY KEY (account_id, game_path)
+);
+
+-- Added later (the Worker adds these columns by itself too):
+-- ALTER TABLE accounts ADD COLUMN admin INTEGER NOT NULL DEFAULT 0;         -- 1 = Admin role, can open /dev without the password
+-- ALTER TABLE accounts ADD COLUMN site_seconds INTEGER NOT NULL DEFAULT 0;  -- time on the site, for the profile page and level
+-- ALTER TABLE accounts ADD COLUMN level_bonus INTEGER NOT NULL DEFAULT 0;   -- levels added or taken away by an admin
+-- ALTER TABLE admin_sessions ADD COLUMN account_id INTEGER;                 -- dev panel sessions opened by an Admin account

@@ -26,7 +26,7 @@
     const data = await res.json().catch(() => ({}));
     if (res.status === 401 && path !== '/api/admin/login') {
       localStorage.removeItem(KEY);
-      showLogin();
+      reauth();
     }
     if (!res.ok) throw Object.assign(new Error(data.error || 'Something went wrong.'), { status: res.status });
     return data;
@@ -101,6 +101,7 @@
     emailConfigured = data.emailConfigured;
     $('email-banner').hidden = emailConfigured;
     render();
+    loadRequests();
   }
 
   function render() {
@@ -110,7 +111,7 @@
     $('empty').hidden = accounts.length > 0;
     for (const a of accounts) {
       const tags = el('div', {},
-        el('span', { class: 'tag' + (a.role === 'Special' ? ' special' : ''), textContent: a.role }),
+        el('span', { class: 'tag' + (a.admin ? ' admin' : a.role === 'Special' ? ' special' : ''), textContent: roleOf(a) }),
         a.disabled ? el('span', { class: 'tag off', textContent: 'Disabled', style: 'margin-left:6px' }) : null,
       );
       rows.append(el('tr', {},
@@ -124,6 +125,10 @@
       const fresh = accounts.find((x) => x.id === detailsFor.id);
       if (fresh) openDetails(fresh); else $('details').close();
     }
+  }
+
+  function roleOf(a) {
+    return a.admin ? 'Admin' : a.role;
   }
 
   function displayName(a) {
@@ -142,15 +147,23 @@
       showBtn.textContent = showing ? 'Show' : 'Hide';
     } });
     const row = (k, v) => [el('div', { class: 'k', textContent: k }), el('div', { class: 'v' }, v)];
+    const statsBox = el('div', { class: 'muted', textContent: 'Loading…' });
+    const levelNow = el('b', { textContent: '…' });
+    const levelInput = el('input', { type: 'number', min: '0', value: '1', class: 'level-input', title: 'Number of levels' });
+    const levelBtn = (label, action) => el('button', { type: 'button', class: 'small', textContent: label, onclick: () => changeLevel(a, action, levelInput.value) });
+    const levelBox = el('div', { class: 'level-edit' }, levelNow, levelInput, levelBtn('Add', 'add'), levelBtn('Subtract', 'subtract'), levelBtn('Set', 'set'));
     $('d-body').replaceChildren(
       ...row('Email', a.email),
-      ...row('Role', a.role + (a.disabled ? ' (disabled)' : '')),
+      ...row('Role', roleOf(a) + (a.disabled ? ' (disabled)' : '')),
       ...row('Code', el('div', { class: 'secret' }, codeEl, showBtn)),
       ...row('Last login', a.last_login_at ? full(a.last_login_at) : 'Never'),
       ...row('Code last emailed', a.code_sent_at ? full(a.code_sent_at) : 'Never'),
       ...row('Sessions', el('button', { class: 'small', textContent: String(a.session_count), onclick: () => openSessions(a) })),
       ...row('Notes', el('div', { class: 'notes', textContent: a.notes || '—' })),
+      ...row('Level', levelBox),
+      ...row('Play stats', statsBox),
     );
+    loadStats(a, statsBox);
     $('d-actions').replaceChildren(
       el('button', { class: 'small', textContent: 'Email code', onclick: () => sendEmail(a) }),
       el('button', { class: 'small', textContent: 'Edit', onclick: () => { $('details').close(); openEdit(a); } }),
@@ -160,6 +173,105 @@
     );
     if (!$('details').open) $('details').showModal();
   }
+
+  function dur(sec) {
+    sec = Math.round(sec || 0);
+    if (sec < 60) return sec + 's';
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    return h ? `${h}h ${m}m` : `${m}m`;
+  }
+
+  async function loadStats(a, box) {
+    try {
+      const s = await api(`/api/admin/accounts/${a.id}/stats`);
+      if (detailsFor?.id !== a.id) return;
+      const t = s.totals;
+      const pr = s.profile;
+      const lv = document.querySelector('#d-body .level-edit b');
+      if (lv) lv.textContent = 'Level ' + pr.level;
+      const head = `${dur(pr.siteSeconds)} on WineDog`;
+      if (!t.games) { box.textContent = head + ' · no games played yet'; return; }
+      box.className = '';
+      box.replaceChildren(
+        el('div', { textContent: head }),
+        el('div', { textContent: `${dur(t.seconds)} played · ${t.games} game${t.games === 1 ? '' : 's'} · ${t.plays} session${t.plays === 1 ? '' : 's'}` }),
+        el('div', { class: 'muted small-text', textContent: 'Most played: ' + s.games.slice(0, 5).map((g) => `${g.name} (${dur(g.seconds)})`).join(', ') }),
+      );
+    } catch (e) { box.textContent = e.message; }
+  }
+
+  async function changeLevel(a, action, amount) {
+    try {
+      const r = await api(`/api/admin/accounts/${a.id}/level`, { method: 'POST', body: JSON.stringify({ action, amount: Number(amount) }) });
+      toast(`${displayName(a)} is now level ${r.level}`);
+      if (detailsFor?.id === a.id) openDetails(a);
+    } catch (e) { toast(e.message); }
+  }
+
+  // ---------- game requests ----------
+  let requests = [];
+  let reqFilter = 'open';
+  const REQ_STATUS = { open: 'Open', added: 'Added', declined: 'Not adding' };
+
+  async function loadRequests() {
+    try {
+      requests = (await api('/api/admin/requests')).requests;
+      renderRequests();
+    } catch (e) {
+      $('req-list').replaceChildren(el('p', { class: 'error', textContent: e.message }));
+    }
+  }
+
+  function renderRequests() {
+    document.querySelectorAll('#req-filter button').forEach((b) => b.classList.toggle('on', b.dataset.v === reqFilter));
+    const open = requests.filter((r) => r.status === 'open').length;
+    $('req-count').textContent = `Game requests (${open} open)`;
+    const shown = requests.filter((r) => reqFilter === 'all' || r.status === reqFilter);
+    $('req-empty').hidden = shown.length > 0;
+    const who = (v) => v.name || v.email || ('Account #' + v.id);
+    $('req-list').replaceChildren(...shown.map((r) => el('div', { class: 'req-item' },
+      el('div', { class: 'req-vote', title: 'Votes' }, el('span', { class: 'arrow', textContent: '▲' }), el('span', { textContent: String(r.voters.length) })),
+      el('div', { class: 'req-body' },
+        el('div', { class: 'req-title' },
+          el('span', { textContent: r.title }),
+          r.status !== 'open' ? el('span', { class: 'tag ' + r.status, textContent: REQ_STATUS[r.status] || r.status }) : null),
+        r.details ? el('div', { class: 'req-details', textContent: r.details }) : null,
+        el('div', { class: 'req-meta muted', textContent: `Asked by ${r.by_name || r.by_email || 'a deleted account'} · ${when(r.created_at)}` }),
+        el('div', { class: 'req-voters' },
+          r.voters.length ? 'Voted: ' : 'No votes',
+          ...r.voters.flatMap((v, i) => [i ? ', ' : '', el('b', { textContent: who(v), title: `${v.email} · ${full(v.at)}` })])),
+        el('div', { class: 'req-admin' },
+          ...Object.keys(REQ_STATUS).filter((st) => st !== r.status).map((st) =>
+            el('button', { class: 'small', textContent: st === 'open' ? 'Reopen' : 'Mark ' + REQ_STATUS[st].toLowerCase(), onclick: () => setRequest(r, st) })),
+          el('button', { class: 'small danger', textContent: 'Delete', onclick: () => deleteRequest(r) })),
+      ),
+    )));
+  }
+
+  async function setRequest(r, status) {
+    try {
+      await api(`/api/admin/requests/${r.id}`, { method: 'PATCH', body: JSON.stringify({ status }) });
+      toast(`"${r.title}" marked ${REQ_STATUS[status].toLowerCase()}`);
+      loadRequests();
+    } catch (e) { toast(e.message); }
+  }
+
+  async function deleteRequest(r) {
+    if (!confirm(`Delete the request for "${r.title}" and its ${r.voters.length} vote(s)?`)) return;
+    try {
+      await api(`/api/admin/requests/${r.id}`, { method: 'DELETE' });
+      toast('Request deleted');
+      loadRequests();
+    } catch (e) { toast(e.message); }
+  }
+
+  $('req-filter').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-v]');
+    if (!b) return;
+    reqFilter = b.dataset.v;
+    renderRequests();
+  });
 
   function hideSecrets() {
     for (const b of document.querySelectorAll('[data-reveal]')) {
@@ -199,7 +311,7 @@
     editing = a;
     $('e-email').value = a.email;
     $('e-name').value = a.name;
-    $('e-role').value = a.role;
+    $('e-role').value = roleOf(a);
     $('e-code').value = a.code;
     $('e-notes').value = a.notes;
     $('edit-error').textContent = '';
@@ -327,6 +439,32 @@
   });
 
   // ---------- start ----------
-  if (token()) showPanel().catch(() => showLogin());
-  else showLogin();
+  // Signed in to WineDog with an Admin account? Open the panel without the password.
+  async function accountAccess() {
+    let userToken = null;
+    try { userToken = localStorage.getItem('winedog_token'); } catch {}
+    if (!userToken) return false;
+    try {
+      const res = await fetch(API + '/api/dev-access', { method: 'POST', headers: { Authorization: 'Bearer ' + userToken } });
+      if (!res.ok) return false;
+      const r = await res.json();
+      localStorage.setItem(KEY, JSON.stringify({ token: r.token, exp: Date.now() + r.expiresIn * 1000 }));
+      return true;
+    } catch { return false; }
+  }
+
+  // Admin session ran out: get a new one from the account if possible, else ask for the password.
+  let reauthing = null;
+  function reauth() {
+    if (!reauthing) {
+      reauthing = accountAccess().then((ok) => (ok ? showPanel() : showLogin())).catch(() => showLogin())
+        .finally(() => { setTimeout(() => { reauthing = null; }, 5000); });
+    }
+    return reauthing;
+  }
+
+  (async () => {
+    if (token() || await accountAccess()) showPanel().catch(() => showLogin());
+    else showLogin();
+  })();
 })();

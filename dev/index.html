@@ -18,6 +18,7 @@
       <img class="logo" src="/assets/icon-512.png" alt="">
       <p class="brand">WineDog · Dev</p>
       <h1>Admin</h1>
+      <p class="muted small" id="role-note">Accounts with the Admin role open this page straight from the WineDog home page, with no password.</p>
       <label for="password">Admin password</label>
       <input id="password" type="password" autocomplete="current-password" required>
       <button class="primary block" type="submit">Sign in</button>
@@ -30,6 +31,7 @@
     <div class="head">
       <h1>Accounts</h1>
       <div class="row">
+        <a class="small btnlink" href="/1/">Back to WineDog</a>
         <button class="small" id="refresh">Refresh</button>
         <button class="small" id="logout">Sign out</button>
       </div>
@@ -48,7 +50,7 @@
           <div class="field"><label>Name (optional)</label><input id="c-name"></div>
           <div class="field">
             <label>Role</label>
-            <select id="c-role"><option>Normal</option><option>Special</option></select>
+            <select id="c-role"><option>Normal</option><option>Special</option><option>Admin</option></select>
           </div>
           <div class="field">
             <label>Code</label>
@@ -81,6 +83,15 @@
       </div>
       <p class="muted" id="empty" hidden>No accounts yet.</p>
     </section>
+
+    <section class="panel">
+      <h2 id="req-count">Game requests</h2>
+      <div class="seg req-filter" id="req-filter">
+        <button type="button" data-v="open" class="on">Open</button><button type="button" data-v="added">Added</button><button type="button" data-v="declined">Not adding</button><button type="button" data-v="all">All</button>
+      </div>
+      <div id="req-list"></div>
+      <p class="muted" id="req-empty" hidden>No requests here.</p>
+    </section>
   </div>
 
   <!-- Edit dialog -->
@@ -91,7 +102,7 @@
       <div class="field"><label>Name</label><input id="e-name"></div>
       <div class="field">
         <label>Role</label>
-        <select id="e-role"><option>Normal</option><option>Special</option></select>
+        <select id="e-role"><option>Normal</option><option>Special</option><option>Admin</option></select>
       </div>
       <div class="field">
         <label>Code (changing it signs them out everywhere)</label>

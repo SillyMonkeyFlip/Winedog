@@ -378,3 +378,64 @@ html:not([data-theme="midnight"]):not([data-theme="oled"]) .tab.active { color: 
 .details .notes { max-width: none; }
 .secret { display: flex; align-items: center; gap: 8px; }
 .wrap-actions { flex-wrap: wrap; }
+
+/* ---------- game requests ---------- */
+.req-filter { margin: 0 0 14px; }
+.req-item { display: flex; gap: 14px; align-items: flex-start; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
+.req-vote { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 48px; padding: 6px 4px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); color: var(--muted); font-weight: 600; font-size: 14px; cursor: pointer; }
+.req-vote .arrow { font-size: 11px; }
+.req-vote:hover:not(:disabled) { color: var(--text); }
+.req-vote.on { color: var(--accent); border-color: var(--accent); }
+.req-vote:disabled { opacity: .5; cursor: default; }
+.req-body { min-width: 0; flex: 1; }
+.req-title { font-weight: 600; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; word-break: break-word; }
+.req-details { font-size: 13.5px; margin-top: 4px; white-space: pre-wrap; word-break: break-word; color: var(--muted); }
+.req-meta { font-size: 12px; margin-top: 6px; display: flex; gap: 10px; align-items: center; }
+.req-meta .linkbtn { font-size: 12px; text-decoration: underline; }
+.tag.added { color: #6fd39b; border-color: #2c5a3f; }
+.tag.declined { color: var(--muted); }
+.tag.admin { color: #ffb86b; border-color: #6b4a22; }
+.req-voters { font-size: 12.5px; color: var(--muted); margin-top: 6px; word-break: break-word; }
+.req-voters b { color: var(--text); font-weight: 500; }
+.req-admin { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+
+/* ---------- stats ---------- */
+.stat-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin-bottom: 20px; }
+.stat-tile { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; min-width: 0; }
+.stat-label { font-size: 12px; color: var(--muted); }
+.stat-value { font-size: 22px; font-weight: 700; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stat-sub { font-size: 12px; margin-top: 2px; }
+.stat-row { display: grid; grid-template-columns: 24px 1fr auto auto; gap: 12px; align-items: center; padding: 8px 4px; color: var(--text); text-decoration: none; border-radius: 8px; font-size: 14px; }
+.stat-row:hover { background: var(--panel-2); }
+.stat-rank { text-align: right; font-size: 12px; }
+.stat-name { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.stat-name > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stat-bar { display: block; height: 4px; background: var(--bg); border-radius: 2px; overflow: hidden; }
+.stat-bar i { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
+.stat-num { font-variant-numeric: tabular-nums; font-size: 13px; text-align: right; }
+
+/* ---------- home: dev panel button for admins ---------- */
+.dev-link { position: fixed; top: 16px; right: 16px; z-index: 4; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); color: var(--text); text-decoration: none; font-size: 13px; font-weight: 600; }
+.dev-link:hover { border-color: var(--accent); }
+
+/* bottom bar has more tabs now: let them share the width on phones */
+@media (max-width: 640px) {
+  .rail .tab { width: auto; flex: 1 1 0; max-width: 68px; min-width: 0; padding: 8px 0 6px; font-size: 10px; }
+  .rail .tab span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+}
+.btnlink { display: inline-flex; align-items: center; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); text-decoration: none; }
+.small-text { font-size: 12.5px; margin-top: 4px; }
+
+/* ---------- profile ---------- */
+.profile-card { display: flex; gap: 18px; align-items: center; }
+.avatar { flex: none; width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; font-size: 26px; font-weight: 700; background: var(--panel-2); border: 2px solid var(--accent); color: var(--text); }
+.profile-main { flex: 1; min-width: 0; }
+.profile-name { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 22px; font-weight: 700; word-break: break-word; }
+.profile-level { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin-top: 8px; font-size: 13px; }
+.profile-level .lvl { font-weight: 700; font-size: 15px; color: var(--accent); }
+html[data-theme="midnight"] .profile-level .lvl, html:not([data-theme]) .profile-level .lvl { color: var(--text); }
+.lvl-bar { height: 8px; margin: 8px 0 6px; border-radius: 4px; }
+@media (max-width: 640px) { .avatar { width: 56px; height: 56px; font-size: 20px; } .profile-name { font-size: 19px; } }
+.level-edit { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.level-edit b { margin-right: 6px; }
+.level-input { width: 80px; padding: 6px 8px; }

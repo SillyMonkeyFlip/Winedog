@@ -47,6 +47,14 @@
         <svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>
         <span>Maps</span>
       </a>
+      <a class="tab" href="#requests" data-tab="requests">
+        <svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+        <span>Requests</span>
+      </a>
+      <a class="tab" href="#profile" data-tab="profile">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+        <span>Profile</span>
+      </a>
       <a class="tab" href="#settings" data-tab="settings">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
         <span>Settings</span>
@@ -279,6 +287,44 @@
       </div>
     </main>
 
+    <!-- Game requests tab -->
+    <main class="view" id="view-requests" hidden>
+      <div class="settings-wrap req-wrap">
+        <h1>Game requests</h1>
+        <p class="muted settings-note">Ask for a game you want on WineDog, and vote for the ones you want too. The most voted games get looked at first.</p>
+
+        <section class="panel">
+          <h2>Request a game</h2>
+          <form id="req-form" autocomplete="off">
+            <div class="field"><label for="req-title">Game name</label><input id="req-title" maxlength="80" required spellcheck="false"></div>
+            <div class="field"><label for="req-details">Link or notes (optional)</label><textarea id="req-details" maxlength="500"></textarea></div>
+            <button type="submit" class="primary small" id="req-send">Send request</button>
+            <span class="error" id="req-error"></span>
+          </form>
+        </section>
+
+        <div class="seg req-filter" id="req-filter">
+          <button type="button" data-v="open" class="on">Open</button><button type="button" data-v="added">Added</button><button type="button" data-v="mine">Mine</button><button type="button" data-v="all">All</button>
+        </div>
+        <div id="req-list"></div>
+        <p class="muted" id="req-status"></p>
+      </div>
+    </main>
+
+    <!-- Profile tab (with play stats) -->
+    <main class="view" id="view-stats" hidden>
+      <div class="settings-wrap stats-wrap">
+        <section class="panel profile-card" id="profile-card"></section>
+        <div class="stat-tiles" id="stat-tiles"></div>
+        <section class="panel">
+          <h2>Most played</h2>
+          <div id="stat-games"></div>
+        </section>
+        <p class="muted small" id="stat-status"></p>
+        <p class="muted small">Saved to your account, so your profile follows you to any device you sign in on.</p>
+      </div>
+    </main>
+
     <!-- Settings tab -->
     <main class="view" id="view-settings" hidden>
       <div class="settings-wrap">
@@ -394,6 +440,8 @@
   <script src="/assets/ambient.js"></script>
   <script src="/assets/videos.js"></script>
   <script src="/assets/maps.js"></script>
+  <script src="/assets/requests.js"></script>
+  <script src="/assets/stats.js"></script>
   <script src="/assets/games.js"></script>
 </body>
 </html>
