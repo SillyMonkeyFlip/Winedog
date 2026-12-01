@@ -530,9 +530,71 @@ async function getAccount(env, id) {
 
 // ---------------------------------------------------------------- email
 
+const SITE_LOGIN_URL = 'https://winedog.site/1';
+
+function codeEmailText(a) {
+  const hi = a.name ? `Hi ${a.name},` : 'Hi,';
+  return [
+    hi,
+    '',
+    'Here is your WineDog access code:',
+    '',
+    `    ${a.code}`,
+    '',
+    `Sign in here: ${SITE_LOGIN_URL}`,
+    '',
+    'IMPORTANT: This code is for you only. Do not share it with anyone.',
+    'Sharing your code can get your account suspended or permanently terminated.',
+    '',
+    "If you didn't expect this email, you can ignore it.",
+    '',
+    'WineDog',
+  ].join('\n');
+}
+
+function codeEmailHtml(a) {
+  const name = a.name ? `Hi ${escapeHtml(a.name)},` : 'Hi,';
+  const code = escapeHtml(a.code);
+  return `<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><title>Your WineDog code</title></head>
+<body style="margin:0;padding:0;background:#140a0e;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#140a0e;">
+<tr><td align="center" style="padding:32px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:480px;background:#1d0f15;border:1px solid #3a1c26;border-radius:16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#f3e8ec;">
+    <tr><td align="center" style="padding:28px 28px 8px;">
+      <div style="font-size:26px;font-weight:700;letter-spacing:0.5px;color:#ffffff;">WineDog</div>
+    </td></tr>
+    <tr><td style="padding:12px 28px 0;font-size:16px;line-height:1.5;color:#f3e8ec;">
+      <p style="margin:0 0 12px;">${name}</p>
+      <p style="margin:0;">Here is your access code for WineDog:</p>
+    </td></tr>
+    <tr><td align="center" style="padding:20px 28px;">
+      <div style="display:inline-block;background:#2a1219;border:1px solid #6a2c40;border-radius:12px;padding:16px 28px;font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:30px;font-weight:700;letter-spacing:6px;color:#ffffff;">${code}</div>
+    </td></tr>
+    <tr><td align="center" style="padding:0 28px 24px;">
+      <a href="${SITE_LOGIN_URL}" target="_blank" style="display:inline-block;background:#d8456f;color:#ffffff;text-decoration:none;font-size:16px;font-weight:600;padding:13px 30px;border-radius:10px;">Sign in to WineDog</a>
+      <div style="margin-top:10px;font-size:13px;color:#a8899a;">or go to <a href="${SITE_LOGIN_URL}" target="_blank" style="color:#d8456f;">winedog.site/1</a></div>
+    </td></tr>
+    <tr><td style="padding:0 28px 24px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#3a1016;border:1px solid #a3333f;border-radius:10px;">
+        <tr><td style="padding:14px 16px;font-size:14px;line-height:1.5;color:#ffd9dd;">
+          <b style="color:#ffffff;">&#9888;&#65039; Keep this code private.</b><br>
+          This code is for you only. Sharing it with anyone else can get your account <b style="color:#ffffff;">suspended</b> or even <b style="color:#ffffff;">permanently terminated</b>.
+        </td></tr>
+      </table>
+    </td></tr>
+    <tr><td style="padding:0 28px 28px;font-size:12px;line-height:1.5;color:#a8899a;border-top:1px solid #3a1c26;">
+      <p style="margin:16px 0 0;">If you didn't expect this email, you can safely ignore it.</p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body></html>`;
+}
+
 async function sendCodeEmail(env, id) {
   const a = await getAccount(env, id);
-  const text = `Your code for Winedog.site is ${a.code}`;
+  const text = codeEmailText(a);
   if (!env.RESEND_API_KEY) {
     return { sent: false, reason: 'Email sending is not set up yet (RESEND_API_KEY missing).', to: a.email, text };
   }
@@ -544,7 +606,7 @@ async function sendCodeEmail(env, id) {
       to: [a.email],
       subject: 'Your WineDog code',
       text,
-      html: `<div style="font-family:system-ui,sans-serif;font-size:16px;color:#111">Your code for Winedog.site is <b style="font-size:20px;letter-spacing:2px">${escapeHtml(a.code)}</b></div>`,
+      html: codeEmailHtml(a),
     }),
   });
   if (!res.ok) {
