@@ -107,6 +107,13 @@ You can change the sender in `wrangler.toml` (`EMAIL_FROM`), then run `npm run d
 
 The admin sign-in lasts 12 hours on a device.
 
+## Games on public or school wifi
+
+Many games load their files from other sites (mostly `cdn.jsdelivr.net`), which public and school
+wifi often blocks. `sw.js` sends those downloads through the Cloudflare Worker instead (the `/p/...`
+route in `worker/src/index.js`). If a new game uses a different outside site, add it to `GAME_HOSTS`
+in both files. Cloudflare publishes the Worker by itself whenever you push to GitHub.
+
 ## Changing things
 
 - **Landing page image:** save your photo as `image.jpg` (next to `index.html`), then commit and push.
