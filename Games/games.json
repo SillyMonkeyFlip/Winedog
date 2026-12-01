@@ -337,6 +337,12 @@
                       "iconAuto":  true
                   },
                   {
+                      "name":  "MonkGame",
+                      "path":  "Monkgame",
+                      "icon":  "cover.jpg",
+                      "iconAuto":  true
+                  },
+                  {
                       "name":  "Papas Bakeria",
                       "path":  "Papas Bakeria",
                       "icon":  "unnamed.png",

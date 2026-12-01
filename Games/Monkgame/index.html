@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en-us">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, user-scalable=no">
+<title>MonkGame</title>
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }
+  #unity-canvas { display: block; width: 100%; height: 100%; background: #000; }
+  #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 14px; color: #ddd; font: 15px system-ui, sans-serif; background: #000; }
+  #bar { width: min(360px, 70vw); height: 10px; border-radius: 5px; background: #333; overflow: hidden; }
+  #fill { width: 0; height: 100%; background: #fff; transition: width .2s; }
+  #error { color: #ff7a7a; max-width: 80vw; text-align: center; }
+</style>
+</head>
+<body>
+<canvas id="unity-canvas" tabindex="-1"></canvas>
+<div id="loading">
+  <div id="status">Downloading MonkGame...</div>
+  <div id="bar"><div id="fill"></div></div>
+  <div id="error"></div>
+</div>
+<script>
+// MonkGame is too big for one file on GitHub (the game data is 218 MB), so the big files are
+// gzipped and split into 20 MB parts in Build/. This page downloads the parts, joins them,
+// unzips them in the browser and hands the result to Unity.
+(async () => {
+  const canvas = document.getElementById('unity-canvas');
+  const status = document.getElementById('status');
+  const fill = document.getElementById('fill');
+  const error = document.getElementById('error');
+
+  const FILES = {
+    data: { parts: 9, size: 171977125, type: 'application/octet-stream' },
+    wasm: { parts: 1, size: 14059026, type: 'application/wasm' },
+  };
+  const total = FILES.data.size + FILES.wasm.size;
+  let got = 0;
+  const show = (frac) => { fill.style.width = Math.min(100, frac * 100).toFixed(1) + '%'; };
+
+  async function download(url) {
+    let res;
+    for (let tries = 0; ; tries++) {
+      try {
+        res = await fetch(url);
+        if (res.ok) break;
+        throw new Error('HTTP ' + res.status);
+      } catch (e) {
+        if (tries >= 2) throw new Error('Could not download ' + url + ' (' + e.message + ')');
+        await new Promise((r) => setTimeout(r, 1000 * (tries + 1)));
+      }
+    }
+    const reader = res.body.getReader();
+    const chunks = [];
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      got += value.length;
+      show(got / total * 0.7);
+    }
+    return new Blob(chunks);
+  }
+
+  async function load(name) {
+    const f = FILES[name];
+    const urls = [];
+    for (let i = 0; i < f.parts; i++) urls.push('Build/Test.' + name + '.gz.part' + i);
+    const parts = await Promise.all(urls.map(download));
+    const gz = new Blob(parts);
+    const raw = await new Response(gz.stream().pipeThrough(new DecompressionStream('gzip'))).blob();
+    return URL.createObjectURL(new Blob([raw], { type: f.type }));
+  }
+
+  try {
+    if (typeof DecompressionStream === 'undefined') {
+      throw new Error('This browser is too old to run MonkGame. Update it and try again.');
+    }
+    const [dataUrl, codeUrl] = await Promise.all([load('data'), load('wasm')]);
+    status.textContent = 'Starting MonkGame...';
+    show(0.7);
+
+    await new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = 'Build/Test.loader.js';
+      s.onload = resolve;
+      s.onerror = () => reject(new Error('Could not load the Unity loader.'));
+      document.body.appendChild(s);
+    });
+
+    const instance = await createUnityInstance(canvas, {
+      dataUrl,
+      frameworkUrl: 'Build/Test.framework.js',
+      codeUrl,
+      streamingAssetsUrl: 'StreamingAssets',
+      companyName: 'tristertron',
+      productName: 'MonkGame',
+      productVersion: '1.0.53',
+      showBanner: (msg, type) => { if (type === 'error') error.textContent = msg; },
+    }, (p) => show(0.7 + p * 0.3));
+    document.getElementById('loading').remove();
+    window.unityInstance = instance;
+  } catch (e) {
+    status.textContent = "MonkGame couldn't load.";
+    error.textContent = (e && e.message) || String(e);
+  }
+})();
+</script>
+</body>
+</html>
