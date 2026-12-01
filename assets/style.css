@@ -563,3 +563,10 @@ html[data-theme="midnight"] .profile-level .lvl, html:not([data-theme]) .profile
 .st-online { background: #3fcf6e; }
 .st-hidden { background: #f2b84b; }
 .st-offline { background: #777; }
+.name-edit-btn { border: 0; background: none; color: var(--muted); padding: 2px 4px; font-size: 16px; }
+.name-edit-btn:hover { color: var(--text); }
+.name-form { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; width: 100%; }
+.name-input { flex: 1; min-width: 140px; font-size: 16px; padding: 8px 10px; }
+.profile-name .error { width: 100%; font-size: 13px; font-weight: 400; }
+.profile-name .muted.small-text { width: 100%; font-weight: 400; font-size: 12px; }
+@media (max-width: 640px) { .profile-card { flex-direction: column; align-items: stretch; text-align: left; } .pfp-col { align-self: center; padding-top: 10px; } }

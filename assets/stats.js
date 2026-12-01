@@ -42,9 +42,7 @@
     $('profile-card').replaceChildren(
       el('div', { class: 'pfp-col' }, pic, removeBtn),
       el('div', { class: 'profile-main' },
-        el('div', { class: 'profile-name' },
-          el('span', { textContent: p.name }),
-          P.roleTag(p.role)),
+        nameEditor(p, P),
         el('div', { class: 'profile-level' },
           el('span', { class: 'lvl', textContent: 'Level ' + p.level }),
           el('span', { class: 'muted', textContent: `${next} on WineDog to level ${p.level + 1}` })),
@@ -75,6 +73,40 @@
       seg.append(b);
     }
     return el('div', { class: 'status-pick' }, el('span', { class: 'stat-label', textContent: 'Status' }), seg, note);
+  }
+
+  // Display name: shown as text with a pencil; tap it to change.
+  function nameEditor(p, P) {
+    const wrap = el('div', { class: 'profile-name' });
+    const view = () => {
+      const pen = el('button', { type: 'button', class: 'name-edit-btn', title: 'Change display name', textContent: '✎' });
+      pen.addEventListener('click', edit);
+      wrap.replaceChildren(el('span', { textContent: p.name }), pen, P.roleTag(p.role));
+    };
+    const edit = () => {
+      const input = el('input', { value: p.displayName || p.name, maxLength: 24, placeholder: 'Display name', spellcheck: false, class: 'name-input' });
+      const save = el('button', { type: 'button', class: 'small primary', textContent: 'Save' });
+      const cancel = el('button', { type: 'button', class: 'small', textContent: 'Cancel' });
+      const err = el('div', { class: 'error small-text' });
+      const go = async () => {
+        save.disabled = true;
+        try {
+          const r = await window.WDApi('/api/profile/name', { method: 'POST', body: JSON.stringify({ name: input.value }) });
+          p.displayName = r.name;
+          P.toast(r.name ? 'Display name saved' : 'Display name removed');
+          show();
+        } catch (e) { err.textContent = e.message; save.disabled = false; }
+      };
+      save.addEventListener('click', go);
+      cancel.addEventListener('click', view);
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); if (e.key === 'Escape') view(); });
+      wrap.replaceChildren(el('div', { class: 'name-form' }, input, save, cancel), err,
+        el('div', { class: 'muted small-text', textContent: 'This is the name other people see. 2 to 24 characters.' }));
+      input.focus();
+      input.select();
+    };
+    view();
+    return wrap;
   }
 
   function render(s) {

@@ -119,6 +119,8 @@ The admin sign-in lasts 12 hours on a device.
 
 - **Friends and chat:** people add friends from the **Chat** tab (search by name) or by tapping someone
   under **Playing now** on the Games tab. Friends can message each other in Chat.
+- **Display names:** everyone can pick their own display name on the **Profile** tab (tap the pencil). That's the
+  name other people see. Two people can't have the same one. You can change or clear it in the dev panel (Edit).
 - **Profile pictures, status:** set on the **Profile** tab. Status can be Online, Hidden (online but
   nobody sees what you play) or Offline. Admins have a 👑 crown everywhere. Remove a bad picture from
   the dev panel (click their name → Remove picture).

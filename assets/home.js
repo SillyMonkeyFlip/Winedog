@@ -105,7 +105,7 @@
   let greetName = '';
   function showGreeting(account) {
     const a = account || {};
-    greetName = (a.name || '').trim() || String(a.email || '').split('@')[0];
+    greetName = (a.displayName || '').trim() || (a.name || '').trim() || String(a.email || '').split('@')[0];
     const wrap = document.querySelector('#home-content .clock-wrap');
     if (!wrap) return;
     let g = $('greeting');

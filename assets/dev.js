@@ -163,6 +163,7 @@
     const levelBox = el('div', { class: 'level-edit' }, levelNow, levelInput, levelBtn('Add', 'add'), levelBtn('Subtract', 'subtract'), levelBtn('Set', 'set'));
     $('d-body').replaceChildren(
       ...row('Email', a.email),
+      ...row('Display name', a.display_name || '—'),
       ...row('Role', roleOf(a) + (a.disabled ? ' (disabled)' : '')),
       ...row('Code', el('div', { class: 'secret' }, codeEl, showBtn)),
       ...row('Last login', a.last_login_at ? full(a.last_login_at) : 'Never'),
@@ -360,6 +361,7 @@
     editing = a;
     $('e-email').value = a.email;
     $('e-name').value = a.name;
+    $('e-display').value = a.display_name || '';
     $('e-role').value = roleOf(a);
     $('e-code').value = a.code;
     $('e-notes').value = a.notes;
@@ -456,6 +458,7 @@
         body: JSON.stringify({
           email: $('e-email').value,
           name: $('e-name').value,
+          display_name: $('e-display').value,
           role: $('e-role').value,
           code: $('e-code').value.trim(),
           notes: $('e-notes').value,

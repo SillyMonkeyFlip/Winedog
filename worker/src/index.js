@@ -121,6 +121,7 @@ async function route(request, env) {
     if (m === 'POST' && path === '/api/stats/site') return recordSite(request, env);
     if (m === 'POST' && path === '/api/profile/avatar') return setAvatar(request, env);
     if (m === 'POST' && path === '/api/profile/status') return setStatus(request, env);
+    if (m === 'POST' && path === '/api/profile/name') return setDisplayName(request, env);
     if (m === 'GET' && path === '/api/players') return players(request, env);
     if (m === 'GET' && path === '/api/pulse') return pulse(request, env, url);
     if (m === 'GET' && path === '/api/notifications') return listNotifications(request, env);
@@ -249,7 +250,7 @@ async function requireUser(request, env) {
 }
 
 function publicAccount(a) {
-  return { email: a.email, name: a.name, role: roleOf(a) };
+  return { email: a.email, name: a.name, displayName: a.display_name || '', role: roleOf(a) };
 }
 
 function roleOf(a) {
@@ -539,6 +540,7 @@ async function updateAccount(request, env, id) {
     sets.push('email = ?'); vals.push(email);
   }
   if (body.name !== undefined) { sets.push('name = ?'); vals.push(String(body.name).trim().slice(0, 100)); }
+  if (body.display_name !== undefined) { sets.push('display_name = ?'); vals.push(cleanDisplayName(body.display_name)); }
   if (body.notes !== undefined) { sets.push('notes = ?'); vals.push(String(body.notes).slice(0, 2000)); }
   if (body.role !== undefined) {
     if (!ROLES.includes(body.role)) throw new HttpError(400, 'Role must be Normal, Special or Admin.');
@@ -689,6 +691,7 @@ const COLUMNS = [
   "ALTER TABLE accounts ADD COLUMN playing_name TEXT NOT NULL DEFAULT ''",
   'ALTER TABLE accounts ADD COLUMN playing_at INTEGER',
   "ALTER TABLE accounts ADD COLUMN status TEXT NOT NULL DEFAULT 'online'",
+  "ALTER TABLE accounts ADD COLUMN display_name TEXT NOT NULL DEFAULT ''",
 ];
 let schemaReady = null;
 function ensureSchema(env) {
@@ -908,7 +911,8 @@ function profileOf(a) {
   return {
     id: a.id,
     avatar: a.avatar || '',
-    name: (a.name || '').trim() || String(a.email || '').split('@')[0],
+    name: (a.display_name || '').trim() || (a.name || '').trim() || String(a.email || '').split('@')[0],
+    displayName: a.display_name || '',
     role: roleOf(a),
     siteSeconds: a.site_seconds || 0,
     memberSince: a.created_at,
@@ -962,7 +966,7 @@ function publicCard(a, now = nowSec()) {
   const active = !!(a.last_active_at && now - a.last_active_at < ONLINE_SECONDS) || !!(a.playing_at && now - a.playing_at < PLAYING_SECONDS);
   return {
     id: a.id,
-    name: (a.name || '').trim() || `Player ${a.id}`,
+    name: cardName(a),
     avatar: a.avatar || '',
     role: roleOf(a),
     level: levelFor(a).level,
@@ -971,7 +975,7 @@ function publicCard(a, now = nowSec()) {
   };
 }
 
-const CARD_COLS = 'a.id, a.name, a.role, a.admin, a.avatar, a.site_seconds, a.level_bonus, a.last_active_at, a.playing_path, a.playing_name, a.playing_at, a.disabled, a.status';
+const CARD_COLS = 'a.id, a.name, a.role, a.admin, a.avatar, a.site_seconds, a.level_bonus, a.last_active_at, a.playing_path, a.playing_name, a.playing_at, a.disabled, a.status, a.display_name';
 
 async function friendState(env, me, otherId) {
   const row = await env.DB.prepare('SELECT a_id, b_id, status FROM friends WHERE (a_id = ?1 AND b_id = ?2) OR (a_id = ?2 AND b_id = ?1)')
@@ -987,6 +991,27 @@ async function setStatus(request, env) {
   if (!STATUSES.includes(body.status)) throw new HttpError(400, 'Status must be online, hidden or offline.');
   await env.DB.prepare('UPDATE accounts SET status = ? WHERE id = ?').bind(body.status, account.id).run();
   return json({ ok: true, status: body.status });
+}
+
+// Display name, picked on the Profile tab. 2 to 24 characters, and no two people can have the same one.
+async function setDisplayName(request, env) {
+  const { account } = await requireUser(request, env);
+  const body = await readJson(request);
+  const name = cleanDisplayName(body.name);
+  if (name && name.length < 2) throw new HttpError(400, 'Use at least 2 characters.');
+  if (name) {
+    const taken = await env.DB.prepare(
+      `SELECT id FROM accounts WHERE id != ?1 AND (display_name = ?2 COLLATE NOCASE OR (display_name = '' AND name = ?2 COLLATE NOCASE))`
+    ).bind(account.id, name).first();
+    if (taken) throw new HttpError(409, 'Someone already has that name. Try another one.');
+  }
+  await env.DB.prepare('UPDATE accounts SET display_name = ? WHERE id = ?').bind(name, account.id).run();
+  return json({ ok: true, name });
+}
+
+function cleanDisplayName(v) {
+  return String(v ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '')
+    .replace(/\s+/g, ' ').trim().slice(0, 24);
 }
 
 async function setAvatar(request, env) {
@@ -1027,7 +1052,8 @@ async function searchUsers(request, env, url) {
   if (q.length < 2) return json({ users: [] });
   const { results } = await env.DB.prepare(
     `SELECT ${CARD_COLS} FROM accounts a
-      WHERE a.disabled = 0 AND a.id != ? AND a.name LIKE ? ESCAPE '\\' ORDER BY a.name LIMIT 20`
+      WHERE a.disabled = 0 AND a.id != ?1 AND (a.display_name LIKE ?2 ESCAPE '\\' OR (a.display_name = '' AND a.name LIKE ?2 ESCAPE '\\'))
+      ORDER BY a.display_name, a.name LIMIT 20`
   ).bind(account.id, '%' + q.replace(/[\\%_]/g, (c) => '\\' + c) + '%').all();
   return json({ users: results.map((a) => publicCard(a)) });
 }
@@ -1145,8 +1171,9 @@ async function notify(env, accountId, n) {
   ).bind(accountId, n.kind, String(n.title).slice(0, 120), String(n.body || '').slice(0, 1000), n.link || '', n.pinned ? 1 : 0, nowSec()).run();
 }
 
+// What other people see: the display name the person picked, else the name an admin gave the account.
 function cardName(a) {
-  return (a.name || '').trim() || `Player ${a.id}`;
+  return (a.display_name || '').trim() || (a.name || '').trim() || `Player ${a.id}`;
 }
 
 async function listNotifications(request, env) {
