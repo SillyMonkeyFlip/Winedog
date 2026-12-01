@@ -368,3 +368,13 @@ html:not([data-theme="midnight"]):not([data-theme="oled"]) .tab.active { color: 
 .tab-preset.on { border-color: var(--text); }
 .tab-preset img { width: 20px; height: 20px; object-fit: contain; flex: none; }
 .tab-preset span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* dev: account list + details */
+.name-link { background: none; border: 0; padding: 0; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
+.name-link:hover { color: var(--accent); }
+.details { display: grid; grid-template-columns: max-content 1fr; gap: 10px 16px; align-items: center; font-size: 14px; min-width: min(420px, 80vw); }
+.details .k { color: var(--muted); }
+.details .v { word-break: break-word; }
+.details .notes { max-width: none; }
+.secret { display: flex; align-items: center; gap: 8px; }
+.wrap-actions { flex-wrap: wrap; }

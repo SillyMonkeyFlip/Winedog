@@ -114,19 +114,57 @@
         a.disabled ? el('span', { class: 'tag off', textContent: 'Disabled', style: 'margin-left:6px' }) : null,
       );
       rows.append(el('tr', {},
-        el('td', {}, el('div', { textContent: a.email }), a.name ? el('div', { class: 'muted', textContent: a.name }) : null),
+        el('td', {}, el('button', { class: 'name-link', textContent: displayName(a), onclick: () => openDetails(a) })),
         el('td', {}, tags),
-        el('td', { class: 'code', textContent: a.code }),
         el('td', { textContent: when(a.last_login_at), title: full(a.last_login_at) }),
-        el('td', {}, el('button', { class: 'small', textContent: String(a.session_count), onclick: () => openSessions(a) })),
-        el('td', { class: 'notes', textContent: a.notes }),
-        el('td', {}, el('div', { class: 'actions' },
-          el('button', { class: 'small', textContent: 'Email code', title: a.code_sent_at ? 'Last sent ' + full(a.code_sent_at) : 'Never sent', onclick: () => sendEmail(a) }),
-          el('button', { class: 'small', textContent: 'Edit', onclick: () => openEdit(a) }),
-          el('button', { class: 'small', textContent: a.disabled ? 'Enable' : 'Disable', onclick: () => toggle(a) }),
-          el('button', { class: 'small danger', textContent: 'Delete', onclick: () => remove(a) }),
-        )),
       ));
+    }
+    // keep an open details dialog in sync after a reload
+    if (detailsFor && $('details').open) {
+      const fresh = accounts.find((x) => x.id === detailsFor.id);
+      if (fresh) openDetails(fresh); else $('details').close();
+    }
+  }
+
+  function displayName(a) {
+    return a.name || ('Account #' + a.id);
+  }
+
+  let detailsFor = null;
+  function openDetails(a) {
+    detailsFor = a;
+    $('d-title').textContent = displayName(a);
+    const hidden = '\u2022'.repeat(8);
+    const codeEl = el('span', { class: 'code', textContent: hidden });
+    const showBtn = el('button', { class: 'small', textContent: 'Show', onclick: () => {
+      const showing = codeEl.textContent !== hidden;
+      codeEl.textContent = showing ? hidden : a.code;
+      showBtn.textContent = showing ? 'Show' : 'Hide';
+    } });
+    const row = (k, v) => [el('div', { class: 'k', textContent: k }), el('div', { class: 'v' }, v)];
+    $('d-body').replaceChildren(
+      ...row('Email', a.email),
+      ...row('Role', a.role + (a.disabled ? ' (disabled)' : '')),
+      ...row('Code', el('div', { class: 'secret' }, codeEl, showBtn)),
+      ...row('Last login', a.last_login_at ? full(a.last_login_at) : 'Never'),
+      ...row('Code last emailed', a.code_sent_at ? full(a.code_sent_at) : 'Never'),
+      ...row('Sessions', el('button', { class: 'small', textContent: String(a.session_count), onclick: () => openSessions(a) })),
+      ...row('Notes', el('div', { class: 'notes', textContent: a.notes || '—' })),
+    );
+    $('d-actions').replaceChildren(
+      el('button', { class: 'small', textContent: 'Email code', onclick: () => sendEmail(a) }),
+      el('button', { class: 'small', textContent: 'Edit', onclick: () => { $('details').close(); openEdit(a); } }),
+      el('button', { class: 'small', textContent: a.disabled ? 'Enable' : 'Disable', onclick: () => toggle(a) }),
+      el('button', { class: 'small danger', textContent: 'Delete', onclick: () => remove(a) }),
+      el('button', { class: 'small', textContent: 'Close', onclick: () => $('details').close() }),
+    );
+    if (!$('details').open) $('details').showModal();
+  }
+
+  function hideSecrets() {
+    for (const b of document.querySelectorAll('[data-reveal]')) {
+      $(b.dataset.reveal).type = 'password';
+      b.textContent = 'Show';
     }
   }
 
@@ -148,9 +186,10 @@
   }
 
   async function remove(a) {
-    if (!confirm(`Delete ${a.email}? This can't be undone.`)) return;
+    if (!confirm(`Delete ${displayName(a)} (${a.email})? This can't be undone.`)) return;
     try {
       await api(`/api/admin/accounts/${a.id}`, { method: 'DELETE' });
+      if ($('details').open) $('details').close();
       toast('Account deleted');
       load();
     } catch (e) { toast(e.message); }
@@ -164,12 +203,13 @@
     $('e-code').value = a.code;
     $('e-notes').value = a.notes;
     $('edit-error').textContent = '';
+    hideSecrets();
     $('edit').showModal();
   }
 
   async function openSessions(a) {
     sessionsFor = a;
-    $('s-title').textContent = 'Sessions · ' + a.email;
+    $('s-title').textContent = 'Sessions · ' + displayName(a);
     $('s-list').replaceChildren(el('p', { class: 'muted', textContent: 'Loading…' }));
     $('sessions').showModal();
     await renderSessions();
@@ -238,8 +278,9 @@
         }),
       });
       if (r.email && !r.email.sent) { toast(r.email.reason); mailto(r.email.to, r.email.text); }
-      else toast(r.email?.sent ? `Account created and code ${r.code} emailed` : `Account created with code ${r.code}`);
+      else toast(r.email?.sent ? 'Account created and code emailed' : 'Account created');
       ev.target.reset();
+      hideSecrets();
       load();
     } catch (e) {
       $('create-error').textContent = e.message;
@@ -266,6 +307,14 @@
       $('edit-error').textContent = e.message;
     }
   });
+  for (const b of document.querySelectorAll('[data-reveal]')) {
+    b.addEventListener('click', () => {
+      const input = $(b.dataset.reveal);
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      b.textContent = show ? 'Hide' : 'Show';
+    });
+  }
   $('e-cancel').addEventListener('click', () => $('edit').close());
 
   $('s-close').addEventListener('click', () => $('sessions').close());
