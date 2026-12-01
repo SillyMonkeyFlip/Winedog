@@ -151,6 +151,15 @@
     const levelNow = el('b', { textContent: '…' });
     const levelInput = el('input', { type: 'number', min: '0', value: '1', class: 'level-input', title: 'Number of levels' });
     const levelBtn = (label, action) => el('button', { type: 'button', class: 'small', textContent: label, onclick: () => changeLevel(a, action, levelInput.value) });
+    const msgText = el('textarea', { placeholder: 'Send them a message. It shows in their Alerts and as a pop-up.', maxLength: 1000, rows: 2 });
+    const msgImportant = el('input', { type: 'checkbox' });
+    const notesBox = el('div', { class: 'dev-notes' });
+    const msgBox = el('div', { class: 'dev-msg' },
+      msgText,
+      el('div', { class: 'row wrap-row' },
+        el('label', { class: 'check' }, msgImportant, " Important (they can't dismiss it)"),
+        el('button', { class: 'small primary', textContent: 'Send', onclick: () => sendNote(a, msgText, msgImportant) })),
+      notesBox);
     const levelBox = el('div', { class: 'level-edit' }, levelNow, levelInput, levelBtn('Add', 'add'), levelBtn('Subtract', 'subtract'), levelBtn('Set', 'set'));
     $('d-body').replaceChildren(
       ...row('Email', a.email),
@@ -161,8 +170,14 @@
       ...row('Sessions', el('button', { class: 'small', textContent: String(a.session_count), onclick: () => openSessions(a) })),
       ...row('Notes', el('div', { class: 'notes', textContent: a.notes || '—' })),
       ...row('Level', levelBox),
+      ...row('Picture', a.avatar
+        ? el('div', { class: 'secret' }, el('img', { src: a.avatar, alt: '', class: 'dev-pfp' }),
+          el('button', { class: 'small danger', textContent: 'Remove picture', onclick: () => removePicture(a) }))
+        : el('span', { class: 'muted', textContent: 'None' })),
       ...row('Play stats', statsBox),
+      ...row('Message', msgBox),
     );
+    loadNotes(a, notesBox);
     loadStats(a, statsBox);
     $('d-actions').replaceChildren(
       el('button', { class: 'small', textContent: 'Email code', onclick: () => sendEmail(a) }),
@@ -198,6 +213,40 @@
         el('div', { textContent: `${dur(t.seconds)} played · ${t.games} game${t.games === 1 ? '' : 's'} · ${t.plays} session${t.plays === 1 ? '' : 's'}` }),
         el('div', { class: 'muted small-text', textContent: 'Most played: ' + s.games.slice(0, 5).map((g) => `${g.name} (${dur(g.seconds)})`).join(', ') }),
       );
+    } catch (e) { box.textContent = e.message; }
+  }
+
+  async function removePicture(a) {
+    if (!confirm(`Remove ${displayName(a)}'s profile picture?`)) return;
+    try {
+      await api(`/api/admin/accounts/${a.id}/avatar`, { method: 'DELETE' });
+      toast('Picture removed');
+      await load();
+    } catch (e) { toast(e.message); }
+  }
+
+  async function sendNote(a, text, important) {
+    if (!text.value.trim()) { toast('Type a message first.'); return; }
+    try {
+      await api(`/api/admin/accounts/${a.id}/notify`, { method: 'POST', body: JSON.stringify({ body: text.value, important: important.checked }) });
+      toast(important.checked ? 'Important message sent' : 'Message sent');
+      text.value = '';
+      important.checked = false;
+      loadNotes(a, document.querySelector('#d-body .dev-notes'));
+    } catch (e) { toast(e.message); }
+  }
+
+  async function loadNotes(a, box) {
+    if (!box) return;
+    try {
+      const { notes } = await api(`/api/admin/accounts/${a.id}/notes`);
+      box.replaceChildren(...notes.map((n) => el('div', { class: 'dev-note' + (n.pinned ? ' important' : '') },
+        el('div', {},
+          el('div', { textContent: n.body }),
+          el('div', { class: 'muted small-text', textContent: `${n.pinned ? 'Important · ' : ''}${full(n.created_at)} · ${n.read_at ? 'Seen' : 'Not seen yet'}` })),
+        el('button', { class: 'small', textContent: 'Remove', onclick: async () => {
+          try { await api(`/api/admin/notes/${n.id}`, { method: 'DELETE' }); loadNotes(a, box); } catch (e) { toast(e.message); }
+        } }))));
     } catch (e) { box.textContent = e.message; }
   }
 

@@ -61,10 +61,14 @@
   }
   function siteStart() {
     siteStop();
+    window.WDAlerts?.stop();
+    window.WDChat?.hide();
     site.unsent = 0;
     site.last = Date.now();
     site.timer = setInterval(siteTick, 5000);
     site.flusher = setInterval(() => siteFlush(), 60000);
+    // Shows as online to friends right away.
+    api('/api/stats/site', { method: 'POST', body: JSON.stringify({ seconds: 0 }) }).catch(() => {});
   }
   function siteStop() {
     if (!site.timer) return;
@@ -87,6 +91,7 @@
     safely(startClock);
     safely(() => window.WineDogGames?.start());
     safely(siteStart);
+    safely(() => window.WDAlerts?.start());
   }
 
   function errorText(e, fallback) {

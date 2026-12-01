@@ -34,19 +34,47 @@
 
   function renderProfile(p) {
     const next = p.nextInMinutes >= 60 ? `${Math.floor(p.nextInMinutes / 60)}h ${p.nextInMinutes % 60}m` : `${p.nextInMinutes}m`;
+    const P = window.WDPeople;
+    const pic = el('button', { type: 'button', class: 'pfp-btn', title: 'Change profile picture' }, P.avatar(p, 80), el('span', { class: 'pfp-edit', textContent: '✎' }));
+    pic.addEventListener('click', P.pickAvatar);
+    const removeBtn = p.avatar ? el('button', { type: 'button', class: 'linkbtn', textContent: 'Remove picture' }) : null;
+    removeBtn?.addEventListener('click', P.removeAvatar);
     $('profile-card').replaceChildren(
-      el('div', { class: 'avatar', textContent: initials(p.name) }),
+      el('div', { class: 'pfp-col' }, pic, removeBtn),
       el('div', { class: 'profile-main' },
         el('div', { class: 'profile-name' },
           el('span', { textContent: p.name }),
-          el('span', { class: 'tag ' + (ROLE_CLASS[p.role] || ''), textContent: p.role })),
+          P.roleTag(p.role)),
         el('div', { class: 'profile-level' },
           el('span', { class: 'lvl', textContent: 'Level ' + p.level }),
           el('span', { class: 'muted', textContent: `${next} on WineDog to level ${p.level + 1}` })),
         el('div', { class: 'stat-bar lvl-bar' }, el('i', { style: `width:${Math.max(2, p.progress * 100)}%` })),
         el('div', { class: 'muted small-text', textContent: p.memberSince ? 'Member since ' + day(p.memberSince) : '' }),
+        statusPicker(p.status),
       ),
     );
+  }
+
+  const STATUS_INFO = {
+    online: 'Friends and others can see you online and what you\'re playing.',
+    hidden: 'You show as online, but nobody can see what game you\'re playing.',
+    offline: 'You look offline to everyone.',
+  };
+  function statusPicker(current) {
+    const note = el('div', { class: 'muted small-text', textContent: STATUS_INFO[current] });
+    const seg = el('div', { class: 'seg status-seg' });
+    for (const [v, label] of [['online', 'Online'], ['hidden', 'Hidden'], ['offline', 'Offline']]) {
+      const b = el('button', { type: 'button', className: v === current ? 'on' : '' }, el('i', { class: 'st-dot st-' + v }), label);
+      b.addEventListener('click', async () => {
+        try {
+          await window.WDApi('/api/profile/status', { method: 'POST', body: JSON.stringify({ status: v }) });
+          seg.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+          note.textContent = STATUS_INFO[v];
+        } catch (e) { window.WDPeople.toast(e.message); }
+      });
+      seg.append(b);
+    }
+    return el('div', { class: 'status-pick' }, el('span', { class: 'stat-label', textContent: 'Status' }), seg, note);
   }
 
   function render(s) {
@@ -92,6 +120,8 @@
       $('stat-status').textContent = e.message || 'Could not load your profile.';
     }
   }
+
+  $('profile-logout').addEventListener('click', () => $('logout').click());
 
   window.WDStats = { show };
 })();

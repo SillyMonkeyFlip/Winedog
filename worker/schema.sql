@@ -76,3 +76,41 @@ CREATE TABLE IF NOT EXISTS game_stats (
 -- ALTER TABLE accounts ADD COLUMN site_seconds INTEGER NOT NULL DEFAULT 0;  -- time on the site, for the profile page and level
 -- ALTER TABLE accounts ADD COLUMN level_bonus INTEGER NOT NULL DEFAULT 0;   -- levels added or taken away by an admin
 -- ALTER TABLE admin_sessions ADD COLUMN account_id INTEGER;                 -- dev panel sessions opened by an Admin account
+-- ALTER TABLE accounts ADD COLUMN avatar TEXT NOT NULL DEFAULT '';          -- profile picture (small data: URL)
+-- ALTER TABLE accounts ADD COLUMN last_active_at INTEGER;                   -- for "online"
+-- ALTER TABLE accounts ADD COLUMN playing_path TEXT NOT NULL DEFAULT '';    -- game they're playing now
+-- ALTER TABLE accounts ADD COLUMN playing_name TEXT NOT NULL DEFAULT '';
+-- ALTER TABLE accounts ADD COLUMN playing_at INTEGER;
+
+CREATE TABLE IF NOT EXISTS friends (
+  a_id       INTEGER NOT NULL,   -- who sent the request
+  b_id       INTEGER NOT NULL,
+  status     TEXT NOT NULL DEFAULT 'pending',  -- pending or accepted
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (a_id, b_id)
+);
+CREATE INDEX IF NOT EXISTS friends_b ON friends(b_id);
+
+CREATE TABLE IF NOT EXISTS messages (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  from_id    INTEGER NOT NULL,
+  to_id      INTEGER NOT NULL,
+  body       TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  read_at    INTEGER
+);
+CREATE INDEX IF NOT EXISTS messages_pair ON messages(from_id, to_id, id);
+CREATE INDEX IF NOT EXISTS messages_to ON messages(to_id, read_at);
+
+CREATE TABLE IF NOT EXISTS notifications (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  account_id INTEGER NOT NULL,
+  kind       TEXT NOT NULL,              -- friend, chat, request, admin
+  title      TEXT NOT NULL,
+  body       TEXT NOT NULL DEFAULT '',
+  link       TEXT NOT NULL DEFAULT '',   -- where tapping it goes, like #chat/5
+  pinned     INTEGER NOT NULL DEFAULT 0, -- 1 = from an admin, can't be dismissed
+  created_at INTEGER NOT NULL,
+  read_at    INTEGER
+);
+CREATE INDEX IF NOT EXISTS notifications_account ON notifications(account_id, id);

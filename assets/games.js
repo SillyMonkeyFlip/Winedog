@@ -164,6 +164,7 @@
   function stopTracking(keepalive = false) {
     if (!track.game) return;
     flushPlay(keepalive);
+    sendPlay({ path: track.game.path, name: track.game.name, stop: true }, keepalive);
     clearInterval(track.timer);
     clearInterval(track.flushTimer);
     track.game = null;
@@ -263,8 +264,8 @@
   // ---------------------------------------------------------------- routing
 
   function show(view) {
-    for (const id of ['view-home', 'view-games', 'view-player', 'view-settings', 'view-videos', 'view-maps', 'view-requests', 'view-stats']) $(id).hidden = id !== view;
-    const tab = { 'view-home': 'home', 'view-settings': 'settings', 'view-videos': 'videos', 'view-maps': 'maps', 'view-requests': 'requests', 'view-stats': 'profile' }[view] || 'games';
+    for (const id of ['view-home', 'view-games', 'view-player', 'view-settings', 'view-videos', 'view-maps', 'view-requests', 'view-stats', 'view-chat', 'view-alerts']) $(id).hidden = id !== view;
+    const tab = { 'view-home': 'home', 'view-settings': 'settings', 'view-videos': 'videos', 'view-maps': 'maps', 'view-requests': 'requests', 'view-stats': 'profile', 'view-chat': 'chat', 'view-alerts': 'alerts' }[view] || 'games';
     if (view !== 'view-videos') window.WDVideos?.pause();
     document.querySelectorAll('.rail .tab[data-tab]').forEach((t) => t.classList.toggle('active', t.dataset.tab === tab));
   }
@@ -284,6 +285,8 @@
       return;
     }
     stopGame();
+    if (h !== 'games') window.WDPeople?.hidePlayers();
+    if (!h.startsWith('chat')) window.WDChat?.hide();
     if (h === 'maps') {
       show('view-maps');
       window.WDMaps?.show();
@@ -293,6 +296,12 @@
     } else if (h === 'requests') {
       show('view-requests');
       window.WDRequests?.show();
+    } else if (h === 'chat' || h.startsWith('chat/')) {
+      show('view-chat');
+      window.WDChat?.show(h.startsWith('chat/') ? Number(h.slice(5)) : null);
+    } else if (h === 'alerts') {
+      show('view-alerts');
+      window.WDAlerts?.show();
     } else if (h === 'profile' || h === 'stats') {
       show('view-stats');
       window.WDStats?.show();
@@ -303,6 +312,7 @@
       show('view-games');
       await loadGames();
       renderList();
+      window.WDPeople?.showPlayers();
     } else {
       show('view-home');
     }

@@ -117,6 +117,15 @@ The admin sign-in lasts 12 hours on a device.
 - **Profile:** the **Profile** tab shows name, role, level, total time on the site and games played.
   It's all saved on the account (in the D1 database), not just on the device.
 
+- **Friends and chat:** people add friends from the **Chat** tab (search by name) or by tapping someone
+  under **Playing now** on the Games tab. Friends can message each other in Chat.
+- **Profile pictures, status:** set on the **Profile** tab. Status can be Online, Hidden (online but
+  nobody sees what you play) or Offline. Admins have a 👑 crown everywhere. Remove a bad picture from
+  the dev panel (click their name → Remove picture).
+- **Alerts:** the **Alerts** tab lists friend requests, messages, game request news and admin messages.
+  Pop-ups can be turned off in Settings. Send someone a message from the dev panel (click their name →
+  Message). Tick **Important** and they can't dismiss it; it stays on their home page until you remove it.
+
 The new database tables and columns are created by the Worker itself the first time they're needed,
 so nothing has to be run by hand after pushing.
 

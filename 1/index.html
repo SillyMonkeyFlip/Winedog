@@ -51,6 +51,16 @@
         <svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
         <span>Requests</span>
       </a>
+      <a class="tab" href="#chat" data-tab="chat">
+        <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4A8 8 0 1 1 20 12z"/></svg>
+        <span>Chat</span>
+        <b class="badge" id="chat-badge" hidden></b>
+      </a>
+      <a class="tab" href="#alerts" data-tab="alerts">
+        <svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>
+        <span>Alerts</span>
+        <b class="badge" id="alerts-badge" hidden></b>
+      </a>
       <a class="tab" href="#profile" data-tab="profile">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
         <span>Profile</span>
@@ -60,7 +70,7 @@
         <span>Settings</span>
       </a>
       <div class="rail-spacer"></div>
-      <button class="tab" id="logout" type="button">
+      <button class="tab rail-logout" id="logout" type="button">
         <svg viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/></svg>
         <span>Sign out</span>
       </button>
@@ -68,6 +78,7 @@
 
     <!-- Home tab: content comes from the server after login -->
     <main class="view" id="view-home">
+      <div class="pinned-wrap" id="pinned-home"></div>
       <div id="home-content"></div>
     </main>
 
@@ -87,6 +98,10 @@
           </button>
         </header>
 
+        <section id="players-section" hidden>
+          <h2>Playing now</h2>
+          <div class="players-row" id="players-row"></div>
+        </section>
         <section id="fav-section" hidden>
           <h2>Favorites</h2>
           <div class="game-grid" id="fav-grid"></div>
@@ -322,6 +337,52 @@
         </section>
         <p class="muted small" id="stat-status"></p>
         <p class="muted small">Saved to your account, so your profile follows you to any device you sign in on.</p>
+        <p><button type="button" class="small" id="profile-logout">Sign out</button></p>
+      </div>
+    </main>
+
+    <!-- Chat tab: friends and messages -->
+    <main class="view" id="view-chat" hidden>
+      <div class="chat-wrap" id="chat-wrap">
+        <aside class="chat-side">
+          <h1>Chat</h1>
+          <div class="search chat-search">
+            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input id="people-q" type="search" placeholder="Find people to add" autocomplete="off" spellcheck="false">
+          </div>
+          <div id="people-results"></div>
+          <div id="friend-requests"></div>
+          <h2 class="chat-h2">Friends</h2>
+          <div id="friend-list"></div>
+          <p class="muted small" id="friend-empty" hidden>No friends yet. Find people above, or tap someone under "Playing now" on the Games tab.</p>
+        </aside>
+        <section class="chat-main" id="chat-main">
+          <div class="chat-empty" id="chat-empty">
+            <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4A8 8 0 1 1 20 12z"/></svg>
+            <p>Pick a friend to start chatting.</p>
+          </div>
+          <div class="chat-convo" id="chat-convo" hidden>
+            <header class="chat-head" id="chat-head"></header>
+            <div class="chat-msgs" id="chat-msgs"></div>
+            <form class="chat-form" id="chat-form" autocomplete="off">
+              <input id="chat-input" maxlength="500" placeholder="Message" spellcheck="true">
+              <button type="submit" class="primary small">Send</button>
+            </form>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Alerts (notifications) tab -->
+    <main class="view" id="view-alerts" hidden>
+      <div class="settings-wrap alerts-wrap">
+        <div class="alerts-head">
+          <h1>Alerts</h1>
+          <button type="button" class="small" id="alerts-clear">Clear all</button>
+        </div>
+        <p class="muted settings-note">Friend requests, messages, game request news and messages from admins. Turn pop-ups off in Settings.</p>
+        <div id="alerts-list"></div>
+        <p class="muted" id="alerts-empty" hidden>No alerts right now.</p>
       </div>
     </main>
 
@@ -373,6 +434,12 @@
             </div>
           </div>
           <button type="button" class="small" id="set-tab-reset">Reset tab look</button>
+        </section>
+
+        <section class="panel">
+          <h2>Notifications</h2>
+          <label class="check"><input type="checkbox" id="set-popups"> Show pop-up notifications</label>
+          <p class="muted small">When this is off, alerts still show in the Alerts tab, just not as pop-ups. Important messages from admins always show.</p>
         </section>
 
         <section class="panel">
@@ -433,6 +500,14 @@
   </div>
 
   <div class="toast" id="toast" hidden></div>
+  <div class="popups" id="popups"></div>
+
+  <!-- Someone's card: opens when you tap a person -->
+  <dialog id="person-card" class="person-card">
+    <div id="pc-body"></div>
+    <div class="dialog-actions wrap-actions" id="pc-actions"></div>
+  </dialog>
+  <input type="file" id="avatar-file" accept="image/*" hidden>
 
   <script src="/assets/splash.js"></script>
   <script src="/assets/home.js"></script>
@@ -440,6 +515,9 @@
   <script src="/assets/ambient.js"></script>
   <script src="/assets/videos.js"></script>
   <script src="/assets/maps.js"></script>
+  <script src="/assets/people.js"></script>
+  <script src="/assets/chat.js"></script>
+  <script src="/assets/alerts.js"></script>
   <script src="/assets/requests.js"></script>
   <script src="/assets/stats.js"></script>
   <script src="/assets/games.js"></script>

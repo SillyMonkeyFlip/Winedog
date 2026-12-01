@@ -106,7 +106,7 @@ async function route(request, env) {
   if (m === 'GET' && path === '/api/storyboard') return storyboard(request, env, url);
 
   // Signed-in users: game requests and play stats
-  if (path.startsWith('/api/requests') || path.startsWith('/api/stats')) {
+  if (/^\/api\/(requests|stats|friends|chat|players|users|profile|notifications|pulse)(\/|$)/.test(path)) {
     await ensureSchema(env);
     let q;
     if (m === 'GET' && path === '/api/requests') return listRequests(request, env);
@@ -119,6 +119,25 @@ async function route(request, env) {
     if (m === 'GET' && path === '/api/stats') return myStats(request, env);
     if (m === 'POST' && path === '/api/stats/play') return recordPlay(request, env);
     if (m === 'POST' && path === '/api/stats/site') return recordSite(request, env);
+    if (m === 'POST' && path === '/api/profile/avatar') return setAvatar(request, env);
+    if (m === 'POST' && path === '/api/profile/status') return setStatus(request, env);
+    if (m === 'GET' && path === '/api/players') return players(request, env);
+    if (m === 'GET' && path === '/api/pulse') return pulse(request, env, url);
+    if (m === 'GET' && path === '/api/notifications') return listNotifications(request, env);
+    if (m === 'POST' && path === '/api/notifications/read') return readNotifications(request, env);
+    if (m === 'DELETE' && path === '/api/notifications') return clearNotifications(request, env);
+    if (m === 'DELETE' && (q = match(path, '/api/notifications/:id'))) return dismissNotification(request, env, q.id);
+    if (m === 'GET' && path === '/api/users') return searchUsers(request, env, url);
+    if (m === 'GET' && (q = match(path, '/api/users/:id'))) return userCard(request, env, q.id);
+    if (m === 'GET' && path === '/api/friends') return listFriends(request, env);
+    if ((q = match(path, '/api/friends/:id'))) {
+      if (m === 'POST') return addFriend(request, env, q.id);
+      if (m === 'DELETE') return removeFriend(request, env, q.id);
+    }
+    if ((q = match(path, '/api/chat/:id'))) {
+      if (m === 'GET') return readChat(request, env, q.id, url);
+      if (m === 'POST') return sendChat(request, env, q.id);
+    }
   }
 
   // Admin
@@ -141,6 +160,10 @@ async function route(request, env) {
     if (m === 'DELETE' && (p = match(path, '/api/admin/sessions/:sid'))) return revokeSession(env, p.sid);
     if (m === 'GET' && (p = match(path, '/api/admin/accounts/:id/stats'))) return accountStats(env, p.id);
     if (m === 'POST' && (p = match(path, '/api/admin/accounts/:id/level'))) return adminLevel(request, env, p.id);
+    if (m === 'DELETE' && (p = match(path, '/api/admin/accounts/:id/avatar'))) return adminRemoveAvatar(env, p.id);
+    if (m === 'POST' && (p = match(path, '/api/admin/accounts/:id/notify'))) return adminNotify(request, env, p.id);
+    if (m === 'GET' && (p = match(path, '/api/admin/accounts/:id/notes'))) return adminListNotes(env, p.id);
+    if (m === 'DELETE' && (p = match(path, '/api/admin/notes/:id'))) return adminRemoveNote(env, p.id);
     if (m === 'GET' && path === '/api/admin/requests') return adminRequests(env);
     if ((p = match(path, '/api/admin/requests/:id'))) {
       if (m === 'PATCH') return adminUpdateRequest(request, env, p.id);
@@ -554,6 +577,9 @@ async function deleteAccount(env, id) {
     env.DB.prepare('DELETE FROM game_requests WHERE account_id = ?').bind(account.id),
     env.DB.prepare('DELETE FROM game_stats WHERE account_id = ?').bind(account.id),
     env.DB.prepare('DELETE FROM admin_sessions WHERE account_id = ?').bind(account.id),
+    env.DB.prepare('DELETE FROM friends WHERE a_id = ?1 OR b_id = ?1').bind(account.id),
+    env.DB.prepare('DELETE FROM messages WHERE from_id = ?1 OR to_id = ?1').bind(account.id),
+    env.DB.prepare('DELETE FROM notifications WHERE account_id = ?').bind(account.id),
     env.DB.prepare('DELETE FROM accounts WHERE id = ?').bind(account.id),
   ]);
   return json({ ok: true });
@@ -609,6 +635,36 @@ const SCHEMA = [
      PRIMARY KEY (request_id, account_id)
    )`,
   `CREATE INDEX IF NOT EXISTS game_request_votes_account ON game_request_votes(account_id)`,
+  `CREATE TABLE IF NOT EXISTS friends (
+     a_id       INTEGER NOT NULL,
+     b_id       INTEGER NOT NULL,
+     status     TEXT NOT NULL DEFAULT 'pending',
+     created_at INTEGER NOT NULL,
+     PRIMARY KEY (a_id, b_id)
+   )`,
+  `CREATE INDEX IF NOT EXISTS friends_b ON friends(b_id)`,
+  `CREATE TABLE IF NOT EXISTS messages (
+     id         INTEGER PRIMARY KEY AUTOINCREMENT,
+     from_id    INTEGER NOT NULL,
+     to_id      INTEGER NOT NULL,
+     body       TEXT NOT NULL,
+     created_at INTEGER NOT NULL,
+     read_at    INTEGER
+   )`,
+  `CREATE INDEX IF NOT EXISTS messages_pair ON messages(from_id, to_id, id)`,
+  `CREATE INDEX IF NOT EXISTS messages_to ON messages(to_id, read_at)`,
+  `CREATE TABLE IF NOT EXISTS notifications (
+     id         INTEGER PRIMARY KEY AUTOINCREMENT,
+     account_id INTEGER NOT NULL,
+     kind       TEXT NOT NULL,
+     title      TEXT NOT NULL,
+     body       TEXT NOT NULL DEFAULT '',
+     link       TEXT NOT NULL DEFAULT '',
+     pinned     INTEGER NOT NULL DEFAULT 0,
+     created_at INTEGER NOT NULL,
+     read_at    INTEGER
+   )`,
+  `CREATE INDEX IF NOT EXISTS notifications_account ON notifications(account_id, id)`,
   `CREATE TABLE IF NOT EXISTS game_stats (
      account_id      INTEGER NOT NULL,
      game_path       TEXT NOT NULL,
@@ -627,6 +683,12 @@ const COLUMNS = [
   'ALTER TABLE admin_sessions ADD COLUMN account_id INTEGER',
   'ALTER TABLE accounts ADD COLUMN site_seconds INTEGER NOT NULL DEFAULT 0',
   'ALTER TABLE accounts ADD COLUMN level_bonus INTEGER NOT NULL DEFAULT 0',
+  "ALTER TABLE accounts ADD COLUMN avatar TEXT NOT NULL DEFAULT ''",
+  'ALTER TABLE accounts ADD COLUMN last_active_at INTEGER',
+  "ALTER TABLE accounts ADD COLUMN playing_path TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE accounts ADD COLUMN playing_name TEXT NOT NULL DEFAULT ''",
+  'ALTER TABLE accounts ADD COLUMN playing_at INTEGER',
+  "ALTER TABLE accounts ADD COLUMN status TEXT NOT NULL DEFAULT 'online'",
 ];
 let schemaReady = null;
 function ensureSchema(env) {
@@ -743,8 +805,18 @@ async function adminRequests(env) {
 async function adminUpdateRequest(request, env, id) {
   const body = await readJson(request);
   if (!REQUEST_STATUSES.includes(body.status)) throw new HttpError(400, 'Status must be open, added or declined.');
-  const r = await env.DB.prepare('UPDATE game_requests SET status = ? WHERE id = ?').bind(body.status, Number(id)).run();
-  if (!r.meta.changes) throw new HttpError(404, 'Request not found.');
+  const req = await env.DB.prepare('SELECT * FROM game_requests WHERE id = ?').bind(Number(id)).first();
+  if (!req) throw new HttpError(404, 'Request not found.');
+  await env.DB.prepare('UPDATE game_requests SET status = ? WHERE id = ?').bind(body.status, req.id).run();
+  if (body.status !== req.status && body.status !== 'open') {
+    // Tell everyone who asked for it or voted for it.
+    const { results } = await env.DB.prepare('SELECT account_id FROM game_request_votes WHERE request_id = ? UNION SELECT ?')
+      .bind(req.id, req.account_id).all();
+    const n = body.status === 'added'
+      ? { kind: 'request', title: `${req.title} was added!`, body: 'A game you asked for or voted for is now on WineDog.', link: '#games' }
+      : { kind: 'request', title: `${req.title} won't be added`, body: "A game you asked for or voted for isn't being added.", link: '#requests' };
+    await Promise.all(results.map((r) => notify(env, r.account_id, n)));
+  }
   return json({ ok: true });
 }
 
@@ -767,8 +839,17 @@ async function recordPlay(request, env) {
   if (!path) throw new HttpError(400, 'Missing game.');
   const seconds = Math.max(0, Math.min(MAX_SECONDS_PER_UPDATE, Math.round(Number(body.seconds) || 0)));
   const start = body.start ? 1 : 0;
-  if (!start && !seconds) return json({ ok: true });
   const now = nowSec();
+  if (body.stop) {
+    await env.DB.prepare("UPDATE accounts SET playing_path = '', playing_name = '', playing_at = NULL WHERE id = ? AND playing_path = ?")
+      .bind(account.id, path).run();
+    if (!seconds) return json({ ok: true });
+  } else {
+    // "Playing now" for the Games tab. Kept fresh by these updates; it counts as stopped after a few minutes without one.
+    await env.DB.prepare('UPDATE accounts SET playing_path = ?, playing_name = ?, playing_at = ?, last_active_at = ? WHERE id = ?')
+      .bind(path, name, now, now, account.id).run();
+  }
+  if (!start && !seconds) return json({ ok: true });
   await env.DB.prepare(
     `INSERT INTO game_stats (account_id, game_path, game_name, plays, seconds, first_played_at, last_played_at)
      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)
@@ -783,8 +864,10 @@ async function recordSite(request, env) {
   const { account } = await requireUser(request, env);
   const body = await readJson(request);
   const seconds = Math.max(0, Math.min(MAX_SECONDS_PER_UPDATE, Math.round(Number(body.seconds) || 0)));
-  if (seconds) await env.DB.prepare('UPDATE accounts SET site_seconds = site_seconds + ? WHERE id = ?').bind(seconds, account.id).run();
-  return json({ ok: true });
+  await env.DB.prepare('UPDATE accounts SET site_seconds = site_seconds + ?, last_active_at = ? WHERE id = ?')
+    .bind(seconds, nowSec(), account.id).run();
+  const unread = await env.DB.prepare('SELECT COUNT(*) AS n FROM messages WHERE to_id = ? AND read_at IS NULL').bind(account.id).first();
+  return json({ ok: true, unread: unread.n });
 }
 
 // Levels: start at 1 and go up one for every 5 minutes on the site.
@@ -823,10 +906,13 @@ async function adminLevel(request, env, id) {
 
 function profileOf(a) {
   return {
+    id: a.id,
+    avatar: a.avatar || '',
     name: (a.name || '').trim() || String(a.email || '').split('@')[0],
     role: roleOf(a),
     siteSeconds: a.site_seconds || 0,
     memberSince: a.created_at,
+    status: a.status || 'online',
     ...levelFor(a),
   };
 }
@@ -854,6 +940,286 @@ async function myStats(request, env) {
 async function accountStats(env, id) {
   const account = await getAccount(env, id);
   return json({ ...(await statsFor(env, account.id)), profile: profileOf(account) });
+}
+
+// ---------------------------------------------------------------- people: pictures, friends, chat
+// Other people only ever see a "public card": name, picture, role, level and what they're playing.
+// Emails and codes never leave through these routes.
+
+const ONLINE_SECONDS = 150;   // seen this recently = online
+const PLAYING_SECONDS = 180;  // game update this recently = still playing
+const AVATAR_MAX = 60000;     // characters of the data: URL (about 45 KB of picture)
+const CHAT_MAX = 500;
+const CHAT_PER_MINUTE = 20;
+
+// Status the person picked: online (normal), hidden (shows online, but not what they play), offline (looks offline).
+const STATUSES = ['online', 'hidden', 'offline'];
+
+function publicCard(a, now = nowSec()) {
+  const status = a.status || 'online';
+  const playing = status === 'online' && a.playing_path && a.playing_at && now - a.playing_at < PLAYING_SECONDS
+    ? { path: a.playing_path, name: a.playing_name || a.playing_path } : null;
+  const active = !!(a.last_active_at && now - a.last_active_at < ONLINE_SECONDS) || !!(a.playing_at && now - a.playing_at < PLAYING_SECONDS);
+  return {
+    id: a.id,
+    name: (a.name || '').trim() || `Player ${a.id}`,
+    avatar: a.avatar || '',
+    role: roleOf(a),
+    level: levelFor(a).level,
+    online: status !== 'offline' && active,
+    playing,
+  };
+}
+
+const CARD_COLS = 'a.id, a.name, a.role, a.admin, a.avatar, a.site_seconds, a.level_bonus, a.last_active_at, a.playing_path, a.playing_name, a.playing_at, a.disabled, a.status';
+
+async function friendState(env, me, otherId) {
+  const row = await env.DB.prepare('SELECT a_id, b_id, status FROM friends WHERE (a_id = ?1 AND b_id = ?2) OR (a_id = ?2 AND b_id = ?1)')
+    .bind(me, otherId).first();
+  if (!row) return 'none';
+  if (row.status === 'accepted') return 'friends';
+  return row.a_id === me ? 'sent' : 'received';
+}
+
+async function setStatus(request, env) {
+  const { account } = await requireUser(request, env);
+  const body = await readJson(request);
+  if (!STATUSES.includes(body.status)) throw new HttpError(400, 'Status must be online, hidden or offline.');
+  await env.DB.prepare('UPDATE accounts SET status = ? WHERE id = ?').bind(body.status, account.id).run();
+  return json({ ok: true, status: body.status });
+}
+
+async function setAvatar(request, env) {
+  const { account } = await requireUser(request, env);
+  const body = await readJson(request);
+  const img = String(body.image ?? '');
+  if (img && !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(img)) throw new HttpError(400, 'That picture could not be used.');
+  if (img.length > AVATAR_MAX) throw new HttpError(400, 'That picture is too big.');
+  await env.DB.prepare('UPDATE accounts SET avatar = ? WHERE id = ?').bind(img, account.id).run();
+  return json({ ok: true });
+}
+
+async function adminRemoveAvatar(env, id) {
+  const a = await getAccount(env, id);
+  await env.DB.prepare("UPDATE accounts SET avatar = '' WHERE id = ?").bind(a.id).run();
+  return json({ ok: true });
+}
+
+// Everyone online right now, people playing first. Friends are marked.
+async function players(request, env) {
+  const { account } = await requireUser(request, env);
+  const now = nowSec();
+  const { results } = await env.DB.prepare(
+    `SELECT ${CARD_COLS},
+            (SELECT status FROM friends f WHERE (f.a_id = ?1 AND f.b_id = a.id) OR (f.a_id = a.id AND f.b_id = ?1)) AS fstatus
+       FROM accounts a
+      WHERE a.disabled = 0 AND a.id != ?1 AND a.status != 'offline' AND (a.last_active_at > ?2 OR a.playing_at > ?3)
+      ORDER BY a.playing_at DESC LIMIT 100`
+  ).bind(account.id, now - ONLINE_SECONDS, now - PLAYING_SECONDS).all();
+  const list = results.map((a) => ({ ...publicCard(a, now), friend: a.fstatus === 'accepted' }));
+  list.sort((x, y) => !!y.playing - !!x.playing || y.friend - x.friend);
+  return json({ players: list });
+}
+
+async function searchUsers(request, env, url) {
+  const { account } = await requireUser(request, env);
+  const q = (url.searchParams.get('q') || '').trim().slice(0, 50);
+  if (q.length < 2) return json({ users: [] });
+  const { results } = await env.DB.prepare(
+    `SELECT ${CARD_COLS} FROM accounts a
+      WHERE a.disabled = 0 AND a.id != ? AND a.name LIKE ? ESCAPE '\\' ORDER BY a.name LIMIT 20`
+  ).bind(account.id, '%' + q.replace(/[\\%_]/g, (c) => '\\' + c) + '%').all();
+  return json({ users: results.map((a) => publicCard(a)) });
+}
+
+async function userCard(request, env, id) {
+  const { account } = await requireUser(request, env);
+  const a = await env.DB.prepare(`SELECT ${CARD_COLS} FROM accounts a WHERE a.id = ?`).bind(Number(id)).first();
+  if (!a || a.disabled) throw new HttpError(404, 'That person was not found.');
+  const top = await env.DB.prepare('SELECT game_name AS name FROM game_stats WHERE account_id = ? ORDER BY seconds DESC LIMIT 1').bind(a.id).first();
+  return json({
+    user: { ...publicCard(a), mostPlayed: top?.name || null, me: a.id === account.id },
+    friend: a.id === account.id ? 'me' : await friendState(env, account.id, a.id),
+  });
+}
+
+async function listFriends(request, env) {
+  const { account } = await requireUser(request, env);
+  const now = nowSec();
+  const { results } = await env.DB.prepare(
+    `SELECT ${CARD_COLS}, f.status, f.a_id,
+            (SELECT COUNT(*) FROM messages mm WHERE mm.from_id = a.id AND mm.to_id = ?1 AND mm.read_at IS NULL) AS unread,
+            (SELECT MAX(id) FROM messages mm WHERE (mm.from_id = a.id AND mm.to_id = ?1) OR (mm.from_id = ?1 AND mm.to_id = a.id)) AS last_msg
+       FROM friends f JOIN accounts a ON a.id = CASE WHEN f.a_id = ?1 THEN f.b_id ELSE f.a_id END
+      WHERE (f.a_id = ?1 OR f.b_id = ?1) AND a.disabled = 0`
+  ).bind(account.id).all();
+  const friends = [], incoming = [], outgoing = [];
+  for (const r of results) {
+    const card = publicCard(r, now);
+    if (r.status === 'accepted') friends.push({ ...card, unread: r.unread, lastMsg: r.last_msg || 0 });
+    else if (r.a_id === account.id) outgoing.push(card);
+    else incoming.push(card);
+  }
+  friends.sort((x, y) => y.unread - x.unread || y.lastMsg - x.lastMsg || y.online - x.online || x.name.localeCompare(y.name));
+  return json({ friends, incoming, outgoing });
+}
+
+// Sends a friend request, or accepts one they already sent you.
+async function addFriend(request, env, id) {
+  const { account } = await requireUser(request, env);
+  const other = await env.DB.prepare('SELECT id, disabled FROM accounts WHERE id = ?').bind(Number(id)).first();
+  if (!other || other.disabled) throw new HttpError(404, 'That person was not found.');
+  if (other.id === account.id) throw new HttpError(400, "You can't add yourself.");
+  const state = await friendState(env, account.id, other.id);
+  if (state === 'friends' || state === 'sent') return json({ ok: true, friend: state });
+  if (state === 'received') {
+    await env.DB.prepare("UPDATE friends SET status = 'accepted' WHERE a_id = ? AND b_id = ?").bind(other.id, account.id).run();
+    await notify(env, other.id, { kind: 'friend', title: `${cardName(account)} accepted your friend request`, link: '#chat/' + account.id });
+    return json({ ok: true, friend: 'friends' });
+  }
+  const pending = await env.DB.prepare("SELECT COUNT(*) AS n FROM friends WHERE a_id = ? AND status = 'pending'").bind(account.id).first();
+  if (pending.n >= 50) throw new HttpError(429, 'You have a lot of friend requests waiting. Wait for some answers first.');
+  await env.DB.prepare("INSERT INTO friends (a_id, b_id, status, created_at) VALUES (?, ?, 'pending', ?)").bind(account.id, other.id, nowSec()).run();
+  await notify(env, other.id, { kind: 'friend', title: `${cardName(account)} sent you a friend request`, body: 'Open Chat to accept it.', link: '#chat' });
+  return json({ ok: true, friend: 'sent' });
+}
+
+// Unfriend, decline a request, or cancel one you sent.
+async function removeFriend(request, env, id) {
+  const { account } = await requireUser(request, env);
+  await env.DB.prepare('DELETE FROM friends WHERE (a_id = ?1 AND b_id = ?2) OR (a_id = ?2 AND b_id = ?1)').bind(account.id, Number(id)).run();
+  return json({ ok: true, friend: 'none' });
+}
+
+async function requireFriend(env, me, id) {
+  const other = Number(id);
+  if ((await friendState(env, me, other)) !== 'friends') throw new HttpError(403, 'You can only chat with friends.');
+  return other;
+}
+
+async function readChat(request, env, id, url) {
+  const { account } = await requireUser(request, env);
+  const other = await requireFriend(env, account.id, id);
+  const after = Number(url.searchParams.get('after')) || 0;
+  const { results } = await env.DB.prepare(
+    `SELECT id, from_id, body, created_at FROM messages
+      WHERE id > ?3 AND ((from_id = ?1 AND to_id = ?2) OR (from_id = ?2 AND to_id = ?1))
+      ORDER BY id DESC LIMIT 100`
+  ).bind(account.id, other, after).all();
+  if (results.some((r) => r.from_id === other)) {
+    await env.DB.batch([
+      env.DB.prepare('UPDATE messages SET read_at = ? WHERE from_id = ? AND to_id = ? AND read_at IS NULL').bind(nowSec(), other, account.id),
+      env.DB.prepare("UPDATE notifications SET read_at = ? WHERE account_id = ? AND kind = 'chat' AND link = ? AND read_at IS NULL")
+        .bind(nowSec(), account.id, '#chat/' + other),
+    ]);
+  }
+  return json({ messages: results.reverse().map((r) => ({ id: r.id, mine: r.from_id === account.id, body: r.body, at: r.created_at })) });
+}
+
+async function sendChat(request, env, id) {
+  const { account } = await requireUser(request, env);
+  const other = await requireFriend(env, account.id, id);
+  const body = await readJson(request);
+  const text = String(body.body ?? '').replace(/\r/g, '').trim().slice(0, CHAT_MAX);
+  if (!text) throw new HttpError(400, 'Type a message.');
+  const now = nowSec();
+  const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM messages WHERE from_id = ? AND created_at > ?').bind(account.id, now - 60).first();
+  if (recent.n >= CHAT_PER_MINUTE) throw new HttpError(429, 'Slow down a little, then try again.');
+  const r = await env.DB.prepare('INSERT INTO messages (from_id, to_id, body, created_at) VALUES (?, ?, ?, ?)').bind(account.id, other, text, now).run();
+  // One notification per conversation until it's read, kept up to date with the newest message.
+  const link = '#chat/' + account.id;
+  const open = await env.DB.prepare("SELECT id FROM notifications WHERE account_id = ? AND kind = 'chat' AND link = ? AND read_at IS NULL")
+    .bind(other, link).first();
+  if (open) await env.DB.prepare('DELETE FROM notifications WHERE id = ?').bind(open.id).run();
+  await notify(env, other, { kind: 'chat', title: `Message from ${cardName(account)}`, body: text.slice(0, 140), link });
+  return json({ ok: true, message: { id: r.meta.last_row_id, mine: true, body: text, at: now } });
+}
+
+// ---------------------------------------------------------------- notifications
+// Made by the server for friend requests, messages, game request updates, and admin messages.
+// Admin messages marked Important are "pinned": the person can't dismiss them; only an admin can remove them.
+
+async function notify(env, accountId, n) {
+  await env.DB.prepare(
+    'INSERT INTO notifications (account_id, kind, title, body, link, pinned, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
+  ).bind(accountId, n.kind, String(n.title).slice(0, 120), String(n.body || '').slice(0, 1000), n.link || '', n.pinned ? 1 : 0, nowSec()).run();
+}
+
+function cardName(a) {
+  return (a.name || '').trim() || `Player ${a.id}`;
+}
+
+async function listNotifications(request, env) {
+  const { account } = await requireUser(request, env);
+  const { results } = await env.DB.prepare(
+    `SELECT id, kind, title, body, link, pinned, created_at, read_at FROM notifications
+      WHERE account_id = ? ORDER BY pinned DESC, id DESC LIMIT 100`
+  ).bind(account.id).all();
+  return json({ notifications: results.map((n) => ({ ...n, pinned: !!n.pinned, read: !!n.read_at })) });
+}
+
+async function readNotifications(request, env) {
+  const { account } = await requireUser(request, env);
+  await env.DB.prepare('UPDATE notifications SET read_at = ? WHERE account_id = ? AND read_at IS NULL').bind(nowSec(), account.id).run();
+  return json({ ok: true });
+}
+
+async function dismissNotification(request, env, id) {
+  const { account } = await requireUser(request, env);
+  const n = await env.DB.prepare('SELECT pinned FROM notifications WHERE id = ? AND account_id = ?').bind(Number(id), account.id).first();
+  if (!n) return json({ ok: true });
+  if (n.pinned) throw new HttpError(403, "Messages from admins can't be removed.");
+  await env.DB.prepare('DELETE FROM notifications WHERE id = ?').bind(Number(id)).run();
+  return json({ ok: true });
+}
+
+async function clearNotifications(request, env) {
+  const { account } = await requireUser(request, env);
+  await env.DB.prepare('DELETE FROM notifications WHERE account_id = ? AND pinned = 0').bind(account.id).run();
+  return json({ ok: true });
+}
+
+// Small, frequent check (every ~20 seconds while the site is open): unread counts and new notifications.
+async function pulse(request, env, url) {
+  const { account } = await requireUser(request, env);
+  const after = Number(url.searchParams.get('after')) || 0;
+  const [chat, notif, fresh, pinned] = await env.DB.batch([
+    env.DB.prepare('SELECT COUNT(*) AS n FROM messages WHERE to_id = ? AND read_at IS NULL').bind(account.id),
+    env.DB.prepare('SELECT COUNT(*) AS n FROM notifications WHERE account_id = ? AND read_at IS NULL').bind(account.id),
+    env.DB.prepare('SELECT id, kind, title, body, link, pinned, created_at FROM notifications WHERE account_id = ? AND id > ? ORDER BY id DESC LIMIT 5').bind(account.id, after),
+    env.DB.prepare('SELECT id, title, body, created_at FROM notifications WHERE account_id = ? AND pinned = 1 ORDER BY id DESC').bind(account.id),
+  ]);
+  const latest = await env.DB.prepare('SELECT MAX(id) AS id FROM notifications WHERE account_id = ?').bind(account.id).first();
+  return json({
+    unreadChat: chat.results[0].n,
+    unreadNotifications: notif.results[0].n,
+    latestId: latest.id || 0,
+    fresh: fresh.results.map((n) => ({ ...n, pinned: !!n.pinned })),
+    pinned: pinned.results,
+  });
+}
+
+async function adminNotify(request, env, id) {
+  const a = await getAccount(env, id);
+  const body = await readJson(request);
+  const text = String(body.body ?? '').trim();
+  if (!text) throw new HttpError(400, 'Type a message.');
+  // "Important" messages are pinned: the person can't dismiss them, only an admin can remove them.
+  await notify(env, a.id, { kind: 'admin', title: String(body.title || 'Message from an admin').trim() || 'Message from an admin', body: text, pinned: !!body.important });
+  return json({ ok: true });
+}
+
+async function adminListNotes(env, id) {
+  const a = await getAccount(env, id);
+  const { results } = await env.DB.prepare(
+    "SELECT id, title, body, pinned, created_at, read_at FROM notifications WHERE account_id = ? AND kind = 'admin' ORDER BY id DESC LIMIT 50"
+  ).bind(a.id).all();
+  return json({ notes: results });
+}
+
+async function adminRemoveNote(env, id) {
+  await env.DB.prepare("DELETE FROM notifications WHERE id = ? AND kind = 'admin'").bind(Number(id)).run();
+  return json({ ok: true });
 }
 
 // ---------------------------------------------------------------- email
