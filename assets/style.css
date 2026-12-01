@@ -570,3 +570,5 @@ html[data-theme="midnight"] .profile-level .lvl, html:not([data-theme]) .profile
 .profile-name .error { width: 100%; font-size: 13px; font-weight: 400; }
 .profile-name .muted.small-text { width: 100%; font-weight: 400; font-size: 12px; }
 @media (max-width: 640px) { .profile-card { flex-direction: column; align-items: stretch; text-align: left; } .pfp-col { align-self: center; padding-top: 10px; } }
+.pc-user { font-size: 13.5px; margin-top: -4px; }
+.profile-name .pc-user { width: 100%; font-weight: 400; margin-top: -6px; }

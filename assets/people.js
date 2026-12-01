@@ -79,17 +79,18 @@
   function renderCard(u, friend) {
     const dlg = $('person-card');
     const enc = (p) => p.split('/').map(encodeURIComponent).join('/');
-    $('pc-body').replaceChildren(
+    $('pc-body').replaceChildren(...[
       el('div', { class: 'pc-top' },
         avatar(u, 88, true),
         el('div', { class: 'pc-name', textContent: u.name }),
+        u.username && u.username !== u.name ? el('div', { class: 'pc-user muted', textContent: '@' + u.username }) : null,
         el('div', { class: 'pc-tags' }, roleTag(u.role), el('span', { class: 'lvl-chip', textContent: 'Level ' + u.level })),
         el('div', { class: 'muted small-text', textContent: u.playing ? '' : u.online ? 'Online' : 'Offline' }),
       ),
       u.playing ? el('a', { class: 'pc-playing', href: '#play/' + enc(u.playing.path), onclick: () => dlg.close() },
         el('span', { class: 'muted', textContent: 'Playing ' }), el('b', { textContent: u.playing.name })) : null,
       u.mostPlayed ? el('div', { class: 'muted small-text pc-most', textContent: 'Most played: ' + u.mostPlayed }) : null,
-    );
+    ].filter(Boolean));
     const act = (label, cls, fn) => el('button', { type: 'button', class: 'small ' + cls, textContent: label, onclick: fn });
     const buttons = [];
     const change = async (method, msg) => {

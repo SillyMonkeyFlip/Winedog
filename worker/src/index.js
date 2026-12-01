@@ -913,6 +913,7 @@ function profileOf(a) {
     avatar: a.avatar || '',
     name: (a.display_name || '').trim() || (a.name || '').trim() || String(a.email || '').split('@')[0],
     displayName: a.display_name || '',
+    username: (a.name || '').trim() || String(a.email || '').split('@')[0],
     role: roleOf(a),
     siteSeconds: a.site_seconds || 0,
     memberSince: a.created_at,
@@ -967,6 +968,7 @@ function publicCard(a, now = nowSec()) {
   return {
     id: a.id,
     name: cardName(a),
+    username: (a.name || '').trim() || `Player ${a.id}`, // the account's real name, shown on their card
     avatar: a.avatar || '',
     role: roleOf(a),
     level: levelFor(a).level,
@@ -1052,7 +1054,7 @@ async function searchUsers(request, env, url) {
   if (q.length < 2) return json({ users: [] });
   const { results } = await env.DB.prepare(
     `SELECT ${CARD_COLS} FROM accounts a
-      WHERE a.disabled = 0 AND a.id != ?1 AND (a.display_name LIKE ?2 ESCAPE '\\' OR (a.display_name = '' AND a.name LIKE ?2 ESCAPE '\\'))
+      WHERE a.disabled = 0 AND a.id != ?1 AND (a.display_name LIKE ?2 ESCAPE '\\' OR a.name LIKE ?2 ESCAPE '\\')
       ORDER BY a.display_name, a.name LIMIT 20`
   ).bind(account.id, '%' + q.replace(/[\\%_]/g, (c) => '\\' + c) + '%').all();
   return json({ users: results.map((a) => publicCard(a)) });

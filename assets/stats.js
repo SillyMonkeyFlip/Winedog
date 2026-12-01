@@ -81,7 +81,8 @@
     const view = () => {
       const pen = el('button', { type: 'button', class: 'name-edit-btn', title: 'Change display name', textContent: '✎' });
       pen.addEventListener('click', edit);
-      wrap.replaceChildren(el('span', { textContent: p.name }), pen, P.roleTag(p.role));
+      wrap.replaceChildren(el('span', { textContent: p.name }), pen, P.roleTag(p.role),
+        p.username && p.username !== p.name ? el('div', { class: 'pc-user muted', textContent: '@' + p.username }) : null);
     };
     const edit = () => {
       const input = el('input', { value: p.displayName || p.name, maxLength: 24, placeholder: 'Display name', spellcheck: false, class: 'name-input' });
