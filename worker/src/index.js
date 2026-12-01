@@ -19,6 +19,7 @@ export default {
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: cors });
     }
+    if (new URL(request.url).pathname.startsWith('/p/')) return gameFile(request, cors);
     let res;
     try {
       res = await route(request, env);
@@ -34,6 +35,58 @@ export default {
     return res;
   },
 };
+
+// ---------------------------------------------------------------- game files
+// Many games load their files from other sites (mostly cdn.jsdelivr.net). Public and school
+// wifi often blocks those sites, so the website's service worker (sw.js) sends those requests
+// here instead, as /p/<site>/<path>, and this fetches the file and passes it on.
+
+const GAME_HOSTS = new Set([
+  'cdn.jsdelivr.net',
+  'cdnjs.cloudflare.com',
+  'raw.githubusercontent.com',
+  'game3.glov3.me',
+]);
+
+const MIME = {
+  js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', html: 'text/html', htm: 'text/html',
+  json: 'application/json', wasm: 'application/wasm', svg: 'image/svg+xml', png: 'image/png',
+  jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', mp3: 'audio/mpeg',
+  ogg: 'audio/ogg', wav: 'audio/wav', mp4: 'video/mp4', swf: 'application/x-shockwave-flash',
+};
+
+async function gameFile(request, cors) {
+  const url = new URL(request.url);
+  const [, , host, ...rest] = url.pathname.split('/');
+  // Only for WineDog's own pages (and only for game sites), so it isn't an open proxy.
+  if (!cors['Access-Control-Allow-Origin']) return new Response('Forbidden', { status: 403 });
+  if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
+  if (!GAME_HOSTS.has(host)) return new Response('Not allowed', { status: 403 });
+
+  const target = `https://${host}/${rest.join('/')}${url.search}`;
+  const headers = {};
+  const range = request.headers.get('Range');
+  if (range) headers.Range = range;
+  let upstream;
+  try {
+    upstream = await fetch(target, { headers, redirect: 'follow', cf: { cacheEverything: true, cacheTtl: 7 * 86400 } });
+  } catch {
+    return new Response('Could not reach ' + host, { status: 502, headers: cors });
+  }
+  const out = new Headers();
+  for (const k of ['Content-Type', 'Content-Range', 'Accept-Ranges', 'ETag', 'Last-Modified']) {
+    const v = upstream.headers.get(k);
+    if (v) out.set(k, v);
+  }
+  // raw.githubusercontent.com sends everything as text/plain, which browsers refuse to run.
+  const ext = (rest[rest.length - 1] || '').split('.').pop().toLowerCase();
+  const type = out.get('Content-Type') || '';
+  if (MIME[ext] && (!type || type.startsWith('text/plain') || type.startsWith('application/octet-stream'))) out.set('Content-Type', MIME[ext]);
+  out.set('Cache-Control', upstream.ok ? 'public, max-age=604800' : 'no-store');
+  for (const [k, v] of Object.entries(cors)) out.set(k, v);
+  out.set('Access-Control-Expose-Headers', 'Content-Range, Content-Type');
+  return new Response(upstream.body, { status: upstream.status, headers: out });
+}
 
 // ---------------------------------------------------------------- routing
 
@@ -549,7 +602,7 @@ function corsHeaders(request, env) {
   const allowed = (env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
   const h = {
     'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+    'Access-Control-Allow-Headers': 'Authorization, Content-Type, Range',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',
   };
