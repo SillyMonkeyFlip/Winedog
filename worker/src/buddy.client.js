@@ -559,6 +559,9 @@
   .wdb-step span { min-width: 18px; text-align: center; font-variant-numeric: tabular-nums; }
   .wdb-new { align-items: stretch; justify-content: center; border-style: dashed; }
   .wdb-new button { width: 100%; }
+  .wdb-xyz { display: flex; gap: 6px; }
+  .wdb-xyz input { flex: 1; min-width: 0; }
+  .wdb-xyz button { width: auto !important; }
   .wdb-maker { display: grid; grid-template-columns: minmax(280px, 460px) 1fr; gap: 22px; align-items: start; }
   @media (max-width: 900px) { .wdb-maker { grid-template-columns: 1fr; } .wdb-wrap { padding: 20px 14px 60px; } }
   .wdb-ed { width: 100%; max-width: 460px; aspect-ratio: 1; display: block; border-radius: 10px; border: 1px solid var(--line); touch-action: none; image-rendering: pixelated; cursor: crosshair; background: #2a2a31; }
@@ -670,6 +673,18 @@
             fileBtn('Upload a sprite sheet', 'image/png,image/*', false, (f) => importSheet(f[0])),
             fileBtn('Convert a Shimeji (.zip)', '.zip,application/zip,image/png', true, (f) => convertShimeji(f)),
             fileBtn('Convert a Shimeji folder', '', true, (f) => convertShimeji(f), true),
+            (() => {
+              const inp = h('input', { type: 'text', placeholder: 'shimejis.xyz link', title: 'Paste the link of a Shimeji page on shimejis.xyz, or one of its picture links' });
+              const go = h('button', { type: 'button', class: 'small', text: 'Get' });
+              const run = async () => {
+                if (!inp.value.trim() || go.disabled) return;
+                go.disabled = true; go.textContent = '...';
+                try { await getShimejiXyz(inp.value); inp.value = ''; } finally { go.disabled = false; go.textContent = 'Get'; }
+              };
+              go.addEventListener('click', run);
+              inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); });
+              return h('div', { class: 'wdb-xyz' }, inp, go);
+            })(),
           ),
         ),
       ),
@@ -862,9 +877,43 @@
     }
     return out;
   }
-  async function convertShimeji(files) {
+  // shimejis.xyz has no zips, but each Shimeji's frames are served one by one at
+  // https://sprites.shimejis.xyz/directory/<slug>/img/shime1.png ... shime46.png (open to other sites).
+  function shimejiXyzSlug(text) {
+    const t = String(text || '').trim();
+    const m = t.match(/sprites\.shimejis\.xyz\/directory\/([^/?#]+)/i)
+      || t.match(/shimejis\.xyz\/directory\/(?:shimeji\/)?([^/?#]+)/i)
+      || t.match(/^([a-z0-9][a-z0-9-]*)$/i);
+    const slug = m && m[1];
+    return slug && !/^(shimeji|community-uploads-shimeji-pack)$/i.test(slug) ? slug : null;
+  }
+  function shimejiXyzName(slug) {
+    const s = slug.replace(/-[0-9a-f]{6}$/i, '').replace(/-by-.*$/i, '').replace(/-/g, ' ').trim();
+    return (s.replace(/\b\w/g, (c) => c.toUpperCase()) || 'Shimeji').slice(0, 40);
+  }
+  async function getShimejiXyz(text) {
+    const slug = shimejiXyzSlug(text);
+    if (!slug) { toast('Paste the link of a Shimeji page on shimejis.xyz (like shimejis.xyz/directory/...).'); return; }
+    const base = `https://sprites.shimejis.xyz/directory/${encodeURIComponent(slug)}/img/shime`;
+    const grab = async (n) => {
+      try {
+        const r = await fetch(`${base}${n}.png`);
+        if (!r.ok || !/image/i.test(r.headers.get('content-type') || '')) return null;
+        return await r.blob();
+      } catch { return null; }
+    };
+    toast('Downloading the Shimeji frames...');
+    const got = new Map();
+    // The standard set is 46 frames; some Shimeji have extras, so keep going until one is missing.
+    (await Promise.all(Array.from({ length: 46 }, (_, i) => grab(i + 1)))).forEach((b, i) => { if (b) got.set(i + 1, b); });
+    for (let n = 47; n <= 150; n++) { const b = await grab(n); if (!b) break; got.set(n, b); }
+    if (!got.size) { toast("Couldn't download that Shimeji. Check the link, or try again in a minute."); return; }
+    const name = shimejiXyzName(slug);
+    await convertShimeji([], [...got].map(([n, b]) => ({ name: `${name}/img/shime${n}.png`, blob: async () => b })));
+  }
+  async function convertShimeji(files, extra = []) {
     try {
-      let items = [];
+      let items = [...extra];
       let packName = '';
       for (const f of files) {
         if (/\.zip$/i.test(f.name)) { packName ||= f.name.replace(/\.zip$/i, ''); items.push(...await unzip(f)); }
