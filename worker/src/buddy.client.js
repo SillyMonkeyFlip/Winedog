@@ -559,9 +559,10 @@
   .wdb-step span { min-width: 18px; text-align: center; font-variant-numeric: tabular-nums; }
   .wdb-new { align-items: stretch; justify-content: center; border-style: dashed; }
   .wdb-new button { width: 100%; }
-  .wdb-xyz { display: flex; gap: 6px; }
+  .wdb-xyz { display: flex; gap: 8px; max-width: 640px; }
   .wdb-xyz input { flex: 1; min-width: 0; }
-  .wdb-xyz button { width: auto !important; }
+  .wdb-steps { margin: 6px 0 12px; padding-left: 22px; line-height: 1.7; }
+  .wdb-steps a { color: var(--accent, #e8708c); }
   .wdb-maker { display: grid; grid-template-columns: minmax(280px, 460px) 1fr; gap: 22px; align-items: start; }
   @media (max-width: 900px) { .wdb-maker { grid-template-columns: 1fr; } .wdb-wrap { padding: 20px 14px 60px; } }
   .wdb-ed { width: 100%; max-width: 460px; aspect-ratio: 1; display: block; border-radius: 10px; border: 1px solid var(--line); touch-action: none; image-rendering: pixelated; cursor: crosshair; background: #2a2a31; }
@@ -673,21 +674,11 @@
             fileBtn('Upload a sprite sheet', 'image/png,image/*', false, (f) => importSheet(f[0])),
             fileBtn('Convert a Shimeji (.zip)', '.zip,application/zip,image/png', true, (f) => convertShimeji(f)),
             fileBtn('Convert a Shimeji folder', '', true, (f) => convertShimeji(f), true),
-            (() => {
-              const inp = h('input', { type: 'text', placeholder: 'shimejis.xyz link', title: 'Paste the link of a Shimeji page on shimejis.xyz, or one of its picture links' });
-              const go = h('button', { type: 'button', class: 'small', text: 'Get' });
-              const run = async () => {
-                if (!inp.value.trim() || go.disabled) return;
-                go.disabled = true; go.textContent = '...';
-                try { await getShimejiXyz(inp.value); inp.value = ''; } finally { go.disabled = false; go.textContent = 'Get'; }
-              };
-              go.addEventListener('click', run);
-              inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); });
-              return h('div', { class: 'wdb-xyz' }, inp, go);
-            })(),
           ),
         ),
       ),
+
+      xyzPanel(),
 
       keepMaker || h('div', { id: 'wdb-maker-slot' }),
       templatePanel(),
@@ -890,6 +881,28 @@
   function shimejiXyzName(slug) {
     const s = slug.replace(/-[0-9a-f]{6}$/i, '').replace(/-by-.*$/i, '').replace(/-/g, ' ').trim();
     return (s.replace(/\b\w/g, (c) => c.toUpperCase()) || 'Shimeji').slice(0, 40);
+  }
+  function xyzPanel() {
+    const inp = h('input', { type: 'text', placeholder: 'https://shimejis.xyz/directory/shimeji/...', title: 'A Shimeji page link from shimejis.xyz' });
+    const go = h('button', { type: 'button', class: 'primary', text: 'Make buddy' });
+    const run = async () => {
+      if (!inp.value.trim() || go.disabled) return;
+      go.disabled = true; go.textContent = 'Downloading...';
+      try { await getShimejiXyz(inp.value); inp.value = ''; } finally { go.disabled = false; go.textContent = 'Make buddy'; }
+    };
+    go.addEventListener('click', run);
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); });
+    const site = h('a', { href: 'https://shimejis.xyz/directory', target: '_blank', rel: 'noopener', text: 'shimejis.xyz' });
+    return h('section', { class: 'panel' },
+      h('h2', { text: 'Get a Shimeji from shimejis.xyz' }),
+      h('ol', { class: 'wdb-steps' },
+        h('li', {}, 'Go to ', site, ' and find a Shimeji you like.'),
+        h('li', { text: 'Click it to open its page, then copy the link from the address bar.' }),
+        h('li', { text: 'Paste the link below and press Make buddy.' }),
+        h('li', { text: 'The buddy editor opens with your Shimeji. Check the frames, give it a name, then press Save.' })),
+      h('div', { class: 'wdb-xyz' }, inp, go),
+      h('p', { class: 'muted small', text: 'Tip: a picture link from the Shimeji (ending in shime1.png) works too. Have a Shimeji .zip instead? Use "Convert a Shimeji (.zip)" above.' }),
+    );
   }
   async function getShimejiXyz(text) {
     const slug = shimejiXyzSlug(text);
