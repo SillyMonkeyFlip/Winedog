@@ -16,3 +16,9 @@ database_id = "6260773d-4965-4b94-9d99-39e546818430"
 # Secrets (never put these in this file). Set them with:
 #   npx wrangler secret put ADMIN_PASSWORD
 #   npx wrangler secret put RESEND_API_KEY
+
+# The buddy code (src/buddy.client.js) is sent to the browser as text, not run here.
+[[rules]]
+type = "Text"
+globs = ["**/*.client.js"]
+fallthrough = false

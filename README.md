@@ -138,6 +138,20 @@ wifi often blocks. `sw.js` sends those downloads through the Cloudflare Worker i
 route in `worker/src/index.js`). If a new game uses a different outside site, add it to `GAME_HOSTS`
 in both files. Cloudflare publishes the Worker by itself whenever you push to GitHub.
 
+## Buddies (secret)
+
+Little pixel pets that walk around every WineDog page, climb the sides and ceiling, stand on panels
+and game tiles, and can be dragged, thrown, clicked and right-clicked.
+
+- **Who gets them:** in `/dev`, open someone's account and tick **Buddies**. Only those accounts get
+  the buddy code: the Worker checks first, and the code lives in `worker/src/buddy.client.js`, not in the website files.
+- **The secret page:** click the WineDog logo (top left) 5 times quickly, or type `woof` anywhere.
+  It has the on/off switches (all buddies, and each buddy), size, how many, the buddy editor,
+  the template download and the Shimeji converter. There's also a **Buddies** on/off switch in Settings.
+- **Saved to the account:** settings and every buddy someone makes are stored in the database, so they follow them to any device.
+- **Changing the buddy code or the default WineDog:** edit `worker/src/buddy.client.js` or `worker/src/buddy-sprite.js`,
+  then run **`Setup Cloudflare.bat`** again (or `npm run deploy` in the `worker` folder).
+
 ## Changing things
 
 - **Landing page image:** save your photo as `image.jpg` (next to `index.html`), then commit and push.

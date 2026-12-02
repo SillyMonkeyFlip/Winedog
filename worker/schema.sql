@@ -114,3 +114,20 @@ CREATE TABLE IF NOT EXISTS notifications (
   read_at    INTEGER
 );
 CREATE INDEX IF NOT EXISTS notifications_account ON notifications(account_id, id);
+
+-- Buddies (Special and Admin accounts). The Worker also creates these on its own.
+CREATE TABLE IF NOT EXISTS buddy_settings (
+  account_id INTEGER PRIMARY KEY,
+  data       TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS buddy_sheets (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  account_id INTEGER NOT NULL,
+  name       TEXT NOT NULL,
+  image      TEXT NOT NULL,
+  meta       TEXT NOT NULL DEFAULT '{}',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS buddy_sheets_account ON buddy_sheets(account_id);

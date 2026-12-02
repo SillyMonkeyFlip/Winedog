@@ -92,6 +92,19 @@
     safely(() => window.WineDogGames?.start());
     safely(siteStart);
     safely(() => window.WDAlerts?.start());
+    loadBuddy(data.account).catch((e) => console.error(e));
+  }
+
+  // Extras the server sends only to accounts that are allowed them. The code is not in
+  // these public files: the Worker checks the account first.
+  async function loadBuddy(account) {
+    if (!account?.buddy || window.WDBuddy) return;
+    const data = await api('/api/buddy');
+    window.WDBuddyBoot = { ...data, api };
+    const s = document.createElement('script');
+    s.textContent = data.code + '\n//# sourceURL=wd-buddy.js';
+    document.body.append(s);
+    s.remove();
   }
 
   function errorText(e, fallback) {
@@ -195,6 +208,7 @@
     store.remove(KEY);
     clearInterval(clockTimer);
     window.WineDogGames?.stop();
+    window.WDBuddy?.destroy();
     $('home-content').innerHTML = '';
     showLogin();
   });

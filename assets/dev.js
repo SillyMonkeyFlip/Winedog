@@ -113,6 +113,7 @@
       const tags = el('div', {},
         el('span', { class: 'tag' + (a.admin ? ' admin' : a.role === 'Special' ? ' special' : ''), textContent: roleOf(a) }),
         a.disabled ? el('span', { class: 'tag off', textContent: 'Disabled', style: 'margin-left:6px' }) : null,
+        a.buddy ? el('span', { class: 'tag special', textContent: 'Buddies', style: 'margin-left:6px' }) : null,
       );
       rows.append(el('tr', {},
         el('td', {}, el('button', { class: 'name-link', textContent: displayName(a), onclick: () => openDetails(a) })),
@@ -166,6 +167,9 @@
       ...row('Display name', a.display_name || '—'),
       ...row('Role', roleOf(a) + (a.disabled ? ' (disabled)' : '')),
       ...row('Code', el('div', { class: 'secret' }, codeEl, showBtn)),
+      ...row('Buddies', el('label', { class: 'check', style: 'margin:0' },
+        el('input', { type: 'checkbox', checked: !!a.buddy, onchange: (e) => setBuddy(a, e.target.checked) }),
+        ' Can use the secret buddy page')),
       ...row('Last login', a.last_login_at ? full(a.last_login_at) : 'Never'),
       ...row('Code last emailed', a.code_sent_at ? full(a.code_sent_at) : 'Never'),
       ...row('Sessions', el('button', { class: 'small', textContent: String(a.session_count), onclick: () => openSessions(a) })),
@@ -336,6 +340,15 @@
       const r = await api(`/api/admin/accounts/${a.id}/email`, { method: 'POST' });
       if (r.sent) { toast('Code sent to ' + r.to); load(); }
       else { toast(r.reason); mailto(r.to, r.text); }
+    } catch (e) { toast(e.message); }
+  }
+
+  // Buddy access: the secret #buddies page and walking buddies. Checked by the Worker.
+  async function setBuddy(a, on) {
+    try {
+      await api(`/api/admin/accounts/${a.id}`, { method: 'PATCH', body: JSON.stringify({ buddy: on }) });
+      toast(on ? 'Buddies turned on for this account. They see them next time the page loads.' : 'Buddies turned off for this account');
+      load();
     } catch (e) { toast(e.message); }
   }
 

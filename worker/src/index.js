@@ -2,6 +2,7 @@
 // Handles account login, remembered devices (sessions), and the /dev admin panel.
 
 import { homeHtml } from './home.js';
+import { buddyRoute, BUDDY_SCHEMA } from './buddy.js';
 
 const ADMIN_SESSION_HOURS = 12;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I to avoid confusion
@@ -141,6 +142,12 @@ async function route(request, env) {
     }
   }
 
+  // Buddies (only accounts given buddy access in /dev; checked inside buddyRoute)
+  if (path === '/api/buddy' || path.startsWith('/api/buddy/')) {
+    await ensureSchema(env);
+    return buddyRoute(request, env, path, m, { requireUser, readJson, json, HttpError, nowSec, match });
+  }
+
   // Admin
   if (m === 'POST' && path === '/api/admin/login') return adminLogin(request, env);
   if (path.startsWith('/api/admin/')) {
@@ -250,7 +257,7 @@ async function requireUser(request, env) {
 }
 
 function publicAccount(a) {
-  return { email: a.email, name: a.name, displayName: a.display_name || '', role: roleOf(a) };
+  return { email: a.email, name: a.name, displayName: a.display_name || '', role: roleOf(a), buddy: !!a.buddy };
 }
 
 function roleOf(a) {
@@ -557,6 +564,7 @@ async function updateAccount(request, env, id) {
       logoutAll = true; // changing the code logs them out everywhere
     }
   }
+  if (body.buddy !== undefined) { sets.push('buddy = ?'); vals.push(body.buddy ? 1 : 0); }
   if (body.disabled !== undefined) {
     sets.push('disabled = ?'); vals.push(body.disabled ? 1 : 0);
     if (body.disabled) logoutAll = true;
@@ -677,6 +685,7 @@ const SCHEMA = [
      last_played_at  INTEGER NOT NULL,
      PRIMARY KEY (account_id, game_path)
    )`,
+  ...BUDDY_SCHEMA,
 ];
 // New columns on existing tables. SQLite has no "ADD COLUMN IF NOT EXISTS", so a
 // "duplicate column" error just means it was already added.
@@ -692,6 +701,7 @@ const COLUMNS = [
   'ALTER TABLE accounts ADD COLUMN playing_at INTEGER',
   "ALTER TABLE accounts ADD COLUMN status TEXT NOT NULL DEFAULT 'online'",
   "ALTER TABLE accounts ADD COLUMN display_name TEXT NOT NULL DEFAULT ''",
+  'ALTER TABLE accounts ADD COLUMN buddy INTEGER NOT NULL DEFAULT 0',
 ];
 let schemaReady = null;
 function ensureSchema(env) {
