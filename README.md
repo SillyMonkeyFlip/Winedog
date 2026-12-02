@@ -170,6 +170,16 @@ Group chat members are told that admins can read group chats. Chats between two 
 
 The tables are created by the Worker on its own (code in `worker/src/groups.js`).
 
+## Draw: live rooms
+
+The Draw tab has three multiplayer tabs. Someone presses **Make a room** and sends the 5-letter code to friends, who type it in to join.
+
+- **Shared Canvas:** everyone draws on one board at the same time and sees each other's cursors. You can undo your own lines; the host (👑) can clear the board.
+- **Grapevine:** everyone writes something, the next person draws it, the next describes that drawing, and so on. Then the host reveals each vine one step at a time.
+- **Sniff It Out:** take turns drawing a secret word while everyone else guesses in the chat. Faster guesses score more, and letter hints appear as time runs low.
+
+Rooms run in the Cloudflare Worker (`worker/src/rooms.js`, a Durable Object per room code) and only live in memory, so a room disappears a minute or two after everyone leaves.
+
 ## Changing things
 
 - **Landing page image:** save your photo as `image.jpg` (next to `index.html`), then commit and push.

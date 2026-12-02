@@ -4,6 +4,9 @@
 import { homeHtml } from './home.js';
 import { buddyRoute, BUDDY_SCHEMA } from './buddy.js';
 import { groupRoute, adminGroupRoute, GROUP_SCHEMA, GROUP_COLUMNS, groupUnread, groupsForgetAccount, mutedText } from './groups.js';
+import { roomsRoute, roomsSocket } from './rooms.js';
+
+export { Room } from './rooms.js';
 
 const ADMIN_SESSION_HOURS = 12;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I to avoid confusion
@@ -24,6 +27,8 @@ export default {
       return new Response(null, { status: 204, headers: cors });
     }
     if (new URL(request.url).pathname.startsWith('/p/')) return gameFile(request, cors);
+    // Draw tab live rooms (Shared Canvas, Grapevine, Sniff It Out). See rooms.js.
+    if (new URL(request.url).pathname === '/api/rooms/ws') return roomsSocket(request, env, { requireUser, profileOf });
     let res;
     try {
       res = await route(request, env);
@@ -147,6 +152,11 @@ async function route(request, env) {
   if (path === '/api/groups' || path.startsWith('/api/groups/')) {
     await ensureSchema(env);
     return groupRoute(request, env, path, m, groupHelpers);
+  }
+
+  // Draw tab live rooms (Shared Canvas, Grapevine, Sniff It Out)
+  if (path === '/api/rooms' || path.startsWith('/api/rooms/')) {
+    return roomsRoute(request, env, path, m, { requireUser, readJson, json, HttpError });
   }
 
   // Buddies (only accounts given buddy access in /dev; checked inside buddyRoute)

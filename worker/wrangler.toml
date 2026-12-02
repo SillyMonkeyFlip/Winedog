@@ -22,3 +22,12 @@ database_id = "6260773d-4965-4b94-9d99-39e546818430"
 type = "Text"
 globs = ["**/*.client.js"]
 fallthrough = false
+
+# Live drawing rooms (Shared Canvas, Grapevine, Sniff It Out): one Durable Object per room code.
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+[[migrations]]
+tag = "rooms-v1"
+new_sqlite_classes = ["Room"]

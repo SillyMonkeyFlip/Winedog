@@ -1,0 +1,694 @@
+// WineDog live rooms: the Draw tab's multiplayer modes, joined with a 5-letter room code.
+//
+//   canvas     Shared Canvas: everyone draws on one board at the same time
+//   grapevine  Grapevine: write a prompt, the next person draws it, the next describes the drawing...
+//   sniff      Sniff It Out: one person draws a secret word, everyone else guesses in the chat
+//
+//   POST /api/rooms        { kind }   makes a room, answers { code }
+//   GET  /api/rooms/ws?code=ABCDE&t=<sign-in key>   WebSocket into the room
+//
+// Each room is one Durable Object (class Room) named by its code. Rooms live in memory only:
+// once everyone has left, the room is gone a minute or two later.
+
+const KINDS = ['canvas', 'grapevine', 'sniff'];
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+const MAX_PLAYERS = 16;
+const MAX_POINTS = 400_000;       // shared canvas: total stroke points before the board is full
+const MAX_IMAGE = 600_000;        // grapevine drawing (data: URL characters)
+const COLORS = ['#e5484d', '#3b82f6', '#22c55e', '#f59e0b', '#a855f7', '#ec4899', '#14b8a6', '#f97316', '#6366f1', '#84cc16', '#06b6d4', '#d8456f', '#8b5cf6', '#eab308', '#10b981', '#ef4444'];
+
+export async function roomsRoute(request, env, path, m, h) {
+  if (m === 'POST' && path === '/api/rooms') {
+    await h.requireUser(request, env);
+    const body = await h.readJson(request);
+    if (!KINDS.includes(body.kind)) throw new h.HttpError(400, 'Unknown room type.');
+    for (let i = 0; i < 6; i++) {
+      let code = '';
+      const r = crypto.getRandomValues(new Uint8Array(5));
+      for (const b of r) code += CODE_ALPHABET[b % CODE_ALPHABET.length];
+      const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
+      const res = await stub.fetch('https://room/init', { method: 'POST', body: JSON.stringify({ kind: body.kind, code }) });
+      const out = await res.json();
+      if (out.ok) return h.json({ code });
+    }
+    throw new h.HttpError(503, 'Could not make a room. Try again.');
+  }
+  throw new h.HttpError(404, 'Not found');
+}
+
+// Called before the normal router, because a WebSocket answer can't have headers added to it.
+export async function roomsSocket(request, env, h) {
+  const url = new URL(request.url);
+  if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket', { status: 426 });
+  const origin = request.headers.get('Origin') || '';
+  const allowed = (env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim());
+  if (origin && !allowed.includes(origin)) return new Response('Forbidden', { status: 403 });
+  const code = String(url.searchParams.get('code') || '').toUpperCase().replace(/[^A-Z]/g, '');
+  if (code.length !== 5) return new Response('Bad room code', { status: 400 });
+  let account;
+  try {
+    const fake = new Request(request.url, { headers: { Authorization: 'Bearer ' + (url.searchParams.get('t') || '') } });
+    ({ account } = await h.requireUser(fake, env));
+  } catch {
+    return new Response('Not logged in', { status: 401 });
+  }
+  const p = h.profileOf(account);
+  const user = { id: account.id, name: p.name, avatar: p.avatar.length <= 60_000 ? p.avatar : '' };
+  const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
+  const headers = new Headers(request.headers);
+  headers.set('X-WD-User', encodeURIComponent(JSON.stringify(user)));
+  return stub.fetch(new Request('https://room/ws', { headers }));
+}
+
+// ------------------------------------------------------------------------- the room
+
+export class Room {
+  constructor(state, env) {
+    this.state = state;
+    this.env = env;
+    this.kind = null;
+  }
+
+  reset(kind, code) {
+    this.kind = kind;
+    this.code = code;
+    this.host = 0;
+    this.players = new Map();   // account id -> { id, name, avatar, color, socks: Set, online, score }
+    this.chat = [];
+    this.strokes = [];           // { id, by, c, s, e, p: [x,y,...], done }
+    this.points = 0;
+    this.game = { phase: 'lobby', opts: kind === 'grapevine' ? { drawSec: 90, writeSec: 45 } : { rounds: 3, drawSec: 80 } };
+    this.colorN = 0;
+    this.clearTimers();
+  }
+
+  async fetch(req) {
+    const url = new URL(req.url);
+    if (url.pathname === '/init') {
+      const { kind, code } = await req.json();
+      if (this.kind && this.onlineCount() > 0) return Response.json({ taken: true });
+      this.reset(kind, code);
+      return Response.json({ ok: true });
+    }
+    if (url.pathname === '/ws') {
+      const user = JSON.parse(decodeURIComponent(req.headers.get('X-WD-User') || '%7B%7D'));
+      const pair = new WebSocketPair();
+      const [client, server] = Object.values(pair);
+      server.accept();
+      if (!this.kind) {
+        send(server, { t: 'error', fatal: true, msg: 'There is no room with that code. Check it, or make a new room.' });
+        server.close(4004, 'No room');
+      } else {
+        this.join(server, user);
+      }
+      return new Response(null, { status: 101, webSocket: client });
+    }
+    return new Response('Not found', { status: 404 });
+  }
+
+  // ------------------------------------------------------------------ people
+
+  onlineCount() {
+    let n = 0;
+    if (this.players) for (const p of this.players.values()) if (p.socks.size) n++;
+    return n;
+  }
+
+  join(ws, user) {
+    let p = this.players.get(user.id);
+    if (!p) {
+      if (this.onlineCount() >= MAX_PLAYERS) {
+        send(ws, { t: 'error', fatal: true, msg: `This room is full (${MAX_PLAYERS} people).` });
+        ws.close(4003, 'Full');
+        return;
+      }
+      p = { id: user.id, name: user.name, avatar: user.avatar, color: COLORS[this.colorN++ % COLORS.length], socks: new Set(), score: 0, joinedAt: Date.now() };
+      this.players.set(user.id, p);
+      if (this.kind === 'sniff' && this.game.order && !this.game.order.includes(p.id)) this.game.order.push(p.id);
+    }
+    p.name = user.name;
+    p.avatar = user.avatar;
+    const first = !p.socks.size;
+    p.socks.add(ws);
+    ws.pid = p.id;
+    ws.lastChat = 0;
+    if (!this.host || !this.players.get(this.host)?.socks.size) this.host = p.id;
+
+    ws.addEventListener('message', (ev) => {
+      let msg;
+      try { msg = JSON.parse(ev.data); } catch { return; }
+      try { this.onMessage(ws, p, msg); } catch (e) { console.error(e); }
+    });
+    const gone = () => this.leave(ws, p);
+    ws.addEventListener('close', gone);
+    ws.addEventListener('error', gone);
+
+    send(ws, {
+      t: 'hello', you: p.id, code: this.code, kind: this.kind, now: Date.now(),
+      chat: this.chat.filter((m) => !m.only || m.only.includes(p.id)).map(stripOnly),
+      strokes: this.kind === 'grapevine' ? [] : this.strokes,
+    });
+    if (first) this.sys(`${p.name} joined`);
+    this.sendPlayers();
+    this.sendGame(ws);
+  }
+
+  leave(ws, p) {
+    if (!p.socks.has(ws)) return;
+    p.socks.delete(ws);
+    if (p.socks.size) return;
+    this.sys(`${p.name} left`);
+    if (this.host === p.id) {
+      const next = [...this.players.values()].find((x) => x.socks.size);
+      this.host = next ? next.id : 0;
+    }
+    const playing = this.game.phase !== 'lobby' && this.game.phase !== 'done';
+    if (!playing) this.players.delete(p.id);
+    this.sendPlayers();
+    if (this.onlineCount() === 0) { this.clearTimers(); return; }
+    if (this.kind === 'grapevine' && playing) this.gvCheck();
+    if (this.kind === 'sniff' && playing) this.snLeft(p);
+  }
+
+  playerList() {
+    return [...this.players.values()].map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, color: p.color, online: p.socks.size > 0, score: p.score }));
+  }
+
+  sendPlayers() { this.bc({ t: 'players', host: this.host, players: this.playerList() }); }
+
+  bc(obj, except, only) {
+    const s = JSON.stringify(obj);
+    for (const p of this.players.values()) {
+      if (only && !only.includes(p.id)) continue;
+      for (const ws of p.socks) if (ws !== except) { try { ws.send(s); } catch {} }
+    }
+  }
+
+  sendTo(pid, obj) {
+    const p = this.players.get(pid);
+    if (p) for (const ws of p.socks) send(ws, obj);
+  }
+
+  addChat(m) {
+    m.at = Date.now();
+    this.chat.push(m);
+    if (this.chat.length > 120) this.chat.splice(0, this.chat.length - 120);
+    this.bc({ t: 'chat', m: stripOnly(m) }, null, m.only);
+  }
+
+  sys(text, only, kind = 'sys') { this.addChat({ kind, text, only }); }
+
+  // ------------------------------------------------------------------ messages
+
+  onMessage(ws, p, msg) {
+    const g = this.game;
+    switch (msg.t) {
+      case 'ping': send(ws, { t: 'pong' }); return;
+      case 'chat': {
+        const text = String(msg.text || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+        const now = Date.now();
+        if (!text || now - ws.lastChat < 350) return;
+        ws.lastChat = now;
+        if (this.kind === 'sniff' && g.phase === 'draw') return this.snGuess(p, text);
+        this.addChat({ kind: 'msg', by: p.id, name: p.name, color: p.color, text });
+        return;
+      }
+      case 'cur':
+        if (this.kind !== 'canvas') return;
+        this.bc({ t: 'cur', by: p.id, x: num(msg.x), y: num(msg.y) }, ws);
+        return;
+      case 'sb': case 'sp': case 'se': case 'undo': case 'clear':
+        return this.onStroke(ws, p, msg);
+      case 'start':
+        if (p.id !== this.host) return;
+        if (this.kind === 'grapevine') return this.gvStart(msg.opts || {});
+        if (this.kind === 'sniff') return this.snStart(msg.opts || {});
+        return;
+      case 'lobby':
+        if (p.id !== this.host || this.kind === 'canvas') return;
+        return this.toLobby();
+      case 'submit':
+        if (this.kind === 'grapevine') this.gvSubmit(p, msg);
+        return;
+      case 'next':
+        if (this.kind === 'grapevine' && p.id === this.host) this.gvNext();
+        return;
+      case 'pick':
+        if (this.kind === 'sniff') this.snPick(p, msg.i);
+        return;
+      case 'opts':
+        if (p.id !== this.host || g.phase !== 'lobby') return;
+        g.opts = cleanOpts(this.kind, msg.opts || {});
+        this.sendGame();
+        return;
+    }
+  }
+
+  canDraw(p) {
+    if (this.kind === 'canvas') return true;
+    if (this.kind === 'sniff') return this.game.phase === 'draw' && this.game.drawer === p.id;
+    return false;
+  }
+
+  onStroke(ws, p, msg) {
+    if (!this.canDraw(p)) return;
+    if (msg.t === 'clear') {
+      if (this.kind === 'canvas' && p.id !== this.host) return;
+      this.strokes = [];
+      this.points = 0;
+      this.bc({ t: 'clear', by: p.id }, ws);
+      if (this.kind === 'canvas') this.sys(`${p.name} cleared the board`);
+      return;
+    }
+    if (msg.t === 'undo') {
+      for (let i = this.strokes.length - 1; i >= 0; i--) {
+        const s = this.strokes[i];
+        if (s.by === p.id && s.done) {
+          this.strokes.splice(i, 1);
+          this.points -= s.p.length / 2;
+          this.bc({ t: 'undo', id: s.id }, ws);
+          return;
+        }
+      }
+      return;
+    }
+    const id = String(msg.id || '').slice(0, 40);
+    if (msg.t === 'sb') {
+      if (this.points > MAX_POINTS) {
+        send(ws, { t: 'full' });
+        return;
+      }
+      const pts = cleanPts(msg.p);
+      const s = { id, by: p.id, c: /^#[0-9a-f]{6}$/i.test(msg.c) ? msg.c : '#111111', s: Math.max(1, Math.min(120, num(msg.s) || 6)), e: !!msg.e, p: pts, done: false };
+      this.strokes.push(s);
+      this.points += pts.length / 2;
+      this.bc({ t: 'sb', ...s }, ws);
+      return;
+    }
+    const s = this.findStroke(id, p.id);
+    if (!s) return;
+    if (msg.t === 'sp') {
+      const pts = cleanPts(msg.p);
+      for (const v of pts) s.p.push(v);
+      this.points += pts.length / 2;
+      this.bc({ t: 'sp', id, p: pts }, ws);
+    } else if (msg.t === 'se') {
+      s.done = true;
+      this.bc({ t: 'se', id }, ws);
+    }
+  }
+
+  findStroke(id, by) {
+    for (let i = this.strokes.length - 1; i >= 0 && i >= this.strokes.length - 40; i--) {
+      const s = this.strokes[i];
+      if (s.id === id) return s.by === by ? s : null;
+    }
+    return null;
+  }
+
+  // ------------------------------------------------------------------ game state
+
+  clearTimers() {
+    clearTimeout(this.timer);
+    clearInterval(this.tick);
+    this.timer = 0;
+    this.tick = 0;
+  }
+
+  toLobby() {
+    this.clearTimers();
+    const opts = this.game.opts;
+    this.game = { phase: 'lobby', opts };
+    for (const [id, p] of this.players) if (!p.socks.size) this.players.delete(id);
+    for (const p of this.players.values()) p.score = 0;
+    this.strokes = [];
+    this.points = 0;
+    this.bc({ t: 'clear' });
+    this.sendPlayers();
+    this.sendGame();
+  }
+
+  sendGame(only) {
+    if (this.kind === 'canvas') return;
+    const list = only ? [only] : [...this.players.values()].flatMap((p) => [...p.socks]);
+    for (const ws of list) {
+      const view = this.kind === 'grapevine' ? this.gvView(ws.pid) : this.snView(ws.pid);
+      send(ws, { t: 'game', now: Date.now(), g: view });
+    }
+  }
+
+  // ------------------------------------------------------------------ Grapevine
+
+  gvStart(opts) {
+    const g = this.game;
+    if (g.phase !== 'lobby') return;
+    const order = [...this.players.values()].filter((p) => p.socks.size).map((p) => p.id);
+    if (order.length < 2) return this.sys('Grapevine needs at least 2 people.');
+    shuffle(order);
+    const o = cleanOpts('grapevine', { ...g.opts, ...opts });
+    this.game = { phase: 'play', opts: o, order, round: 0, rounds: order.length, chains: order.map(() => []) };
+    this.sys('Grapevine started! Everyone writes something to draw.');
+    this.gvRound();
+  }
+
+  gvKind(r) { return r === 0 ? 'write' : r % 2 ? 'draw' : 'describe'; }
+
+  gvRound() {
+    const g = this.game;
+    g.subs = new Map();
+    g.forced = false;
+    const secs = this.gvKind(g.round) === 'draw' ? g.opts.drawSec : g.opts.writeSec;
+    g.deadline = Date.now() + secs * 1000;
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.gvTimeUp(), secs * 1000 + 500);
+    this.sendGame();
+  }
+
+  gvTimeUp() {
+    const g = this.game;
+    if (g.phase !== 'play') return;
+    g.forced = true;
+    this.bc({ t: 'force' });
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.gvAdvance(), 3500);
+  }
+
+  gvSubmit(p, msg) {
+    const g = this.game;
+    if (g.phase !== 'play') return;
+    const i = g.order.indexOf(p.id);
+    if (i < 0) return;
+    const kind = this.gvKind(g.round);
+    let v;
+    if (kind === 'draw') {
+      v = String(msg.v || '');
+      if (!/^data:image\/(png|webp|jpeg);base64,/.test(v) || v.length > MAX_IMAGE) return;
+    } else {
+      v = String(msg.v || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+      if (!v) return;
+    }
+    g.subs.set(p.id, v);
+    this.bc({ t: 'prog', done: g.subs.size, total: g.order.length, ids: [...g.subs.keys()] });
+    this.gvCheck();
+  }
+
+  gvCheck() {
+    const g = this.game;
+    if (g.phase !== 'play') return;
+    const online = g.order.filter((id) => this.players.get(id)?.socks.size);
+    if (online.length < 2) {
+      this.sys('Not enough people left, so the game ended.');
+      return this.toLobby();
+    }
+    if (online.every((id) => g.subs.has(id))) this.gvAdvance();
+  }
+
+  gvAdvance() {
+    const g = this.game;
+    if (g.phase !== 'play') return;
+    const n = g.order.length, kind = this.gvKind(g.round);
+    g.order.forEach((pid, i) => {
+      const chain = (i - g.round + n * 4) % n;
+      let v = g.subs.get(pid);
+      if (v == null) v = kind === 'draw' ? '' : kind === 'write' ? IDEAS[(Math.random() * IDEAS.length) | 0] : '(no answer)';
+      g.chains[chain].push({ by: pid, kind: kind === 'draw' ? 'img' : 'text', v });
+    });
+    g.round++;
+    if (g.round >= g.rounds) {
+      clearTimeout(this.timer);
+      g.phase = 'reveal';
+      g.rv = { chain: 0, step: 0 };
+      this.sys('Time for the reveal!');
+      this.sendGame();
+      return;
+    }
+    this.gvRound();
+  }
+
+  gvNext() {
+    const g = this.game;
+    if (g.phase !== 'reveal') return;
+    const chain = g.chains[g.rv.chain];
+    if (g.rv.step < chain.length - 1) g.rv.step++;
+    else if (g.rv.chain < g.chains.length - 1) g.rv = { chain: g.rv.chain + 1, step: 0 };
+    else { g.phase = 'done'; this.sendGame(); return; }
+    const e = g.chains[g.rv.chain][g.rv.step];
+    this.bc({ t: 'rv', chain: g.rv.chain, step: g.rv.step, owner: g.chains[g.rv.chain][0].by, e });
+  }
+
+  gvView(pid) {
+    const g = this.game;
+    const base = { phase: g.phase, opts: g.opts };
+    if (g.phase === 'lobby') return base;
+    base.order = g.order;
+    if (g.phase === 'play') {
+      const n = g.order.length, i = g.order.indexOf(pid);
+      const kind = this.gvKind(g.round);
+      Object.assign(base, { round: g.round, rounds: g.rounds, kind, deadline: g.deadline, done: g.subs.size, total: n, ids: [...g.subs.keys()] });
+      if (i >= 0) {
+        const chain = (i - g.round + n * 4) % n;
+        base.mine = { chain, prev: g.round ? g.chains[chain][g.round - 1] : null, sent: g.subs.get(pid) ?? null };
+      }
+      return base;
+    }
+    // reveal / done: everything that has been shown so far
+    const upto = g.phase === 'done' ? g.chains.length : g.rv.chain + 1;
+    base.chains = g.chains.slice(0, upto).map((c, ci) => (g.phase === 'reveal' && ci === g.rv.chain ? c.slice(0, g.rv.step + 1) : c));
+    base.rv = g.rv;
+    base.total = g.chains.length;
+    return base;
+  }
+
+  // ------------------------------------------------------------------ Sniff It Out
+
+  snStart(opts) {
+    const g = this.game;
+    if (g.phase !== 'lobby') return;
+    const order = [...this.players.values()].filter((p) => p.socks.size).map((p) => p.id);
+    if (order.length < 2) return this.sys('Sniff It Out needs at least 2 people.');
+    shuffle(order);
+    for (const p of this.players.values()) p.score = 0;
+    const o = cleanOpts('sniff', { ...g.opts, ...opts });
+    this.game = { phase: 'choose', opts: o, order, round: 1, turn: -1, used: new Set() };
+    this.sendPlayers();
+    this.snNextTurn();
+  }
+
+  snNextTurn() {
+    const g = this.game;
+    this.clearTimers();
+    // next drawer who is still here
+    for (;;) {
+      g.turn++;
+      if (g.turn >= g.order.length) { g.turn = 0; g.round++; }
+      if (g.round > g.opts.rounds) return this.snFinish();
+      if (this.players.get(g.order[g.turn])?.socks.size) break;
+    }
+    if (this.onlineCount() < 2) {
+      this.sys('Not enough people left, so the game ended.');
+      return this.toLobby();
+    }
+    g.drawer = g.order[g.turn];
+    g.phase = 'choose';
+    g.word = '';
+    g.choices = pickWords(3, g.used);
+    g.guessed = new Map();
+    g.deadline = Date.now() + 15000;
+    this.strokes = [];
+    this.points = 0;
+    this.bc({ t: 'clear' });
+    this.timer = setTimeout(() => this.snPick(this.players.get(g.drawer), (Math.random() * 3) | 0, true), 15500);
+    this.sendGame();
+  }
+
+  snPick(p, i, auto) {
+    const g = this.game;
+    if (!p || g.phase !== 'choose' || p.id !== g.drawer) return;
+    clearTimeout(this.timer);
+    g.word = g.choices[Math.max(0, Math.min(2, i | 0))] || g.choices[0];
+    g.used.add(g.word);
+    g.phase = 'draw';
+    g.start = Date.now();
+    g.deadline = g.start + g.opts.drawSec * 1000;
+    g.shown = new Set();
+    // letters to reveal as hints, in a random order (never spaces)
+    g.hintOrder = shuffle([...g.word].map((ch, k) => (/[a-z]/i.test(ch) ? k : -1)).filter((k) => k >= 0));
+    g.hints = 0;
+    if (!auto) this.sys(`${p.name} is drawing now`);
+    else this.sys(`${p.name} is drawing now (a word was picked for them)`);
+    this.tick = setInterval(() => this.snTick(), 1000);
+    this.sendGame();
+  }
+
+  snTick() {
+    const g = this.game;
+    if (g.phase !== 'draw') return;
+    const now = Date.now();
+    if (now >= g.deadline) return this.snEndTurn(false);
+    const frac = (now - g.start) / (g.deadline - g.start);
+    const letters = g.hintOrder.length;
+    const want = letters < 3 ? 0 : frac > 0.8 ? Math.min(2, letters - 2) : frac > 0.5 ? 1 : 0;
+    if (want > g.hints) {
+      g.hints = want;
+      this.bc({ t: 'hint', mask: this.snMask() }, null, this.guessers());
+    }
+  }
+
+  guessers() {
+    const g = this.game;
+    return [...this.players.keys()].filter((id) => id !== g.drawer && !g.guessed.has(id));
+  }
+
+  snMask() {
+    const g = this.game;
+    const show = new Set(g.hintOrder.slice(0, g.hints));
+    return [...g.word].map((ch, k) => (ch === ' ' ? ' ' : /[^a-z]/i.test(ch) ? ch : show.has(k) ? ch : '_')).join('');
+  }
+
+  snGuess(p, text) {
+    const g = this.game;
+    const msg = { kind: 'msg', by: p.id, name: p.name, color: p.color, text };
+    if (p.id === g.drawer) {
+      if (norm(text).includes(norm(g.word))) return this.sendTo(p.id, { t: 'chat', m: { kind: 'sys', text: "You can't say the word!", at: Date.now() } });
+      return this.addChat(msg);
+    }
+    if (g.guessed.has(p.id)) {
+      // people who already got it only talk to each other, so they can't give it away
+      msg.only = [g.drawer, ...g.guessed.keys()];
+      msg.kind = 'good-chat';
+      return this.addChat(msg);
+    }
+    const guess = norm(text), word = norm(g.word);
+    if (guess === word) {
+      const left = Math.max(0, g.deadline - Date.now()) / (g.deadline - g.start);
+      const pts = Math.round(60 + 200 * left) + (g.guessed.size === 0 ? 40 : 0);
+      g.guessed.set(p.id, pts);
+      p.score += pts;
+      const d = this.players.get(g.drawer);
+      if (d) d.score += 25;
+      this.addChat({ kind: 'good', text: `${p.name} sniffed it out! (+${pts})` });
+      this.sendTo(p.id, { t: 'word', word: g.word });
+      this.sendPlayers();
+      const left2 = this.guessers().filter((id) => this.players.get(id)?.socks.size);
+      if (!left2.length) this.snEndTurn(true);
+      return;
+    }
+    this.addChat(msg);
+    if (word.length >= 4 && lev(guess, word) === 1) this.sendTo(p.id, { t: 'chat', m: { kind: 'close', text: `"${text}" is so close!`, at: Date.now() } });
+  }
+
+  snEndTurn(all) {
+    const g = this.game;
+    if (g.phase !== 'draw') return;
+    this.clearTimers();
+    g.phase = 'reveal';
+    g.last = { word: g.word, drawer: g.drawer, all, gained: Object.fromEntries(g.guessed) };
+    this.sys(`The word was "${g.word}"`);
+    g.deadline = Date.now() + 5000;
+    this.sendGame();
+    this.timer = setTimeout(() => this.snNextTurn(), 5000);
+  }
+
+  snLeft(p) {
+    const g = this.game;
+    if (p.id === g.drawer && (g.phase === 'draw' || g.phase === 'choose')) {
+      this.sys(`${p.name} left while drawing, so we're moving on`);
+      if (g.phase === 'draw') this.snEndTurn(false);
+      else this.snNextTurn();
+      return;
+    }
+    if (this.onlineCount() < 2) { this.sys('Not enough people left, so the game ended.'); this.toLobby(); return; }
+    if (g.phase === 'draw' && !this.guessers().some((id) => this.players.get(id)?.socks.size)) this.snEndTurn(true);
+  }
+
+  snFinish() {
+    const g = this.game;
+    this.clearTimers();
+    g.phase = 'done';
+    g.podium = this.playerList().sort((a, b) => b.score - a.score);
+    this.sendGame();
+  }
+
+  snView(pid) {
+    const g = this.game;
+    const v = { phase: g.phase, opts: g.opts };
+    if (g.phase === 'lobby') return v;
+    Object.assign(v, { round: g.round, rounds: g.opts.rounds, drawer: g.drawer, deadline: g.deadline, order: g.order });
+    if (g.phase === 'choose') {
+      if (pid === g.drawer) v.choices = g.choices;
+    } else if (g.phase === 'draw') {
+      const knows = pid === g.drawer || g.guessed.has(pid);
+      v.word = knows ? g.word : '';
+      v.mask = this.snMask();
+      v.guessed = [...g.guessed.keys()];
+    } else if (g.phase === 'reveal') {
+      v.last = g.last;
+    } else if (g.phase === 'done') {
+      v.podium = g.podium;
+    }
+    return v;
+  }
+}
+
+// ------------------------------------------------------------------------- helpers
+
+function send(ws, obj) { try { ws.send(JSON.stringify(obj)); } catch {} }
+function stripOnly(m) { const { only, ...rest } = m; return rest; }
+function num(v) { const n = Number(v); return Number.isFinite(n) ? n : 0; }
+function cleanPts(a) {
+  if (!Array.isArray(a)) return [];
+  const out = [];
+  for (let i = 0; i + 1 < a.length && i < 4000; i += 2) out.push(Math.round(num(a[i]) * 10) / 10, Math.round(num(a[i + 1]) * 10) / 10);
+  return out;
+}
+function pickFrom(v, list, def) { v = Number(v); return list.includes(v) ? v : def; }
+function cleanOpts(kind, o) {
+  if (kind === 'grapevine') return { drawSec: pickFrom(o.drawSec, [60, 90, 120, 180], 90), writeSec: pickFrom(o.writeSec, [30, 45, 60, 90], 45) };
+  return { rounds: pickFrom(o.rounds, [1, 2, 3, 4, 5], 3), drawSec: pickFrom(o.drawSec, [60, 80, 100, 120], 80) };
+}
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+function norm(s) { return String(s).toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim(); }
+function lev(a, b) {
+  if (Math.abs(a.length - b.length) > 1) return 2;
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+function pickWords(n, used) {
+  const out = [];
+  for (let tries = 0; out.length < n && tries < 200; tries++) {
+    const w = WORDS[(Math.random() * WORDS.length) | 0];
+    if (!out.includes(w) && !used.has(w)) out.push(w);
+  }
+  while (out.length < n) out.push(WORDS[(Math.random() * WORDS.length) | 0]);
+  return out;
+}
+
+const WORDS = `apple,banana,pizza,burger,taco,donut,cookie,cake,ice cream,popcorn,cheese,egg,carrot,broccoli,watermelon,
+grapes,pineapple,cherry,lemon,sandwich,spaghetti,pancake,hot dog,sushi,cupcake,dog,cat,fish,bird,horse,cow,pig,sheep,
+chicken,duck,frog,snake,turtle,rabbit,mouse,lion,tiger,bear,elephant,giraffe,monkey,penguin,shark,whale,octopus,spider,
+bee,butterfly,snail,crab,owl,bat,dinosaur,dragon,unicorn,robot,alien,ghost,zombie,vampire,pirate,ninja,wizard,king,queen,
+clown,astronaut,firefighter,doctor,chef,car,bus,train,plane,boat,bike,rocket,helicopter,tractor,skateboard,submarine,
+house,castle,tent,bridge,tower,lighthouse,igloo,school,hospital,church,barn,windmill,tree,flower,cactus,mushroom,leaf,
+mountain,volcano,island,beach,river,waterfall,rainbow,sun,moon,star,cloud,lightning,snowman,tornado,planet,comet,
+phone,computer,keyboard,television,camera,headphones,lamp,clock,watch,key,lock,door,window,chair,table,bed,couch,
+toilet,bathtub,umbrella,glasses,hat,crown,shoe,sock,shirt,dress,backpack,wallet,ring,necklace,balloon,kite,ball,
+guitar,piano,drum,trumpet,microphone,book,pencil,scissors,paintbrush,hammer,saw,ladder,shovel,bucket,candle,
+fire,bomb,sword,shield,bow,arrow,magnet,battery,lightbulb,trophy,medal,gift,map,compass,anchor,flag,bell,
+basketball,soccer,baseball,football,tennis,bowling,swimming,fishing,camping,surfing,skiing,dancing,sleeping,
+snowflake,ice cube,coffee,teapot,cup,fork,spoon,knife,plate,pan,toaster,fridge,oven,ladybug,jellyfish,starfish,
+peacock,flamingo,koala,kangaroo,panda,zebra,camel,hedgehog,squirrel,raccoon,fox,wolf,deer,goat,llama,parrot,
+eyeball,nose,ear,hand,foot,tooth,brain,heart,skeleton,mustache,beard,wig,tattoo,mermaid,treasure,pyramid,
+statue,fountain,swing,slide,trampoline,roller coaster,ferris wheel,carousel,bone,doghouse,leash,paw,wine glass,
+grape,barrel,cork,teddy bear,yo-yo,puzzle,dice,cards,chess,controller,joystick,video game,popsicle,lollipop,
+hamburger,french fries,bacon,toast,cereal,milk,juice,soda,pretzel,peanut,corn,potato,tomato,onion,pepper`
+  .split(',').map((s) => s.trim()).filter(Boolean);
+
+const IDEAS = ['a dog drinking fancy wine', 'a cat stuck in a tree', 'a pizza on vacation', 'a robot learning to dance',
+  'a shark at the dentist', 'a ghost eating spaghetti', 'a frog king on a throne', 'a snowman at the beach',
+  'a dinosaur riding a bike', 'a penguin in space', 'an angry cupcake', 'a wizard who lost his hat'];
+export { WORDS, IDEAS };
