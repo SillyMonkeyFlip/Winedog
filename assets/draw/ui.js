@@ -444,7 +444,7 @@
   let root, built = false;
   const parts = {};
   function build() {
-    root = document.getElementById('view-draw');
+    root = document.getElementById('dw-pane-draw') || document.getElementById('view-draw');
     root.innerHTML = '';
     const menubar = el('div', { class: 'dw-menus', role: 'menubar' });
     MENUS.forEach(([name, items]) => {
@@ -1147,7 +1147,7 @@
   window.addEventListener('blur', () => { spaceDown = false; });
 
   // ---------------------------------------------------------------- entry point
-  W.show = async () => {
+  W.showEditor = async () => {
     if (!built) {
       built = true;
       build();
@@ -1163,8 +1163,5 @@
     }
     W.render();
   };
-  W.hide = () => { W.finishTool(); closeMenu(); };
-  // These scripts load after the page router, so if the Draw tab is already open, start now.
-  const early = document.getElementById('view-draw');
-  if (early && !early.hidden) W.show();
+  W.hideEditor = () => { if (built) { W.finishTool(); closeMenu(); } };
 })();
