@@ -909,7 +909,7 @@
   }
 
   // ================================================================ buddy maker
-  const PALETTE = ['#000000', '#1c181e', '#ffffff', '#9c9ca4', '#68686f', '#5c5862', '#c4c4cc', '#b2264a', '#e8708c', '#f0c450',
+  const PALETTE = ['#000000', '#1c181e', '#ffffff', '#b8622c', '#8c441c', '#7a3818', '#d68c54', '#9c9ca4', '#b2264a', '#e8708c', '#f0c450',
     '#f59e42', '#4cc38a', '#3fa7f5', '#a78bfa', '#8b5a2b', '#d9a066'];
   const ROW_ANIM = ['stand', 'walk', 'sit', 'fall', 'drag', 'climb', 'ceil', 'bark'];
   const maker = { box: null };
@@ -920,7 +920,7 @@
     const sg = sheetC.getContext('2d', { willReadFrequently: true });
     const mk = Object.assign(maker, {
       id: opts.id || null, builtin: !!opts.builtin, name: opts.name || 'My buddy', fs, sheetC, sg,
-      cur: 0, tool: 'pen', color: '#9c9ca4', brush: 1, onion: true, undo: [], redo: [], clip: null,
+      cur: 0, tool: 'pen', color: '#b8622c', brush: 1, onion: true, undo: [], redo: [], clip: null,
       artDirty: false, meta: Object.assign(blankMeta(), opts.meta || {}),
     });
     const zoom = Math.max(1, Math.floor(448 / fs));
