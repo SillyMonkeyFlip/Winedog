@@ -3,6 +3,7 @@
 
 import { homeHtml } from './home.js';
 import { buddyRoute, BUDDY_SCHEMA } from './buddy.js';
+import { groupRoute, adminGroupRoute, GROUP_SCHEMA, GROUP_COLUMNS, groupUnread, groupsForgetAccount, mutedText } from './groups.js';
 
 const ADMIN_SESSION_HOURS = 12;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I to avoid confusion
@@ -142,6 +143,12 @@ async function route(request, env) {
     }
   }
 
+  // Group chats
+  if (path === '/api/groups' || path.startsWith('/api/groups/')) {
+    await ensureSchema(env);
+    return groupRoute(request, env, path, m, groupHelpers);
+  }
+
   // Buddies (only accounts given buddy access in /dev; checked inside buddyRoute)
   if (path === '/api/buddy' || path.startsWith('/api/buddy/')) {
     await ensureSchema(env);
@@ -153,6 +160,11 @@ async function route(request, env) {
   if (path.startsWith('/api/admin/')) {
     await requireAdmin(request, env);
     if (m === 'POST' && path === '/api/admin/logout') return adminLogout(request, env);
+    if (/^\/api\/admin\/(groups|group-messages|group-reports)(\/|$)/.test(path) || /^\/api\/admin\/accounts\/\d+\/chat-mute$/.test(path)) {
+      await ensureSchema(env);
+      const res = await adminGroupRoute(request, env, path, m, groupHelpers);
+      if (res) return res;
+    }
     if (m === 'GET' && path === '/api/admin/accounts') return listAccounts(env);
     if (m === 'POST' && path === '/api/admin/accounts') return createAccount(request, env);
     if (m === 'GET' && path === '/api/admin/random-code') return json({ code: await uniqueRandomCode(env) });
@@ -592,6 +604,8 @@ async function deleteAccount(env, id) {
     env.DB.prepare('DELETE FROM notifications WHERE account_id = ?').bind(account.id),
     env.DB.prepare('DELETE FROM accounts WHERE id = ?').bind(account.id),
   ]);
+  await ensureSchema(env);
+  await groupsForgetAccount(env, account.id, groupHelpers);
   return json({ ok: true });
 }
 
@@ -686,6 +700,7 @@ const SCHEMA = [
      PRIMARY KEY (account_id, game_path)
    )`,
   ...BUDDY_SCHEMA,
+  ...GROUP_SCHEMA,
 ];
 // New columns on existing tables. SQLite has no "ADD COLUMN IF NOT EXISTS", so a
 // "duplicate column" error just means it was already added.
@@ -702,6 +717,7 @@ const COLUMNS = [
   "ALTER TABLE accounts ADD COLUMN status TEXT NOT NULL DEFAULT 'online'",
   "ALTER TABLE accounts ADD COLUMN display_name TEXT NOT NULL DEFAULT ''",
   'ALTER TABLE accounts ADD COLUMN buddy INTEGER NOT NULL DEFAULT 0',
+  ...GROUP_COLUMNS,
 ];
 let schemaReady = null;
 function ensureSchema(env) {
@@ -1161,6 +1177,8 @@ async function sendChat(request, env, id) {
   const text = String(body.body ?? '').replace(/\r/g, '').trim().slice(0, CHAT_MAX);
   if (!text) throw new HttpError(400, 'Type a message.');
   const now = nowSec();
+  const muted = mutedText(account.chat_muted_until, now);
+  if (muted) throw new HttpError(403, muted);
   const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM messages WHERE from_id = ? AND created_at > ?').bind(account.id, now - 60).first();
   if (recent.n >= CHAT_PER_MINUTE) throw new HttpError(429, 'Slow down a little, then try again.');
   const r = await env.DB.prepare('INSERT INTO messages (from_id, to_id, body, created_at) VALUES (?, ?, ?, ?)').bind(account.id, other, text, now).run();
@@ -1230,7 +1248,7 @@ async function pulse(request, env, url) {
   ]);
   const latest = await env.DB.prepare('SELECT MAX(id) AS id FROM notifications WHERE account_id = ?').bind(account.id).first();
   return json({
-    unreadChat: chat.results[0].n,
+    unreadChat: chat.results[0].n + await groupUnread(env, account.id),
     unreadNotifications: notif.results[0].n,
     latestId: latest.id || 0,
     fresh: fresh.results.map((n) => ({ ...n, pinned: !!n.pinned })),
@@ -1471,3 +1489,8 @@ function nowSec() { return Math.floor(Date.now() / 1000); }
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
+
+// Shared with groups.js (group chats).
+const groupHelpers = {
+  requireUser, readJson, json, HttpError, nowSec, match, notify, cardName, publicCard, CARD_COLS,
+};

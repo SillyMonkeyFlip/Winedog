@@ -365,6 +365,12 @@
           </div>
           <div id="people-results"></div>
           <div id="friend-requests"></div>
+          <div class="chat-h2 chat-h2-row">
+            <h2 class="chat-h2">Groups</h2>
+            <button type="button" class="small" id="new-group" title="Make a group chat with your friends">+ New group</button>
+          </div>
+          <div id="group-list"></div>
+          <p class="muted small" id="group-empty" hidden>No group chats yet. Tap "New group" to chat with a few friends at once.</p>
           <h2 class="chat-h2">Friends</h2>
           <div id="friend-list"></div>
           <p class="muted small" id="friend-empty" hidden>No friends yet. Find people above, or tap someone under "Playing now" on the Games tab.</p>
@@ -372,13 +378,13 @@
         <section class="chat-main" id="chat-main">
           <div class="chat-empty" id="chat-empty">
             <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4A8 8 0 1 1 20 12z"/></svg>
-            <p>Pick a friend to start chatting.</p>
+            <p>Pick a friend or a group to start chatting.</p>
           </div>
           <div class="chat-convo" id="chat-convo" hidden>
             <header class="chat-head" id="chat-head"></header>
             <div class="chat-msgs" id="chat-msgs"></div>
             <form class="chat-form" id="chat-form" autocomplete="off">
-              <input id="chat-input" maxlength="500" placeholder="Message" spellcheck="true">
+              <input id="chat-input" maxlength="1000" placeholder="Message" spellcheck="true">
               <button type="submit" class="primary small">Send</button>
             </form>
           </div>
@@ -519,6 +525,11 @@
   <dialog id="person-card" class="person-card">
     <div id="pc-body"></div>
     <div class="dialog-actions wrap-actions" id="pc-actions"></div>
+  </dialog>
+  <!-- Group chat: people and settings, new group, add people -->
+  <dialog id="group-dlg" class="group-dlg">
+    <div id="group-dlg-body"></div>
+    <div class="dialog-actions wrap-actions" id="group-dlg-actions"></div>
   </dialog>
   <input type="file" id="avatar-file" accept="image/*" hidden>
 

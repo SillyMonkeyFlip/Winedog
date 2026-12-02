@@ -156,6 +156,20 @@ and game tiles, and can be dragged, thrown, clicked and right-clicked.
 - **Changing the buddy code or the default WineDog:** edit `worker/src/buddy.client.js` or `worker/src/buddy-sprite.js`,
   then run **`Setup Cloudflare.bat`** again (or `npm run deploy` in the `worker` folder).
 
+## Group chats
+
+In the **Chat** tab, tap **+ New group**, give it a name (optional) and tick some friends. Any member can add their
+own friends (up to 50 people). The person who made it is the owner: they can rename it, remove people, delete any
+message and delete the group. Everyone can leave, delete their own messages, and report a message with the **⋯** button.
+If the owner leaves, the person who joined earliest takes over.
+
+Moderation is in the **Group chats** section of `/dev`: reported messages first, then every group. Open a group to read
+it, delete messages, remove people or delete the whole group. **Mute** (also in each account's details, under Chat)
+stops someone sending any chat messages, friends or groups, for an hour, a day, a week or until you unmute them.
+Group chat members are told that admins can read group chats. Chats between two friends stay private.
+
+The tables are created by the Worker on its own (code in `worker/src/groups.js`).
+
 ## Changing things
 
 - **Landing page image:** save your photo as `image.jpg` (next to `index.html`), then commit and push.

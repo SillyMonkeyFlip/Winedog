@@ -102,6 +102,7 @@
     $('email-banner').hidden = emailConfigured;
     render();
     loadRequests();
+    window.WDDevGroups?.load();
   }
 
   function render() {
@@ -181,6 +182,7 @@
         : el('span', { class: 'muted', textContent: 'None' })),
       ...row('Play stats', statsBox),
       ...row('Message', msgBox),
+      ...row('Chat', muteControl(a)),
     );
     loadNotes(a, notesBox);
     loadStats(a, statsBox);
@@ -192,6 +194,36 @@
       el('button', { class: 'small', textContent: 'Close', onclick: () => $('details').close() }),
     );
     if (!$('details').open) $('details').showModal();
+  }
+
+  // Mute: they can't send chat messages (friends or groups) or make groups until it runs out.
+  const MUTE_CHOICES = [[60, '1 hour'], [1440, '1 day'], [10080, '1 week'], [52560000, 'Until I unmute']];
+  function muteText(until) {
+    if (!until || until * 1000 <= Date.now()) return null;
+    return until * 1000 - Date.now() > 3650 * 86400000 ? 'Muted until you unmute them' : 'Muted until ' + full(until);
+  }
+  function muteControl(a, after) {
+    const box = el('div', { class: 'row wrap-row' });
+    const draw = () => {
+      const t = muteText(a.chat_muted_until);
+      const pick = el('select', {}, ...MUTE_CHOICES.map(([m, label]) => el('option', { value: m, textContent: label })));
+      box.replaceChildren(
+        t ? el('span', { class: 'tag muted-tag', textContent: t }) : el('span', { class: 'muted', textContent: 'Can chat' }),
+        t ? null : pick,
+        el('button', { type: 'button', class: 'small' + (t ? '' : ' danger'), textContent: t ? 'Unmute' : 'Mute', onclick: async () => {
+          try {
+            const r = await api(`/api/admin/accounts/${a.id}/chat-mute`, { method: 'POST', body: JSON.stringify({ minutes: t ? 0 : Number(pick.value) }) });
+            a.chat_muted_until = r.until;
+            const acct = accounts.find((x) => x.id === a.id);
+            if (acct) acct.chat_muted_until = r.until;
+            toast(t ? 'Unmuted' : 'Muted from chat');
+            draw();
+            after?.();
+          } catch (e) { toast(e.message); }
+        } }));
+    };
+    draw();
+    return box;
   }
 
   function dur(sec) {
@@ -502,6 +534,12 @@
       load();
     } catch (e) { toast(e.message); }
   });
+
+  // Shared with dev-groups.js (group chat moderation).
+  window.WDDev = { api, el, toast, when, full, muteControl, muteText, accounts: () => accounts, openDetails: (id) => {
+    const a = accounts.find((x) => x.id === id);
+    if (a) openDetails(a);
+  } };
 
   // ---------- start ----------
   // Signed in to WineDog with an Admin account? Open the panel without the password.

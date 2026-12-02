@@ -92,6 +92,19 @@
       <div id="req-list"></div>
       <p class="muted" id="req-empty" hidden>No requests here.</p>
     </section>
+
+    <section class="panel">
+      <h2 id="gc-count">Group chats</h2>
+      <div class="seg gc-tabs" id="gc-tabs">
+        <button type="button" data-v="reports" class="on">Reports</button><button type="button" data-v="groups">All groups</button>
+      </div>
+      <div class="search gc-search" id="gc-search-box" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="gc-search" type="search" placeholder="Search groups or people" autocomplete="off">
+      </div>
+      <div id="gc-list"></div>
+      <p class="muted" id="gc-empty" hidden></p>
+    </section>
   </div>
 
   <!-- Edit dialog -->
@@ -139,6 +152,20 @@
     </div>
   </dialog>
 
+  <!-- One group chat: members and messages -->
+  <dialog id="gc-dlg" class="gc-dlg">
+    <h2 id="gc-title">Group chat</h2>
+    <p class="muted small" id="gc-sub"></p>
+    <div class="gc-members" id="gc-members"></div>
+    <div class="gc-log" id="gc-log"></div>
+    <div class="dialog-actions wrap-actions">
+      <button type="button" class="small" id="gc-reload">Refresh</button>
+      <button type="button" class="small danger" id="gc-delete">Delete group</button>
+      <button type="button" class="small" id="gc-close">Close</button>
+    </div>
+  </dialog>
+
   <script src="/assets/dev.js"></script>
+  <script src="/assets/dev-groups.js"></script>
 </body>
 </html>
