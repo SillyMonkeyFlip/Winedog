@@ -11,6 +11,7 @@
   <meta name="theme-color" content="#0b0b0d">
   <title>WineDog</title>
   <link rel="stylesheet" href="/assets/style.css">
+  <link rel="stylesheet" href="/assets/draw/draw.css">
   <script src="/assets/config.js"></script>
   <script src="/assets/tab-look.js"></script>
 </head>
@@ -46,6 +47,10 @@
       <a class="tab" href="#maps" data-tab="maps">
         <svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>
         <span>Maps</span>
+      </a>
+      <a class="tab" href="#draw" data-tab="draw">
+        <svg viewBox="0 0 24 24"><path d="M19.5 3.2a1.9 1.9 0 0 1 2.7 2.7L13 15l-2.7-2.7z"/><path d="M9.5 13.5c-2.3-.2-4.2 1.2-4.5 3.6-.2 1.6-1 2.6-2.2 3.2 3.4 1.2 8.6.5 9.2-3.8z"/></svg>
+        <span>Draw</span>
       </a>
       <a class="tab" href="#requests" data-tab="requests">
         <svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
@@ -307,6 +312,9 @@
       </div>
     </main>
 
+    <!-- Draw tab: image editor, built by assets/draw/ui.js the first time it opens -->
+    <main class="view" id="view-draw" hidden></main>
+
     <!-- Game requests tab -->
     <main class="view" id="view-requests" hidden>
       <div class="settings-wrap req-wrap">
@@ -526,5 +534,10 @@
   <script src="/assets/requests.js"></script>
   <script src="/assets/stats.js"></script>
   <script src="/assets/games.js"></script>
+  <script src="/assets/draw/core.js"></script>
+  <script src="/assets/draw/filters.js"></script>
+  <script src="/assets/draw/ops.js"></script>
+  <script src="/assets/draw/tools.js"></script>
+  <script src="/assets/draw/ui.js"></script>
 </body>
 </html>

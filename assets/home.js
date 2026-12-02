@@ -89,7 +89,8 @@
     $('home').hidden = false;
     safely(() => showGreeting(data.account));
     safely(startClock);
-    safely(() => window.WineDogGames?.start());
+    // If sign-in finished before games.js loaded, start the tabs once the page has loaded.
+    safely(() => (window.WineDogGames ? window.WineDogGames.start() : addEventListener('DOMContentLoaded', () => window.WineDogGames?.start(), { once: true })));
     safely(siteStart);
     safely(() => window.WDAlerts?.start());
     loadBuddy(data.account).catch((e) => console.error(e));

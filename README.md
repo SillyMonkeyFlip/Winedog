@@ -124,6 +124,9 @@ The admin sign-in lasts 12 hours on a device.
 - **Profile pictures, status:** set on the **Profile** tab. Status can be Online, Hidden (online but
   nobody sees what you play) or Offline. Admins have a 👑 crown everywhere. Remove a bad picture from
   the dev panel (click their name → Remove picture).
+- **Draw:** the **Draw** tab is a full image editor (brushes, selections, layers, text, shapes, gradients,
+  adjustments and effects). It all runs in the browser. Drawings save to the device automatically, and
+  File, Save downloads a PNG/JPG/WebP or a `.wdraw` file that keeps the layers. Code is in `assets/draw/`.
 - **Alerts:** the **Alerts** tab lists friend requests, messages, game request news and admin messages.
   Pop-ups can be turned off in Settings. Send someone a message from the dev panel (click their name →
   Message). Tick **Important** and they can't dismiss it; it stays on their home page until you remove it.
