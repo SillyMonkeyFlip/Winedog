@@ -3,6 +3,9 @@
 #
 # A game is any folder in Games that has an index.html. If a folder has no index.html,
 # each folder inside it that does is a game (like "Baldis Basics\1.4.5").
+# A folder with a file named folder.txt in it is a game folder: it shows as one tile on the
+# Games page, named after the folder, with a picture inside it as its cover, and opens to
+# the games inside it.
 # Names and icons you've edited in games.json are kept.
 
 $ErrorActionPreference = 'Continue'
@@ -17,11 +20,13 @@ if (-not (Test-Path $games)) { Write-Host "No Games folder found at $games" -For
 # so dropping a new picture into a game's folder is enough. A picture you set by hand
 # in games.json (remove "iconAuto" or set it to false) is always kept.
 $existing = @{}
+$existingFolders = @{}
 $firstAutoRun = $false
 if (Test-Path $out) {
   try {
     $old = Get-Content $out -Raw -Encoding UTF8 | ConvertFrom-Json
     foreach ($g in $old.games) { $existing[$g.path] = $g }
+    foreach ($f in @($old.folders)) { if ($f) { $existingFolders[$f.path] = $f } }
     # Older lists had no "iconAuto" marks; every picture in them was picked by this script.
     $firstAutoRun = -not ($old.games | Where-Object { $_.PSObject.Properties.Name -contains 'iconAuto' })
   } catch { Write-Host "  Couldn't read the old games.json, starting fresh." -ForegroundColor Yellow }
@@ -78,46 +83,123 @@ function Pretty($folder) {
 }
 
 $list = New-Object System.Collections.ArrayList
+$folders = New-Object System.Collections.ArrayList
 $found = 0; $added = 0
+$moved = @{}
 
-foreach ($top in Get-ChildItem -LiteralPath $games -Directory | Sort-Object Name) {
-  $dirs = @()
-  if (Test-Path -LiteralPath (Join-Path $top.FullName 'index.html')) { $dirs = @($top) }
-  else { $dirs = Get-ChildItem -LiteralPath $top.FullName -Directory | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'index.html') } | Sort-Object Name }
+# Picks the cover for a game folder: a picture sitting straight inside the folder
+# (not inside one of its games). Names like cover/icon/thumb win, then the biggest picture.
+function Find-FolderIcon($dir) {
+  $best = $null; $bestScore = [double]::MaxValue; $bestSize = -1
+  $files = Get-ChildItem -LiteralPath $dir -File -ErrorAction SilentlyContinue |
+    Where-Object { $imageExt -contains $_.Extension.ToLower() }
+  foreach ($f in $files) {
+    $name = $f.Name.ToLower()
+    $score = 5
+    for ($i = 0; $i -lt $keywords.Count; $i++) { if ($name.Contains($keywords[$i])) { $score = 2 + $i * 0.01; break } }
+    if ($name.EndsWith('.ico')) { $score += 3 }
+    if ($score -lt $bestScore -or ($score -eq $bestScore -and $f.Length -gt $bestSize)) {
+      $bestScore = $score; $bestSize = $f.Length; $best = $f.Name
+    }
+  }
+  return $best
+}
 
-  foreach ($d in $dirs) {
-    $rel = $d.FullName.Substring($games.Length + 1) -replace '\\', '/'
-    $found++
-    if ($existing.ContainsKey($rel)) {
-      $g = $existing[$rel]
-      $icon = $g.icon
-      $auto = $firstAutoRun -or ($g.PSObject.Properties.Name -contains 'iconAuto' -and $g.iconAuto)
-      $missing = -not $icon -or -not (Test-Path -LiteralPath (Join-Path $d.FullName ($icon -replace '/', '\')))
-      if ($auto -or $missing) {
-        $newIcon = Find-Icon $d.FullName
-        if ($newIcon -ne $icon) { Write-Host "  * $($g.name): picture $(if ($icon) { $icon } else { '(none)' }) -> $(if ($newIcon) { $newIcon } else { '(none)' })" -ForegroundColor DarkCyan }
-        $icon = $newIcon; $auto = $true
-      }
-      [void]$list.Add([ordered]@{ name = $g.name; path = $rel; icon = $icon; iconAuto = $auto })
+function Get-Rel($d) { return ($d.FullName.Substring($games.Length + 1) -replace '\\', '/') }
+
+# A game that was moved (for example into a game folder) keeps its name and picture settings.
+# It's found by its folder name, among the old entries whose folder is gone.
+function Find-Moved($d, $table) {
+  foreach ($p in @($table.Keys)) {
+    if ($moved.ContainsKey($p)) { continue }
+    if (($p -split '/')[-1] -ne $d.Name) { continue }
+    if (Test-Path -LiteralPath (Join-Path $games ($p -replace '/', '\'))) { continue }
+    return $p
+  }
+  return $null
+}
+
+function Add-Game($d, $name, $folderRel) {
+  $rel = Get-Rel $d
+  $script:found++
+  $g = $null
+  if ($existing.ContainsKey($rel)) { $g = $existing[$rel] }
+  else {
+    $old = Find-Moved $d $existing
+    if ($old) { $g = $existing[$old]; $moved[$old] = $true; Write-Host "  > $($g.name) moved: $old -> $rel" -ForegroundColor Cyan }
+  }
+  if ($g) {
+    $icon = $g.icon
+    $auto = $firstAutoRun -or ($g.PSObject.Properties.Name -contains 'iconAuto' -and $g.iconAuto)
+    $missing = -not $icon -or -not (Test-Path -LiteralPath (Join-Path $d.FullName ($icon -replace '/', '\')))
+    if ($auto -or $missing) {
+      $newIcon = Find-Icon $d.FullName
+      if ($newIcon -ne $icon) { Write-Host "  * $($g.name): picture $(if ($icon) { $icon } else { '(none)' }) -> $(if ($newIcon) { $newIcon } else { '(none)' })" -ForegroundColor DarkCyan }
+      $icon = $newIcon; $auto = $true
+    }
+    $entry = [ordered]@{ name = $g.name; path = $rel; icon = $icon; iconAuto = $auto }
+  } else {
+    $entry = [ordered]@{ name = $name; path = $rel; icon = (Find-Icon $d.FullName); iconAuto = $true }
+    Write-Host "  + $name$(if ($folderRel) { "  (in $folderRel)" })" -ForegroundColor Green
+    $script:added++
+  }
+  if ($folderRel) { $entry.folder = $folderRel }
+  [void]$list.Add($entry)
+}
+
+# A game folder is any folder with a file named folder.txt in it. Its name is the
+# folder's name, a picture straight inside it is its cover, and the games inside it
+# show up when you open it on the Games page. Folders can hold other folders too.
+function Add-Folder($d, $parentRel) {
+  $rel = Get-Rel $d
+  $f = $null
+  if ($existingFolders.ContainsKey($rel)) { $f = $existingFolders[$rel] }
+  $icon = $null; $auto = $true
+  if ($f -and $f.icon -and -not ($f.PSObject.Properties.Name -contains 'iconAuto' -and $f.iconAuto) -and
+      (Test-Path -LiteralPath (Join-Path $d.FullName ($f.icon -replace '/', '\')))) {
+    $icon = $f.icon; $auto = $false   # a cover you set by hand
+  } else { $icon = Find-FolderIcon $d.FullName }
+  $name = if ($f) { $f.name } else { $d.Name }
+  if (-not $f) { Write-Host "  + Folder: $name" -ForegroundColor Magenta }
+  $entry = [ordered]@{ name = $name; path = $rel; icon = $icon; iconAuto = $auto }
+  if ($parentRel) { $entry.folder = $parentRel }
+  [void]$folders.Add($entry)
+}
+
+# Looks through one folder. Inside it:
+#   - a folder with folder.txt is a game folder (looked through the same way),
+#   - a folder with index.html is a game,
+#   - any other folder holds versions of a game, each with its own index.html (like "Baldis Basics\1.4.5").
+function Scan($dir, $folderRel) {
+  foreach ($top in Get-ChildItem -LiteralPath $dir -Directory | Sort-Object Name) {
+    if (Test-Path -LiteralPath (Join-Path $top.FullName 'folder.txt')) {
+      Add-Folder $top $folderRel
+      Scan $top.FullName (Get-Rel $top)
+    } elseif (Test-Path -LiteralPath (Join-Path $top.FullName 'index.html')) {
+      Add-Game $top (Pretty $top.Name) $folderRel
     } else {
-      $name = if ($d -eq $top) { Pretty $top.Name } else { "$(Pretty $top.Name): $(Pretty $d.Name)" }
-      [void]$list.Add([ordered]@{ name = $name; path = $rel; icon = (Find-Icon $d.FullName); iconAuto = $true })
-      Write-Host "  + $name" -ForegroundColor Green
-      $added++
+      foreach ($d in Get-ChildItem -LiteralPath $top.FullName -Directory | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'index.html') } | Sort-Object Name) {
+        Add-Game $d "$(Pretty $top.Name): $(Pretty $d.Name)" $folderRel
+      }
     }
   }
 }
 
-$sorted = $list | Sort-Object { $_.name }
-$json = [ordered]@{ games = @($sorted) } | ConvertTo-Json -Depth 5
+Scan $games $null
+
+$json = [ordered]@{
+  folders = @($folders | Sort-Object { $_.name })
+  games   = @($list | Sort-Object { $_.name })
+} | ConvertTo-Json -Depth 5
 [IO.File]::WriteAllText($out, $json, (New-Object System.Text.UTF8Encoding $false))
 
-$gone = @($existing.Keys | Where-Object { $p = $_; -not ($list | Where-Object { $_.path -eq $p }) })
+$gone = @($existing.Keys | Where-Object { $p = $_; -not $moved.ContainsKey($p) -and -not ($list | Where-Object { $_.path -eq $p }) })
 foreach ($p in $gone) { Write-Host "  - $($existing[$p].name) (folder no longer there)" -ForegroundColor Yellow }
 
 Write-Host ""
-Write-Host "  $found games listed ($added new, $($gone.Count) removed)." -ForegroundColor Cyan
+Write-Host "  $found games listed ($added new, $($gone.Count) removed), $($folders.Count) game folders." -ForegroundColor Cyan
 Write-Host "  Pictures: drop an image straight into a game's folder and run this again; it's picked first."
+Write-Host "  Game folders: put a file named folder.txt and a cover picture in a folder, then move games into it."
 Write-Host "  To rename a game or force a picture, edit Games\games.json (set iconAuto to false to keep your picture)."
 
 Write-Host "  Commit and push in GitHub Desktop to put the changes online."

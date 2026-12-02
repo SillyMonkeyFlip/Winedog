@@ -111,7 +111,12 @@
           <div class="game-grid" id="recent-grid"></div>
         </section>
         <section>
-          <h2 id="all-title">All games</h2>
+          <div class="sec-head">
+            <a class="iconbtn" id="folder-back" href="#games" title="Back" hidden>
+              <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+            </a>
+            <h2 id="all-title">All games</h2>
+          </div>
           <div class="game-grid" id="all-grid"></div>
           <p class="muted" id="no-results" hidden>No games match your search.</p>
         </section>
@@ -470,7 +475,7 @@
     <!-- Game player -->
     <main class="view player" id="view-player" hidden>
       <div class="player-bar">
-        <a class="iconbtn" href="#games" title="Back to games">
+        <a class="iconbtn" id="player-back" href="#games" title="Back to games">
           <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
         </a>
         <img class="player-icon" id="player-icon" alt="">

@@ -10,6 +10,11 @@
 
   let games = [];
   let byPath = new Map();
+  // Game folders: any folder in Games with a folder.txt in it (see update-games.ps1).
+  // A game or folder inside one has "folder" set to that folder's path.
+  let folders = [];
+  let folderByPath = new Map();
+  let openFolder = null;
   let current = null;
   let started = false;
   let loading = null;
@@ -71,7 +76,27 @@
 
   // ---------------------------------------------------------------- list
 
+  // How many games are in a folder, counting folders inside it.
+  function folderSize(f) {
+    return games.filter((g) => g.folder === f.path).length
+      + folders.filter((c) => c.folder === f.path).reduce((n, c) => n + folderSize(c), 0);
+  }
+
+  const FOLDER_SVG = '<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+
+  function folderCard(f) {
+    const n = folderSize(f);
+    const badge = el('span', { class: 'folder-badge' });
+    badge.innerHTML = FOLDER_SVG;
+    badge.append(String(n));
+    return el('a', { class: 'game folder', href: '#folder/' + enc(f.path), title: `${f.name} (${n} game${n === 1 ? '' : 's'})` },
+      el('div', { class: 'folder-stack' }, thumb(f), badge),
+      el('span', { class: 'game-name', textContent: f.name }),
+    );
+  }
+
   function card(g) {
+    if (folderByPath.get(g.path) === g) return folderCard(g);
     const fav = favorites().includes(g.path);
     return el('a', { class: 'game', href: '#play/' + enc(g.path), title: g.name },
       thumb(g),
@@ -101,10 +126,20 @@
       fill($('recent-grid'), recent);
     }
 
+    const f = openFolder;
+    const inside = (x) => !f || x.folder === f.path || (x.folder || '').startsWith(f.path + '/');
+    const here = (x) => (f ? x.folder === f.path : !x.folder);
+    const match = (x) => normalize(x.name).includes(q) || normalize(x.path).includes(q);
+    // Folders first, then games. Searching looks inside every folder (or the open one).
     const shown = searching
-      ? games.filter((g) => normalize(g.name).includes(q) || normalize(g.path).includes(q))
-      : games;
-    $('all-title').textContent = searching ? `Results (${shown.length})` : 'All games';
+      ? [...folders.filter((x) => inside(x) && match(x)), ...games.filter((x) => inside(x) && match(x))]
+      : [...folders.filter(here), ...games.filter(here)];
+
+    $('view-games').classList.toggle('in-folder', !!f);
+    $('folder-back').hidden = !f;
+    if (f) $('folder-back').href = f.folder ? '#folder/' + enc(f.folder) : '#games';
+    $('all-title').textContent = searching ? `Results (${shown.length})` : f ? f.name : 'All games';
+    $('search').placeholder = f ? `Search ${f.name}` : 'Search games';
     fill($('all-grid'), shown);
     $('no-results').hidden = shown.length > 0;
     $('game-count').textContent = games.length ? `· ${games.length}` : '';
@@ -115,10 +150,13 @@
     loading = fetch('/Games/games.json', { cache: 'no-cache' })
       .then((r) => (r.ok ? r.json() : { games: [] }))
       .then((data) => {
-        games = (data.games || []).slice().sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+        const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true });
+        games = (data.games || []).slice().sort(byName);
         byPath = new Map(games.map((g) => [g.path, g]));
+        folders = (data.folders || []).slice().sort(byName);
+        folderByPath = new Map(folders.map((f) => [f.path, f]));
       })
-      .catch(() => { games = []; byPath = new Map(); });
+      .catch(() => { games = []; byPath = new Map(); folders = []; folderByPath = new Map(); });
     return loading;
   }
 
@@ -205,6 +243,8 @@
   async function play(g) {
     current = g;
     $('player-title').textContent = g.name;
+    // The back button returns to the folder the game is in.
+    $('player-back').href = g.folder && folderByPath.has(g.folder) ? '#folder/' + enc(g.folder) : '#games';
     const icon = $('player-icon');
     const src = iconUrl(g);
     icon.hidden = !src;
@@ -310,11 +350,15 @@
     } else if (h === 'settings') {
       show('view-settings');
       window.WDSettingsPage?.render();
-    } else if (h === 'games') {
+    } else if (h === 'games' || h.startsWith('folder/')) {
       show('view-games');
       await loadGames();
+      const f = h.startsWith('folder/') ? folderByPath.get(h.slice(7)) : null;
+      if (h.startsWith('folder/') && !f) { location.replace('#games'); return; }
+      if (f !== openFolder) { openFolder = f; $('search').value = ''; window.scrollTo(0, 0); }
       renderList();
-      window.WDPeople?.showPlayers();
+      if (f) window.WDPeople?.hidePlayers();
+      else window.WDPeople?.showPlayers();
     } else if (window.WDExtraViews?.[h]) {
       const v = window.WDExtraViews[h];
       show(v.id);
@@ -332,6 +376,7 @@
       const first = $('all-grid').querySelector('a.game');
       if (first) location.hash = first.getAttribute('href');
     } else if (e.key === 'Escape') {
+      if (!$('search').value && openFolder) { location.hash = $('folder-back').getAttribute('href'); return; }
       $('search').value = '';
       renderList();
     }
@@ -346,7 +391,11 @@
   $('random').addEventListener('click', async () => {
     await loadGames();
     if (!games.length) return;
-    const pool = games.length > 1 && current ? games.filter((g) => g !== current) : games;
+    // Inside a folder, pick from that folder's games.
+    const f = openFolder && !$('view-games').hidden ? openFolder.path : null;
+    const from = f ? games.filter((g) => g.folder === f || (g.folder || '').startsWith(f + '/')) : games;
+    if (!from.length) return;
+    const pool = from.length > 1 && current ? from.filter((g) => g !== current) : from;
     const g = pool[Math.floor(Math.random() * pool.length)];
     location.hash = '#play/' + enc(g.path);
   });

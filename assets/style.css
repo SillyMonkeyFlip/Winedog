@@ -159,6 +159,29 @@ section + section { margin-top: 30px; }
   color: hsl(var(--h) 60% 80%); background: linear-gradient(145deg, hsl(var(--h) 35% 22%), hsl(var(--h) 30% 12%));
 }
 .game-name { font-size: 13.5px; line-height: 1.3; padding: 0 2px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+/* game folders: a tile with a stack of cards behind its cover */
+.sec-head { display: flex; align-items: center; gap: 4px; margin: 0 0 14px; }
+.sec-head h2 { margin: 0; }
+.sec-head .iconbtn { height: 32px; min-width: 32px; margin-left: -8px; }
+.sec-head .iconbtn[hidden] { display: none; }
+.sec-head svg, .folder-badge svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sec-head svg { width: 20px; height: 20px; }
+#view-games.in-folder .sec-head h2 { font-size: 20px; color: var(--text); text-transform: none; letter-spacing: 0; font-weight: 600; }
+#view-games.in-folder #players-section, #view-games.in-folder #fav-section, #view-games.in-folder #recent-section { display: none; }
+.game.folder { padding-top: 0; }
+.folder-stack { position: relative; margin-top: 8px; }
+.folder-stack::before, .folder-stack::after {
+  content: ''; position: absolute; left: 8%; right: 8%; top: -6px; height: 24px; border-radius: 10px 10px 0 0;
+  background: color-mix(in srgb, var(--text) 30%, var(--bg, #000)); border-bottom: 0; opacity: .7;
+}
+.folder-stack::after { left: 16%; right: 16%; top: -11px; opacity: .35; }
+.folder-stack .thumb { position: relative; z-index: 1; }
+.folder-badge {
+  position: absolute; z-index: 2; left: 7px; bottom: 7px; display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 8px 3px 6px; border-radius: 999px; background: rgba(0,0,0,.68); color: #fff; font-size: 12px; font-weight: 600;
+  backdrop-filter: blur(4px);
+}
+.folder-badge svg { width: 14px; height: 14px; }
 .game-star { position: absolute; top: 14px; right: 14px; color: #f5c451; font-size: 15px; text-shadow: 0 1px 4px #000; }
 
 /* ---------- buttons with icons ---------- */
