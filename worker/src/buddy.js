@@ -10,6 +10,10 @@
 //   PATCH  /api/buddy/sheets/:id   change it         { name?, image?, meta? }
 // meta holds the fun extras: speech lines, what happens on click, speed, etc.
 //   DELETE /api/buddy/sheets/:id
+//   POST   /api/buddy/sheets/:id/share   make a share code (a snapshot copy of the buddy)
+//   DELETE /api/buddy/sheets/:id/share   stop sharing it
+//   GET    /api/buddy/shared/:code       look at a shared buddy
+//   POST   /api/buddy/shared/:code/add   add a copy of it to your own buddies
 
 import CLIENT from './buddy.client.js';
 import { WINEDOG_SHEET } from './buddy-sprite.js';
@@ -34,7 +38,19 @@ export const BUDDY_SCHEMA = [
      updated_at INTEGER NOT NULL
    )`,
   'CREATE INDEX IF NOT EXISTS buddy_sheets_account ON buddy_sheets(account_id)',
+  `CREATE TABLE IF NOT EXISTS buddy_shares (
+     code       TEXT PRIMARY KEY,
+     account_id INTEGER NOT NULL,
+     sheet_id   INTEGER NOT NULL,
+     name       TEXT NOT NULL,
+     image      TEXT NOT NULL,
+     meta       TEXT NOT NULL DEFAULT '{}',
+     adds       INTEGER NOT NULL DEFAULT 0,
+     created_at INTEGER NOT NULL
+   )`,
+  'CREATE INDEX IF NOT EXISTS buddy_shares_sheet ON buddy_shares(sheet_id)',
 ];
+const SHARE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 export async function buddyRoute(request, env, path, m, h) {
   const { account } = await h.requireUser(request, env);
@@ -46,7 +62,8 @@ export async function buddyRoute(request, env, path, m, h) {
   if (m === 'GET' && path === '/api/buddy') {
     const [s, list] = await Promise.all([
       env.DB.prepare('SELECT data FROM buddy_settings WHERE account_id = ?').bind(id).first(),
-      env.DB.prepare('SELECT id, name, meta, updated_at FROM buddy_sheets WHERE account_id = ? ORDER BY id').bind(id).all(),
+      env.DB.prepare(`SELECT b.id, b.name, b.meta, b.updated_at, (SELECT code FROM buddy_shares s WHERE s.sheet_id = b.id) AS share
+         FROM buddy_sheets b WHERE b.account_id = ? ORDER BY b.id`).bind(id).all(),
     ]);
     let settings = null;
     try { settings = s ? JSON.parse(s.data) : null; } catch {}
@@ -77,13 +94,63 @@ export async function buddyRoute(request, env, path, m, h) {
     return h.json({ ok: true, id: r.meta.last_row_id, name, updated_at: now });
   }
 
+  if ((q = h.match(path, '/api/buddy/sheets/:id/share'))) {
+    const row = await env.DB.prepare('SELECT id, name, image, meta FROM buddy_sheets WHERE id = ? AND account_id = ?')
+      .bind(Number(q.id) || 0, id).first();
+    if (!row) throw new h.HttpError(404, 'That buddy was not found.');
+    if (m === 'DELETE') {
+      await env.DB.prepare('DELETE FROM buddy_shares WHERE sheet_id = ?').bind(row.id).run();
+      return h.json({ ok: true });
+    }
+    if (m === 'POST') {
+      // One code per buddy. Sharing again updates the copy to the buddy as it is now, same code.
+      const old = await env.DB.prepare('SELECT code FROM buddy_shares WHERE sheet_id = ?').bind(row.id).first();
+      if (old) {
+        await env.DB.prepare('UPDATE buddy_shares SET name = ?, image = ?, meta = ?, created_at = ? WHERE code = ?')
+          .bind(row.name, row.image, row.meta, now, old.code).run();
+        return h.json({ code: old.code });
+      }
+      for (let tries = 0; tries < 8; tries++) {
+        const bytes = crypto.getRandomValues(new Uint8Array(6));
+        const code = [...bytes].map((b) => SHARE_ALPHABET[b % SHARE_ALPHABET.length]).join('');
+        try {
+          await env.DB.prepare('INSERT INTO buddy_shares (code, account_id, sheet_id, name, image, meta, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+            .bind(code, id, row.id, row.name, row.image, row.meta, now).run();
+          return h.json({ code });
+        } catch (e) { if (!/UNIQUE|constraint/i.test(String(e?.message || e))) throw e; }
+      }
+      throw new h.HttpError(500, 'Could not make a share code. Try again.');
+    }
+  }
+
+  if ((q = h.match(path, '/api/buddy/shared/:code')) || (q = h.match(path, '/api/buddy/shared/:code/add'))) {
+    const code = String(q.code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const sh = await env.DB.prepare(
+      `SELECT s.code, s.name, s.image, s.meta, s.account_id, COALESCE(NULLIF(a.display_name, ''), NULLIF(a.name, ''), 'someone') AS owner
+         FROM buddy_shares s LEFT JOIN accounts a ON a.id = s.account_id WHERE s.code = ?`
+    ).bind(code).first();
+    if (!sh) throw new h.HttpError(404, 'No buddy has that share code. Check the code, or it may have stopped being shared.');
+    if (m === 'GET' && !path.endsWith('/add')) return h.json({ code: sh.code, name: sh.name, image: sh.image, meta: parse(sh.meta), from: sh.owner, mine: sh.account_id === id });
+    if (m === 'POST' && path.endsWith('/add')) {
+      const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM buddy_sheets WHERE account_id = ?').bind(id).first();
+      if (n.n >= MAX_SHEETS) throw new h.HttpError(400, `You can save up to ${MAX_SHEETS} buddies. Delete one first.`);
+      const r = await env.DB.prepare('INSERT INTO buddy_sheets (account_id, name, image, meta, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
+        .bind(id, sh.name, sh.image, sh.meta, now, now).run();
+      await env.DB.prepare('UPDATE buddy_shares SET adds = adds + 1 WHERE code = ?').bind(sh.code).run();
+      return h.json({ ok: true, id: r.meta.last_row_id, name: sh.name, meta: parse(sh.meta), updated_at: now });
+    }
+  }
+
   if ((q = h.match(path, '/api/buddy/sheets/:id'))) {
     const row = await env.DB.prepare('SELECT id, name, image, meta, updated_at FROM buddy_sheets WHERE id = ? AND account_id = ?')
       .bind(Number(q.id) || 0, id).first();
     if (!row) throw new h.HttpError(404, 'That buddy was not found.');
     if (m === 'GET') return h.json({ ...row, meta: parse(row.meta) });
     if (m === 'DELETE') {
-      await env.DB.prepare('DELETE FROM buddy_sheets WHERE id = ?').bind(row.id).run();
+      await env.DB.batch([
+        env.DB.prepare('DELETE FROM buddy_sheets WHERE id = ?').bind(row.id),
+        env.DB.prepare('DELETE FROM buddy_shares WHERE sheet_id = ?').bind(row.id),
+      ]);
       return h.json({ ok: true });
     }
     if (m === 'PATCH') {
@@ -91,7 +158,11 @@ export async function buddyRoute(request, env, path, m, h) {
       const name = body.name !== undefined ? cleanName(body.name) : row.name;
       const image = body.image !== undefined ? cleanImage(body.image, h) : row.image;
       const meta = body.meta !== undefined ? cleanMeta(body.meta, h) : row.meta;
-      await env.DB.prepare('UPDATE buddy_sheets SET name = ?, image = ?, meta = ?, updated_at = ? WHERE id = ?').bind(name, image, meta, now, row.id).run();
+      await env.DB.batch([
+        env.DB.prepare('UPDATE buddy_sheets SET name = ?, image = ?, meta = ?, updated_at = ? WHERE id = ?').bind(name, image, meta, now, row.id),
+        // A shared buddy's code always gives the newest version.
+        env.DB.prepare('UPDATE buddy_shares SET name = ?, image = ?, meta = ? WHERE sheet_id = ?').bind(name, image, meta, row.id),
+      ]);
       return h.json({ ok: true, id: row.id, name, updated_at: now });
     }
   }

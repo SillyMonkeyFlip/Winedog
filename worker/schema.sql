@@ -131,3 +131,14 @@ CREATE TABLE IF NOT EXISTS buddy_sheets (
   updated_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS buddy_sheets_account ON buddy_sheets(account_id);
+CREATE TABLE IF NOT EXISTS buddy_shares (
+  code       TEXT PRIMARY KEY,
+  account_id INTEGER NOT NULL,
+  sheet_id   INTEGER NOT NULL,
+  name       TEXT NOT NULL,
+  image      TEXT NOT NULL,
+  meta       TEXT NOT NULL DEFAULT '{}',
+  adds       INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS buddy_shares_sheet ON buddy_shares(sheet_id);

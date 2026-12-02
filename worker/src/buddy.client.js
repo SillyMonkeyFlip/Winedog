@@ -94,7 +94,7 @@
   // id "winedog" is the built-in one; saved ones use their database id (as a string).
   const sheets = new Map(); // id -> { id, name, url?, img?, fs?, updated_at, loading? }
   sheets.set('winedog', { id: 'winedog', name: 'WineDog', url: BOOT.sheet, builtin: true });
-  for (const s of BOOT.sheets || []) sheets.set(String(s.id), { id: String(s.id), name: s.name, meta: Object.assign(blankMeta(), s.meta || {}), updated_at: s.updated_at });
+  for (const s of BOOT.sheets || []) sheets.set(String(s.id), { id: String(s.id), name: s.name, meta: Object.assign(blankMeta(), s.meta || {}), updated_at: s.updated_at, share: s.share || null });
   for (const id of Object.keys(S.list)) if (!sheets.has(id)) delete S.list[id];
 
   function loadImage(url) {
@@ -557,6 +557,11 @@
   .wdb-step { display: inline-flex; align-items: center; gap: 4px; }
   .wdb-step button { padding: 2px 9px; }
   .wdb-step span { min-width: 18px; text-align: center; font-variant-numeric: tabular-nums; }
+  .wdb-share { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 8px; }
+  .wdb-code { font-family: ui-monospace, monospace; letter-spacing: .12em; font-size: 14px; }
+  .wdb-found { display: flex; gap: 14px; align-items: center; margin-top: 12px; }
+  .wdb-found canvas { width: 160px; aspect-ratio: 2 / 1; background: var(--bg); border-radius: 8px; image-rendering: pixelated; }
+  .wdb-found .nm { font-weight: 600; }
   .wdb-new { align-items: stretch; justify-content: center; border-style: dashed; }
   .wdb-new button { width: 100%; }
   .wdb-xyz { display: flex; gap: 8px; max-width: 640px; }
@@ -678,6 +683,7 @@
         ),
       ),
 
+      sharePanel(),
       xyzPanel(),
 
       keepMaker || h('div', { id: 'wdb-maker-slot' }),
@@ -703,9 +709,78 @@
       h('div', { class: 'acts' },
         h('button', { type: 'button', class: 'small', text: 'Edit', onclick: () => editSheet(s) }),
         h('button', { type: 'button', class: 'small', text: 'Download', onclick: async () => { const x = await getSheet(s.id); download(x.url, fileName(s.name)); } }),
+        s.builtin ? null : h('button', { type: 'button', class: 'small', text: s.share ? 'Shared' : 'Share', title: 'Get a code so other people can add this buddy', onclick: () => shareSheet(s) }),
         s.builtin ? null : h('button', { type: 'button', class: 'small danger', text: 'Delete', onclick: () => deleteSheet(s) })),
+      s.share ? h('div', { class: 'wdb-share' },
+        h('span', { class: 'muted small', text: 'Share code' }),
+        h('b', { class: 'wdb-code', text: s.share }),
+        h('button', { type: 'button', class: 'small', text: 'Copy', onclick: () => copyCode(s.share) }),
+        h('button', { type: 'button', class: 'small', text: 'Stop', title: 'Stop sharing. The code stops working; copies people already added stay theirs.', onclick: () => unshareSheet(s) })) : null,
     );
     return el;
+  }
+
+  // ---------------------------------------------------------------- sharing
+  async function copyCode(code) {
+    try { await navigator.clipboard.writeText(code); toast(`Copied ${code}. Send it to a friend: they type it on their Buddies page.`); }
+    catch { toast(`The share code is ${code}`); }
+  }
+  async function shareSheet(s) {
+    try {
+      const r = await api(`/api/buddy/sheets/${s.id}/share`, { method: 'POST' });
+      s.share = r.code;
+      renderPage();
+      copyCode(r.code);
+    } catch (e) { toast(e.message || 'Could not share it'); }
+  }
+  async function unshareSheet(s) {
+    try {
+      await api(`/api/buddy/sheets/${s.id}/share`, { method: 'DELETE' });
+      s.share = null;
+      renderPage();
+      toast(`${s.name} is not shared any more`);
+    } catch (e) { toast(e.message || 'Could not stop sharing it'); }
+  }
+  function sharePanel() {
+    const inp = h('input', { type: 'text', maxlength: 12, placeholder: 'Share code, like K7QX2M', spellcheck: 'false', autocomplete: 'off', style: 'text-transform:uppercase;letter-spacing:.12em;max-width:220px' });
+    const look = h('button', { type: 'button', class: 'primary', text: 'Look it up' });
+    const out = h('div', { class: 'wdb-found' });
+    const run = async () => {
+      const code = inp.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (!code || look.disabled) return;
+      look.disabled = true;
+      try {
+        const r = await api('/api/buddy/shared/' + encodeURIComponent(code));
+        const img = await loadImage(r.image);
+        const add = h('button', { type: 'button', class: 'primary small', text: 'Add to my buddies' });
+        add.addEventListener('click', async () => {
+          add.disabled = true;
+          try {
+            const a = await api(`/api/buddy/shared/${encodeURIComponent(r.code)}/add`, { method: 'POST' });
+            const ns = { id: String(a.id), name: a.name, meta: Object.assign(blankMeta(), a.meta || {}), url: r.image, img, fs: Math.floor(img.width / COLS), updated_at: a.updated_at };
+            sheets.set(ns.id, ns);
+            S.list[ns.id] = { on: true, count: 1 };
+            S.on = true;
+            save(); sync(); renderPage();
+            toast(`${a.name} added to your buddies`);
+          } catch (e) { add.disabled = false; toast(e.message || 'Could not add it'); }
+        });
+        out.replaceChildren(
+          previewCanvas(() => img),
+          h('div', {},
+            h('div', { class: 'nm', text: r.name }),
+            h('div', { class: 'muted small', text: r.mine ? 'This is one of yours.' : `Shared by ${r.from}` }),
+            h('div', { style: 'margin-top:8px' }, add)));
+      } catch (e) { out.replaceChildren(h('p', { class: 'error', text: e.message || 'Not found' })); }
+      finally { look.disabled = false; }
+    };
+    look.addEventListener('click', run);
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); });
+    return h('section', { class: 'panel' },
+      h('h2', { text: 'Share buddies' }),
+      h('p', { class: 'muted small', text: 'Press Share on one of your buddies to get its code, then send the code to a friend. They type it here to add their own copy. Friends need buddy access too.' }),
+      h('div', { class: 'wdb-xyz' }, inp, look),
+      out);
   }
   const fileName = (n) => (String(n).replace(/[^\w\- ]+/g, '').trim() || 'buddy') + '.png';
 
