@@ -307,7 +307,7 @@
     for (const id of ['view-home', 'view-games', 'view-player', 'view-settings', 'view-videos', 'view-maps', 'view-requests', 'view-stats', 'view-chat', 'view-alerts', 'view-draw']) $(id).hidden = id !== view;
     // Views added by other scripts (marked data-extra) are hidden the same way.
     document.querySelectorAll('.view[data-extra]').forEach((v) => { v.hidden = v.id !== view; });
-    const tab = { 'view-home': 'home', 'view-settings': 'settings', 'view-videos': 'videos', 'view-maps': 'maps', 'view-requests': 'requests', 'view-stats': 'profile', 'view-chat': 'chat', 'view-alerts': 'alerts', 'view-draw': 'draw' }[view] || ($(view)?.hasAttribute('data-extra') ? '' : 'games');
+    const tab = { 'view-home': 'home', 'view-settings': 'settings', 'view-videos': 'videos', 'view-maps': 'maps', 'view-requests': 'requests', 'view-stats': 'profile', 'view-chat': 'chat', 'view-alerts': 'alerts', 'view-draw': 'draw' }[view] || ($(view)?.hasAttribute('data-extra') ? ($(view).dataset.tab || '') : 'games');
     if (view !== 'view-videos') window.WDVideos?.pause();
     if (view !== 'view-draw') window.WDDraw?.hide?.();
     document.querySelectorAll('.rail .tab[data-tab]').forEach((t) => t.classList.toggle('active', t.dataset.tab === tab));

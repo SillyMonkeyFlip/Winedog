@@ -583,7 +583,7 @@
   `;
   document.head.append(h('style', { id: 'wdb-page-style', text: PAGE_CSS }));
 
-  const view = h('main', { class: 'view', id: 'view-buddies', 'data-extra': '', hidden: true });
+  const view = h('main', { class: 'view', id: 'view-buddies', 'data-extra': '', 'data-tab': 'buddies', hidden: true });
   const wrap = h('div', { class: 'wdb-wrap' });
   view.append(wrap);
   (document.querySelector('#home.app') || document.querySelector('.app') || document.body).append(view);
@@ -643,7 +643,7 @@
     const keepMaker = maker.box && maker.box.isConnected ? maker.box : null;
     wrap.replaceChildren(
       h('h1', { text: 'Buddies' }),
-      h('p', { class: 'muted settings-note', text: 'Your secret buddy page. Buddies walk around every WineDog page. Drag them, throw them, click them, right-click for more. Everything here is saved to your account, so it follows you to other devices.' }),
+      h('p', { class: 'muted settings-note', text: 'Only people with buddy access can see this page. Buddies walk around every WineDog page. Drag them, throw them, click them, right-click for more. Everything here is saved to your account, so it follows you to other devices.' }),
 
       h('section', { class: 'panel' },
         h('div', { class: 'wdb-top' },
@@ -1248,6 +1248,13 @@
     box.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
+  // ================================================================ nav tab (only people with buddy access ever get this code)
+  const railTab = h('a', { class: 'tab', href: '#buddies', 'data-tab': 'buddies', id: 'wdb-rail-tab' });
+  railTab.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="5" cy="10" r="2"/><circle cx="9" cy="5.5" r="2"/><circle cx="15" cy="5.5" r="2"/><circle cx="19" cy="10" r="2"/><path d="M12 11c-3 0-6 4.5-6 7a2.5 2.5 0 0 0 3.5 2.3c1.6-.7 3.4-.7 5 0A2.5 2.5 0 0 0 18 18c0-2.5-3-7-6-7z"/></svg><span>Buddies</span>';
+  const settingsTab = document.querySelector('.rail .tab[data-tab="settings"]');
+  if (settingsTab) settingsTab.before(railTab);
+  if (location.hash === '#buddies') railTab.classList.add('active');
+
   // ================================================================ routing and secret ways in
   window.WDExtraViews = Object.assign(window.WDExtraViews || {}, {
     buddies: { id: 'view-buddies', show() { renderPage(); } },
@@ -1275,7 +1282,7 @@
     destroy() {
       cancelAnimationFrame(raf);
       for (const b of [...buddies]) b.remove();
-      layer.remove(); view.remove(); closeMenu();
+      layer.remove(); view.remove(); railTab.remove(); closeMenu();
       $('wdb-settings')?.remove(); $('wdb-style')?.remove(); $('wdb-page-style')?.remove();
       logo?.removeEventListener('click', onLogo);
       document.removeEventListener('keydown', onKey);

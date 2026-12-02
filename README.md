@@ -148,7 +148,8 @@ and game tiles, and can be dragged, thrown, clicked and right-clicked.
 
 - **Who gets them:** in `/dev`, open someone's account and tick **Buddies**. Only those accounts get
   the buddy code: the Worker checks first, and the code lives in `worker/src/buddy.client.js`, not in the website files.
-- **The secret page:** click the WineDog logo (top left) 5 times quickly, or type `woof` anywhere.
+- **The buddy page:** people with access get a **Buddies** tab in the left menu (nobody else sees it).
+  Clicking the WineDog logo 5 times quickly, or typing `woof`, also opens it.
   It has the on/off switches (all buddies, and each buddy), size, how many, the buddy editor,
   the template download and the Shimeji converter. There's also a **Buddies** on/off switch in Settings.
 - **Saved to the account:** settings and every buddy someone makes are stored in the database, so they follow them to any device.
