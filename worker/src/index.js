@@ -5,6 +5,7 @@ import { homeHtml } from './home.js';
 import { buddyRoute, BUDDY_SCHEMA } from './buddy.js';
 import { groupRoute, adminGroupRoute, GROUP_SCHEMA, GROUP_COLUMNS, groupUnread, groupsForgetAccount, mutedText } from './groups.js';
 import { roomsRoute, roomsSocket } from './rooms.js';
+import { specialGameRoute } from './special-games.js';
 
 export { Room } from './rooms.js';
 
@@ -103,6 +104,12 @@ async function route(request, env) {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, '');
   const m = request.method;
+
+  // Special-only games (Changed): files sent only to Special and Admin accounts. See special-games.js.
+  if (path.startsWith('/api/special-games/')) {
+    const r = await specialGameRoute(request, env, path, { requireUser, HttpError });
+    if (r) return r;
+  }
 
   // Public
   if (m === 'POST' && path === '/api/login') return login(request, env);

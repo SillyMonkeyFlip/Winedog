@@ -7,6 +7,7 @@
 # Games page, named after the folder, with a picture inside it as its cover, and opens to
 # the games inside it.
 # Names and icons you've edited in games.json are kept.
+# A game with a file named special.txt in its folder only shows for Special and Admin accounts.
 
 $ErrorActionPreference = 'Continue'
 $root  = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -143,6 +144,8 @@ function Add-Game($d, $name, $folderRel) {
     Write-Host "  + $name$(if ($folderRel) { "  (in $folderRel)" })" -ForegroundColor Green
     $script:added++
   }
+  # A game with a file named special.txt in its folder is only shown to Special and Admin accounts.
+  if (Test-Path -LiteralPath (Join-Path $d.FullName 'special.txt')) { $entry.special = $true }
   if ($folderRel) { $entry.folder = $folderRel }
   [void]$list.Add($entry)
 }

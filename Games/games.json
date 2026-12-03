@@ -167,6 +167,13 @@
                       "iconAuto":  true
                   },
                   {
+                      "name":  "Changed",
+                      "path":  "Changed",
+                      "icon":  "cover.png",
+                      "iconAuto":  true,
+                      "special":  true
+                  },
+                  {
                       "name":  "Classic Minecraft",
                       "path":  "Classic Minecraft",
                       "icon":  "cover.jpg",

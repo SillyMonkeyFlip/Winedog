@@ -31,3 +31,8 @@ class_name = "Room"
 [[migrations]]
 tag = "rooms-v1"
 new_sqlite_classes = ["Room"]
+
+# Special-only game files (Changed). Sent only to Special and Admin accounts, see src/special-games.js.
+[[kv_namespaces]]
+binding = "GAMEFILES"
+id = "5ef99028d1e44824b155cad29cf5be88"

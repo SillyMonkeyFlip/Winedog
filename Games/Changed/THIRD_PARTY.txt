@@ -1,0 +1,14 @@
+Changed web port: engine credits
+
+The engine files in this folder (mkxp-z_libretro.js, mkxp-z_libretro.wasm, assets/, coi-serviceworker.min.js)
+come unmodified from the mkxp-z libretro web build, except for assets/index-vTu1Il7O.js, where the game file
+name, size, checksum, title and the Space-bar fast-forward key were changed.
+
+- mkxp-z (GPL-2.0-or-later): https://github.com/mkxp-z/mkxp-z  (libretro port: https://github.com/mkxp-z/mkxp-z/pull/255)
+- Web build and page: https://github.com/white-axe/mkxp-z-libretro-emscripten
+- RetroArch (GPL-3.0): https://github.com/libretro/RetroArch
+- Nostalgist.js (MIT): https://github.com/arianrhodsandlot/nostalgist
+- coi-serviceworker (MIT): https://github.com/gzuidhof/coi-serviceworker
+
+Source code for the engine is at the links above.
+The game itself (Changed, by DragonSnow) is not in this folder or in this repository.
