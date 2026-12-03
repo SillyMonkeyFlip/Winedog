@@ -41,11 +41,22 @@
   <script>
   (async () => {
     const API = window.WINEDOG_API;
-    const GAME = 'changed';
-    const ENGINE = './assets/index-vTu1Il7O.js';
+    // Both games share this engine folder. ?game=changed-special picks Changed Special
+    // (its tile is Games/Changed Special, which only opens this page).
+    // sha256: the archive each engine page expects (also baked into its engine file). Must match the uploaded manifest.
+    const GAMES = {
+      changed: { title: 'Changed', engine: './assets/index-vTu1Il7O.js', file: 'changed.mkxpz', cover: './cover.png', mb: 230,
+        sha256: 'ea43e1757bcad4d8e998863e19d58d3728fa399e94cfccb814e94133bccc6063' },
+      'changed-special': { title: 'Changed Special', engine: './assets/index-special.js', file: 'changed-special.mkxpz', cover: '../Changed%20Special/cover.png', mb: 155,
+        sha256: 'b4fdca1b5c3a45cd540d013f0b40985a737605b3664aeb30136fa519fca43195' },
+    };
+    const GAME = GAMES[new URLSearchParams(location.search).get('game')] ? new URLSearchParams(location.search).get('game') : 'changed';
+    const G = GAMES[GAME];
+    const ENGINE = G.engine;
     const ENGINE_CSS = './assets/index-lP0ZUypO.css';
-    // SHA-256 of the archive this page's engine expects (also baked into ENGINE). Must match the uploaded manifest.
-    const EXPECTED = 'ea43e1757bcad4d8e998863e19d58d3728fa399e94cfccb814e94133bccc6063';
+    const EXPECTED = G.sha256;
+    document.title = G.title;
+    document.querySelector('link[rel=icon]').href = G.cover;
     const KEYS = '<span class="keys"><b>↑↓←→</b> move &nbsp; <b>Z</b> confirm &nbsp; <b>X</b> cancel / menu &nbsp; <b>Shift</b> run</span>';
 
     const gate = document.getElementById('gate');
@@ -54,12 +65,12 @@
 
     // Inside the WineDog Games player: the engine can't run in a frame, so open it in its own tab.
     if (window.top !== window) {
-      show(`<img src="./cover.png" alt=""><h1>Changed</h1>
-        <button id="go">Play Changed</button>
-        <p>Opens in a new tab. The first start downloads about 230 MB, after that it loads from this device.</p>${KEYS}`);
+      show(`<img src="${G.cover}" alt=""><h1>${G.title}</h1>
+        <button id="go">Play ${G.title}</button>
+        <p>Opens in a new tab. The first start downloads about ${G.mb} MB, after that it loads from this device.</p>${KEYS}`);
       document.getElementById('go').onclick = () => {
         const w = window.open(location.href, '_blank');
-        if (!w) show(`<h1>Pop-up blocked</h1><p>Allow pop-ups for winedog.site, or <a href="${esc(location.href)}" target="_blank">open Changed here</a>.</p>`);
+        if (!w) show(`<h1>Pop-up blocked</h1><p>Allow pop-ups for winedog.site, or <a href="${esc(location.href)}" target="_blank">open ${G.title} here</a>.</p>`);
       };
       return;
     }
@@ -86,7 +97,7 @@
     let token = null;
     try { token = localStorage.getItem('winedog_token'); } catch {}
     if (!token) {
-      show('<h1>Sign in first</h1><p>Sign in on <a href="/1/">WineDog</a>, then open Changed from the Games tab.</p>');
+      show(`<h1>Sign in first</h1><p>Sign in on <a href="/1/">WineDog</a>, then open ${G.title} from the Games tab.</p>`);
       return;
     }
     const auth = { Authorization: 'Bearer ' + token };
@@ -95,7 +106,7 @@
     try {
       const r = await fetch(`${API}/api/special-games/${GAME}/manifest`, { headers: auth, cache: 'no-store' });
       if (r.status === 401) { show('<h1>Sign in first</h1><p>Your sign-in on this device has ended. Sign in on <a href="/1/">WineDog</a> again.</p>'); return; }
-      if (r.status === 403) { show('<img src="./cover.png" alt=""><h1>Special accounts only</h1><p>Changed is only available to Special accounts on WineDog.</p>'); return; }
+      if (r.status === 403) { show(`<img src="${G.cover}" alt=""><h1>Special accounts only</h1><p>${G.title} is only available to Special accounts on WineDog.</p>`); return; }
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'HTTP ' + r.status);
       manifest = await r.json();
     } catch (e) {
@@ -125,7 +136,7 @@
     }
     window.fetch = (input, init) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input?.url;
-      if (!url || !url.split('?')[0].endsWith('/changed.mkxpz')) return realFetch(input, init);
+      if (!url || !url.split('?')[0].endsWith('/' + G.file)) return realFetch(input, init);
       let i = 0;
       const body = new ReadableStream({
         async pull(ctrl) {

@@ -1,0 +1,1 @@
+Only Special and Admin accounts see this game. Its files are served by the Worker (worker/src/special-games.js).

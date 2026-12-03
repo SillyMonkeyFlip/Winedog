@@ -8,7 +8,7 @@
 //   npx wrangler kv key put "<game>/part0" --path part0 --binding GAMEFILES --remote
 //   ...and the same for every part, then "<game>/manifest" with the new manifest.json.
 
-const GAMES = new Set(['changed']);
+const GAMES = new Set(['changed', 'changed-special']);
 
 export async function specialGameRoute(request, env, path, { requireUser, HttpError }) {
   const m = path.match(/^\/api\/special-games\/([a-z0-9-]+)\/(manifest|part\/(\d{1,3}))$/);

@@ -158,7 +158,8 @@ and game tiles, and can be dragged, thrown, clicked and right-clicked.
 
 ## Special-only games (Changed)
 
-**Changed** (an RPG Maker VX game) runs in the browser with the mkxp-z web engine, and only Special and Admin accounts get it.
+**Changed** and **Changed Special** (RPG Maker VX games) run in the browser with the mkxp-z web engine, and only Special and Admin accounts get them.
+Both use the engine in `Games/Changed`; `Games/Changed Special` only holds its tile and opens `Games/Changed/index.html?game=changed-special`.
 
 - **Who sees it:** the tile only shows for Special and Admin accounts. Any game folder with a file named `special.txt`
   in it works the same way (run **Update Games.bat** after adding one).
