@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Blender · WineDog</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png" />
+    <link rel="stylesheet" href="./assets/index-C7fpELON.css" />
+    <!--
+      Real Blender (5.3 alpha) compiled to WebAssembly with a WebGPU backend.
+      Build and loader by Puter Labs: https://github.com/heyputer/blender-wasm (GPL-2.0).
+      Blender itself: https://www.blender.org (GPL). Source for this build is at the link above.
+
+      Blender needs SharedArrayBuffer, which needs the page to be "cross-origin isolated".
+      GitHub Pages can't send those headers, so /sw.js adds them to everything under /blender/.
+      This script makes sure that service worker is in charge before Blender starts.
+    -->
+    <script>
+      (async () => {
+        const KEY = 'wd_blender_reloads';
+        const say = (t) => { const s = document.getElementById('splash-status'); if (s) s.textContent = t; };
+        if (window.crossOriginIsolated) {
+          sessionStorage.removeItem(KEY);
+          import('./assets/index-H44TIe2s.js');
+          return;
+        }
+        if (!('serviceWorker' in navigator)) {
+          addEventListener('DOMContentLoaded', () => say('This browser can\'t run Blender here. Try Chrome or Edge.'));
+          return;
+        }
+        const tries = Number(sessionStorage.getItem(KEY) || 0);
+        if (tries >= 2) {
+          addEventListener('DOMContentLoaded', () => say('Blender could not start on this browser. Try reloading, or use Chrome or Edge.'));
+          return;
+        }
+        sessionStorage.setItem(KEY, String(tries + 1));
+        try {
+          const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+          await reg.update().catch(() => {});
+          const sw = reg.installing || reg.waiting;
+          if (sw) await new Promise((r) => { sw.addEventListener('statechange', () => sw.state === 'activated' && r()); setTimeout(r, 4000); });
+          await navigator.serviceWorker.ready;
+        } catch {}
+        location.reload();
+      })();
+    </script>
+    <style>
+      .wd-back { position: fixed; top: 14px; left: 16px; z-index: 5; font: 600 14px system-ui, sans-serif; color: #444; text-decoration: none; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,.8); }
+      .wd-back:hover { background: #fff; }
+    </style>
+  </head>
+  <body>
+    <section id="splash" aria-live="polite">
+      <a class="wd-back" href="/1/#blender">← WineDog</a>
+      <main class="stage">
+        <div id="splash-shell" class="stage-inner" data-phase="loading">
+          <h1 id="project-title" class="splash-title">Blender</h1>
+          <p class="project-copy">
+            The real Blender, running right in this tab.<br />
+            The first start downloads about 60 MB, so give it a minute.
+          </p>
+
+          <div id="stage-card" class="launch-panel" data-phase="loading">
+            <div class="panel-loading" aria-label="Loading Blender">
+              <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <div id="progress-fill" class="progress-fill"></div>
+              </div>
+              <div class="progress-meta">
+                <span id="progress-phase">Preparing</span>
+                <span id="progress-percent"></span>
+              </div>
+              <p id="splash-status" class="splash-status">Preparing Blender…</p>
+            </div>
+
+            <div class="panel-ready" aria-label="Launch">
+              <button id="start-btn" type="button" class="start-btn">Launch Blender</button>
+              <p id="webgpu-note" class="jspi-note" hidden></p>
+            </div>
+
+            <div id="gpu-warning" class="gpu-warning" hidden>
+              <p id="gpu-warning-text" class="gpu-warning-text"></p>
+              <label id="gpu-ack-row" class="gpu-ack-row" hidden>
+                <input type="checkbox" id="gpu-ack" />
+                <span>Launch anyway with software rendering (it will be very slow).</span>
+              </label>
+            </div>
+          </div>
+
+          <section class="startup-console" aria-label="Startup console">
+            <p class="phase-kicker">Startup log</p>
+            <div id="console-output" class="console-box" role="log" aria-label="Startup console output"></div>
+          </section>
+        </div>
+      </main>
+    </section>
+    <canvas id="canvas" width="1536" height="864" tabindex="0"></canvas>
+    <div class="credit-badge">
+      <span>Blender in the browser by</span>
+      <a href="https://developer.puter.com" target="_blank" rel="noreferrer">Puter</a>
+      <span class="credit-sep" aria-hidden="true">|</span>
+      <a href="https://github.com/heyputer/blender-wasm" target="_blank" rel="noreferrer">Source (GPL)</a>
+    </div>
+  </body>
+</html>
