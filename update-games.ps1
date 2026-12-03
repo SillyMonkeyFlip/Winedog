@@ -7,7 +7,7 @@
 # Games page, named after the folder, with a picture inside it as its cover, and opens to
 # the games inside it.
 # Names and icons you've edited in games.json are kept.
-# A game with a file named special.txt in its folder only shows for Special and Admin accounts.
+# A game with a file named special.txt in its folder only shows for accounts with "Special games" switched on in /dev.
 
 $ErrorActionPreference = 'Continue'
 $root  = Split-Path -Parent $MyInvocation.MyCommand.Path

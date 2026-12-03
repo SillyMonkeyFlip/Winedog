@@ -616,6 +616,13 @@
                       "folder":  "MotoX3M Games"
                   },
                   {
+                      "name":  "My Furry Protogen 3",
+                      "path":  "My Furry Protogen 3",
+                      "icon":  "cover.png",
+                      "iconAuto":  true,
+                      "special":  true
+                  },
+                  {
                       "name":  "Papas Bakeria",
                       "path":  "Papas/Papas Bakeria",
                       "icon":  "unnamed.png",

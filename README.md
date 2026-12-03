@@ -156,7 +156,7 @@ and game tiles, and can be dragged, thrown, clicked and right-clicked.
 - **Changing the buddy code or the default WineDog:** edit `worker/src/buddy.client.js` or `worker/src/buddy-sprite.js`,
   then run **`Setup Cloudflare.bat`** again (or `npm run deploy` in the `worker` folder).
 
-## Special games (Changed, Changed Special, ...)
+## Special games (Changed, Changed Special, My Furry Protogen 3)
 
 Some games are only for accounts you choose, the same way as Buddies.
 
@@ -172,6 +172,10 @@ Some games are only for accounts you choose, the same way as Buddies.
 - **Controls:** arrow keys move, **Z** confirms, **X** cancels or opens the menu, **Shift** runs.
 - **Changes made for the web:** the Steam checks are removed (achievements do nothing), the title menu's
   "Changed-Special" button no longer tries to open Steam, and each game's own font is used for all text.
+- **My Furry Protogen 3** (Ren'Py 8.2.1) runs right inside the Games player. `Games/My Furry Protogen 3` holds Ren'Py's
+  web engine and the page that checks the account; the game itself (`game.zip`, about 265 MB, pictures turned into WebP
+  to make it smaller) is in `GAMEFILES` under `my-furry-protogen-3/`. Each downloaded part is kept on the device, so the
+  download only happens once. Saves stay in that browser; the ☰ button in the corner can export and import them.
 
 ## Group chats
 

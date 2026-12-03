@@ -1,4 +1,4 @@
-// Special-only games (Changed). The game files are not in the website files on GitHub:
+// Special-only games (Changed, Changed Special, My Furry Protogen 3). The game files are not in the website files on GitHub:
 // they live in the GAMEFILES KV store and are sent only to signed-in accounts with the
 // "Special games" switch turned on in /dev (accounts.special_games), like the Buddies switch.
 //
@@ -9,7 +9,7 @@
 //   npx wrangler kv key put "<game>/part0" --path part0 --binding GAMEFILES --remote
 //   ...and the same for every part, then "<game>/manifest" with the new manifest.json.
 
-const GAMES = new Set(['changed', 'changed-special']);
+const GAMES = new Set(['changed', 'changed-special', 'my-furry-protogen-3']);
 
 export async function specialGameRoute(request, env, path, { requireUser, HttpError }) {
   const m = path.match(/^\/api\/special-games\/([a-z0-9-]+)\/(manifest|part\/(\d{1,3}))$/);
