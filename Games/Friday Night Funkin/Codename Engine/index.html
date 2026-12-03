@@ -348,16 +348,27 @@
 	function lprog(text, p) { $("ltext").textContent = text; $("lbar").style.width = (p * 100) + "%"; }
 	var booted = false;
 
-	// Where the big game files live (a private GitHub repo, sent by the WineDog Worker)
-	var FILES_BASE = window.WINEDOG_API ? window.WINEDOG_API + "/api/game-files/codename-engine/" : "./remote/codename-engine/";
+	// Where the big game files live: the winedog-game-files GitHub repo, read straight from GitHub when the repo
+	// is public, otherwise through the WineDog Worker. Locally (no config.js) they sit next to the page.
+	var RAW_BASE = "https://raw.githubusercontent.com/SillyMonkeyFlip/winedog-game-files/main/codename-engine/";
+	var WORKER_BASE = window.WINEDOG_API ? window.WINEDOG_API + "/api/game-files/codename-engine/" : null;
+	var FILES_BASE = WORKER_BASE ? RAW_BASE : "./remote/codename-engine/";
+	function pickBase(probe) {
+		if (!WORKER_BASE) return Promise.resolve(FILES_BASE);
+		return fetch(RAW_BASE + probe, { method: "HEAD", cache: "no-store" })
+			.then(function (r) { if (!r.ok) throw 0; return RAW_BASE; })
+			.catch(function () { return WORKER_BASE; })
+			.then(function (b) { FILES_BASE = b; return b; });
+	}
 	var CACHE_NAME = "cne-web-files";
 
 	// Downloads a file once and keeps it in the browser's cache (so the next start is quick).
 	function cachedFile(name, sha, onProgress) {
 		var url = FILES_BASE + name + "?v=" + sha;
+		var key = location.origin + "/__cne-files/" + name + "?v=" + sha; // same cache entry whichever host sent it
 		var cacheP = window.caches ? caches.open(CACHE_NAME).catch(function () { return null; }) : Promise.resolve(null);
 		return cacheP.then(function (cache) {
-			return (cache ? cache.match(url) : Promise.resolve(null)).then(function (hit) {
+			return (cache ? cache.match(key) : Promise.resolve(null)).then(function (hit) {
 				if (hit) { onProgress(1); return hit.arrayBuffer(); }
 				return fetch(url).then(function (r) {
 					if (!r.ok) throw new Error("Couldn't download the game files (" + r.status + "). Try again in a minute.");
@@ -383,7 +394,7 @@
 						cache.keys().then(function (keys) {
 							keys.forEach(function (k) { if (k.url.indexOf(name + "?v=") >= 0 && k.url.indexOf("?v=" + sha) < 0) cache.delete(k); });
 						});
-						cache.put(url, new Response(buf.slice(0))).catch(function () {});
+						cache.put(key, new Response(buf.slice(0))).catch(function () {});
 					}
 					return buf;
 				});
@@ -411,6 +422,8 @@
 			return r.json();
 		}).then(function (gf) {
 			fsData.remote = gf.streamed;
+			return pickBase(gf.engine.file).then(function (base) { fsData.baseUrl = base; return gf; });
+		}).then(function (gf) {
 			var items = [gf.engine].concat(gf.parts), prog = items.map(function () { return 0; });
 			var weights = items.map(function (i) { return i.size; }), wsum = weights.reduce(function (a, b) { return a + b; }, 0);
 			function upd() { var d = 0; prog.forEach(function (p, i) { d += p * weights[i]; }); lprog("Downloading game files... " + Math.round(100 * d / wsum) + "%", 0.02 + 0.6 * d / wsum); }
