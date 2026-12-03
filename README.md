@@ -156,7 +156,7 @@ and game tiles, and can be dragged, thrown, clicked and right-clicked.
 - **Changing the buddy code or the default WineDog:** edit `worker/src/buddy.client.js` or `worker/src/buddy-sprite.js`,
   then run **`Setup Cloudflare.bat`** again (or `npm run deploy` in the `worker` folder).
 
-## Special games (Changed, Changed Special, My Furry Protogen 3)
+## Special games (Changed, Changed Special, My Furry Protogen 3, Kemopop!)
 
 Some games are only for accounts you choose, the same way as Buddies.
 
@@ -176,6 +176,12 @@ Some games are only for accounts you choose, the same way as Buddies.
   web engine and the page that checks the account; the game itself (`game.zip`, about 265 MB, pictures turned into WebP
   to make it smaller) is in `GAMEFILES` under `my-furry-protogen-3/`. Each downloaded part is kept on the device, so the
   download only happens once. Saves stay in that browser; the ☰ button in the corner can export and import them.
+- **Kemopop!** (Godot 4.6.2) uses Godot's official web engine and, like Changed, opens in its own tab. Its game pack
+  (`game.pck`, about 580 MB) is too big for the KV store, so it's in the **private** GitHub repo
+  `SillyMonkeyFlip/winedog-game-files` (folder `kemopop/`). The Worker reads that repo with the `GITHUB_GAMES_TOKEN`
+  secret: a fine-grained GitHub token with read-only **Contents** access to that one repo
+  (`npx wrangler secret put GITHUB_GAMES_TOKEN` in the `worker` folder). Never make that repo public.
+  The web version has **SFW mode locked on**. Starting takes about a minute, and it needs a computer (lots of memory).
 
 ## Group chats
 

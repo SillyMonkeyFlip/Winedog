@@ -517,6 +517,13 @@
                       "iconAuto":  true
                   },
                   {
+                      "name":  "Kemopop!",
+                      "path":  "Kemopop",
+                      "icon":  "cover.png",
+                      "iconAuto":  true,
+                      "special":  true
+                  },
+                  {
                       "name":  "Little Alchemy 2",
                       "path":  "Little Alchemy 2",
                       "icon":  "images(1).png",

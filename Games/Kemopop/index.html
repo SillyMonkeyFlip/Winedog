@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en" style="height: 100%">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kemopop!</title>
+  <link rel="icon" href="./cover.png" />
+  <!--
+    Kemopop! (Godot 4.6.2) running on Godot's official 4.6.2 web engine (godot.js / godot.wasm).
+    The game pack (game.pck) is NOT in this folder: it's in a private GitHub repo, and the WineDog Worker
+    sends it only to accounts with the Special games switch on (worker/src/special-games.js).
+    The pack has SFW mode locked on (core/settings_data.gdc patched).
+    The engine needs its own browser tab (it uses SharedArrayBuffer), so inside the Games player it shows a Play button.
+  -->
+  <script src="/assets/config.js"></script>
+  <style>
+    html, body { margin: 0; height: 100%; background: #000; color: #f3e8ec; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; overflow: hidden; }
+    #canvas { display: block; width: 100%; height: 100%; outline: none; }
+    #gate { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; padding: 24px; z-index: 10; background: #000; }
+    #gate[hidden] { display: none; }
+    #gate img { width: min(42vh, 70vw); border-radius: 14px; box-shadow: 0 10px 40px #0008; }
+    #gate h1 { margin: 0; font-size: 22px; font-weight: 600; }
+    #gate p { margin: 0; color: #c9b3bb; max-width: 440px; line-height: 1.45; }
+    #gate a { color: #ff8fa6; }
+    #gate button { font: inherit; font-size: 17px; font-weight: 600; padding: 12px 28px; border-radius: 999px; border: 0; background: #b3263c; color: #fff; cursor: pointer; }
+    #gate button:hover { background: #cc2e47; }
+    #gate progress { width: min(360px, 80vw); height: 10px; accent-color: #e0457b; }
+  </style>
+</head>
+<body>
+  <canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
+  <div id="gate" hidden></div>
+
+  <script>
+  (async () => {
+    const API = window.WINEDOG_API;
+    const GAME = 'kemopop';
+    const TITLE = 'Kemopop!';
+    const MB = 580;
+    const WASM_SIZE = 37013224;
+    const CACHE = 'winedog-special-games';
+    const gate = document.getElementById('gate');
+    const show = (html) => { gate.innerHTML = html; gate.hidden = false; };
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+    // Inside the WineDog Games player: the engine can't run in a frame, so open it in its own tab.
+    if (window.top !== window) {
+      show(`<img src="cover.png" alt=""><h1>${TITLE}</h1>
+        <button id="go">Play ${TITLE}</button>
+        <p>Opens in a new tab. The first start downloads about ${MB} MB, after that it loads from this device.
+        Starting takes about a minute. Use a computer: it needs a lot of memory.</p>`);
+      document.getElementById('go').onclick = () => {
+        const w = window.open(location.href, '_blank');
+        if (!w) show(`<h1>Pop-up blocked</h1><p>Allow pop-ups for winedog.site, or <a href="${esc(location.href)}" target="_blank">open ${TITLE} here</a>.</p>`);
+      };
+      return;
+    }
+
+    // The engine needs a cross-origin isolated page. coi-serviceworker adds the headers GitHub Pages can't, then reloads once.
+    if (!window.crossOriginIsolated) {
+      if (!('serviceWorker' in navigator)) {
+        show(`<h1>Browser not supported</h1><p>${TITLE} needs a newer browser. Try the latest Chrome, Edge or Firefox.</p>`);
+        return;
+      }
+      const s = document.createElement('script');
+      s.src = './coi-serviceworker.min.js';
+      document.head.append(s);
+      setTimeout(() => {
+        if (!window.crossOriginIsolated) show('<h1>Starting…</h1><p>If this stays here, reload the page.</p>');
+      }, 4000);
+      return;
+    }
+    // Keep coi-serviceworker alive while large files download (Firefox stops slow service workers).
+    if (navigator.serviceWorker.controller) {
+      setInterval(() => navigator.serviceWorker.controller?.postMessage({ type: 'heartbeat' }), 5000);
+    }
+
+    let token = null;
+    try { token = localStorage.getItem('winedog_token'); } catch {}
+    if (!token) { show(`<h1>Sign in first</h1><p>Sign in on <a href="/1/">WineDog</a>, then open ${TITLE} from the Games tab.</p>`); return; }
+    const auth = { Authorization: 'Bearer ' + token };
+
+    let manifest;
+    try {
+      const r = await fetch(`${API}/api/special-games/${GAME}/manifest`, { headers: auth, cache: 'no-store' });
+      if (r.status === 401) { show('<h1>Sign in first</h1><p>Your sign-in on this device has ended. Sign in on <a href="/1/">WineDog</a> again.</p>'); return; }
+      if (r.status === 403) { show(`<img src="cover.png" alt=""><h1>Not available on this account</h1><p>${TITLE} is one of WineDog's Special games. Ask the site owner to turn Special games on for your account.</p>`); return; }
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'HTTP ' + r.status);
+      manifest = await r.json();
+    } catch (e) {
+      show(`<h1>Couldn't reach WineDog</h1><p>${esc(e.message || e)}</p><button onclick="location.reload()">Try again</button>`);
+      return;
+    }
+
+    // Each part is kept on this device (Cache Storage) once downloaded, so later starts
+    // (and a restarted download) skip it. Copies of older versions of this game are removed.
+    const prefix = `/special-cache/${GAME}/${manifest.sha256}/`;
+    let cache = null;
+    try {
+      cache = await caches.open(CACHE);
+      for (const req of await cache.keys()) {
+        const p = new URL(req.url).pathname;
+        if (p.startsWith(`/special-cache/${GAME}/`) && !p.startsWith(prefix)) cache.delete(req);
+      }
+    } catch { cache = null; }
+
+    const realFetch = window.fetch.bind(window);
+    async function getPart(i) {
+      if (cache) {
+        try {
+          const hit = await cache.match(prefix + 'part' + i);
+          if (hit) {
+            const buf = new Uint8Array(await hit.arrayBuffer());
+            if (buf.length === manifest.parts[i]) return buf;
+          }
+        } catch {}
+      }
+      let last;
+      for (let tries = 0; tries < 4; tries++) {
+        try {
+          const r = await realFetch(`${API}/api/special-games/${GAME}/part/${i}`, { headers: auth, cache: 'no-store' });
+          if (r.ok) {
+            const buf = new Uint8Array(await r.arrayBuffer());
+            if (buf.length === manifest.parts[i]) {
+              if (cache) cache.put(prefix + 'part' + i, new Response(buf)).catch((e) => console.warn('cache: could not save part', i, e));
+              return buf;
+            }
+            last = new Error('Part ' + i + ' was cut short');
+          } else {
+            last = new Error('HTTP ' + r.status);
+            if (r.status === 401 || r.status === 403) break;
+          }
+        } catch (e) { last = e; }
+        await new Promise((res) => setTimeout(res, 1500 * (tries + 1)));
+      }
+      throw last;
+    }
+    function download() {
+      let i = 0;
+      const body = new ReadableStream({
+        async pull(ctrl) {
+          if (i >= manifest.parts.length) { ctrl.close(); return; }
+          try { ctrl.enqueue(await getPart(i++)); }
+          catch (e) {
+            ctrl.error(e);
+            show(`<h1>Download stopped</h1><p>${esc(e.message || e)}</p><button onclick="location.reload()">Try again</button>`);
+          }
+        },
+      });
+      return new Response(body, { headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': String(manifest.size) } });
+    }
+    window.fetch = (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input?.url;
+      if (url && /(^|\/)game\.pck$/.test(url.split('?')[0])) return Promise.resolve(download());
+      return realFetch(input, init);
+    };
+
+    // Start Godot.
+    show(`<img src="cover.png" alt=""><h1>Loading ${TITLE}…</h1><progress id="bar" max="1" value="0"></progress>
+      <p id="note">The first start downloads about ${MB} MB. Starting takes about a minute.</p>`);
+    const bar = document.getElementById('bar');
+    await new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = 'godot.js';
+      s.onload = res;
+      s.onerror = () => rej(new Error('Could not load the game engine.'));
+      document.head.append(s);
+    }).catch((e) => { show(`<h1>Couldn't start</h1><p>${esc(e.message)}</p><button onclick="location.reload()">Try again</button>`); throw e; });
+
+    const engine = new Engine({
+      executable: 'godot',
+      mainPack: 'game.pck',
+      args: [],
+      canvasResizePolicy: 2,
+      ensureCrossOriginIsolationHeaders: false,
+      focusCanvas: true,
+      experimentalVK: false,
+      serviceWorker: '',
+      gdextensionLibs: [],
+      fileSizes: { 'game.pck': manifest.size, 'godot.wasm': WASM_SIZE },
+    });
+    try {
+      await engine.startGame({
+        onProgress: (cur, total) => { if (total > 0) bar.value = cur / total; },
+      });
+      // The pack is loaded; Godot keeps a black screen with a small bunny while it prepares the game.
+      gate.hidden = true;
+      document.getElementById('canvas').focus();
+    } catch (e) {
+      show(`<h1>Couldn't start ${TITLE}</h1><p>${esc(e.message || e)}</p><p>This game needs a lot of memory; a computer with Chrome, Edge or Firefox works best.</p><button onclick="location.reload()">Try again</button>`);
+    }
+  })();
+  </script>
+</body>
+</html>
