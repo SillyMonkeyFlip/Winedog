@@ -9,9 +9,9 @@
 //   'kv'     - the GAMEFILES KV store. Parts of at most 24 MiB, uploaded with
 //                npx wrangler kv key put "<game>/part0" --path part0 --binding GAMEFILES --remote
 //              ...and the same for every part, then "<game>/manifest" with the new manifest.json.
-//   'github' - the private repo GAMES_REPO, folder <game>/ (part0, part1, ..., manifest.json; parts under 100 MB).
-//              The Worker reads it with the GITHUB_GAMES_TOKEN secret: a fine-grained token with read-only
-//              "Contents" access to that one repo. Set it with: npx wrangler secret put GITHUB_GAMES_TOKEN
+//   'github' - the public repo GAMES_REPO, folder <game>/ (part0, part1, ..., manifest.json; parts under 100 MB).
+//              The owner chose a public repo (2026-12-03): the files can be downloaded by anyone who finds them;
+//              the Special switch only controls who gets them through the site.
 
 const GAMES = {
   changed: 'kv',
@@ -22,15 +22,20 @@ const GAMES = {
 const GAMES_REPO = 'SillyMonkeyFlip/winedog-game-files';
 
 async function fromGitHub(env, file, HttpError) {
-  if (!env.GITHUB_GAMES_TOKEN) throw new HttpError(500, 'Game storage is not set up yet (GITHUB_GAMES_TOKEN is missing).');
-  const r = await fetch(`https://api.github.com/repos/${GAMES_REPO}/contents/${file}`, {
-    headers: {
-      Authorization: `Bearer ${env.GITHUB_GAMES_TOKEN}`,
-      Accept: 'application/vnd.github.raw+json',
-      'User-Agent': 'winedog-worker',
-      'X-GitHub-Api-Version': '2022-11-28',
-    },
-  });
+  // The repo is public, so the raw file needs no key. If GITHUB_GAMES_TOKEN is set (a read-only token),
+  // the API is used instead, which also works if the repo is made private again.
+  const r = env.GITHUB_GAMES_TOKEN
+    ? await fetch(`https://api.github.com/repos/${GAMES_REPO}/contents/${file}`, {
+        headers: {
+          Authorization: `Bearer ${env.GITHUB_GAMES_TOKEN}`,
+          Accept: 'application/vnd.github.raw+json',
+          'User-Agent': 'winedog-worker',
+          'X-GitHub-Api-Version': '2022-11-28',
+        },
+      })
+    : await fetch(`https://raw.githubusercontent.com/${GAMES_REPO}/main/${file}`, {
+        headers: { 'User-Agent': 'winedog-worker' },
+      });
   if (r.status === 404) return null;
   if (!r.ok) throw new HttpError(502, `Game storage answered ${r.status}.`);
   return r;

@@ -177,10 +177,9 @@ Some games are only for accounts you choose, the same way as Buddies.
   to make it smaller) is in `GAMEFILES` under `my-furry-protogen-3/`. Each downloaded part is kept on the device, so the
   download only happens once. Saves stay in that browser; the ☰ button in the corner can export and import them.
 - **Kemopop!** (Godot 4.6.2) uses Godot's official web engine and, like Changed, opens in its own tab. Its game pack
-  (`game.pck`, about 580 MB) is too big for the KV store, so it's in the **private** GitHub repo
-  `SillyMonkeyFlip/winedog-game-files` (folder `kemopop/`). The Worker reads that repo with the `GITHUB_GAMES_TOKEN`
-  secret: a fine-grained GitHub token with read-only **Contents** access to that one repo
-  (`npx wrangler secret put GITHUB_GAMES_TOKEN` in the `worker` folder). Never make that repo public.
+  (`game.pck`, about 580 MB) is too big for the KV store, so it's in the **public** GitHub repo
+  `SillyMonkeyFlip/winedog-game-files` (folder `kemopop/`), and the Worker passes it to Special accounts.
+  Because that repo is public, anyone who finds it can download the files; the switch only controls the site.
   The web version has **SFW mode locked on**. Starting takes about a minute, and it needs a computer (lots of memory).
 
 ## Group chats
