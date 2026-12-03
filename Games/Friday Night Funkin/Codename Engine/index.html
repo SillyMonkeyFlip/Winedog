@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Codename Engine (Web)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<style>
+	html, body { margin: 0; padding: 0; height: 100%; background: #000; color: #eee; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+	body.playing { overflow: hidden; }
+	#openfl-content { width: 100%; height: 100%; display: none; }
+	body.playing #openfl-content { display: block; }
+	body.playing #launcher, body.playing #loading { display: none; }
+
+	#launcher { max-width: 760px; margin: 0 auto; padding: 28px 20px 60px; box-sizing: border-box; }
+	h1 { font-size: 30px; margin: 0 0 4px; letter-spacing: .5px; }
+	h1 span { color: #b84dff; }
+	.sub { color: #aaa; margin: 0 0 22px; font-size: 14px; line-height: 1.5; }
+	.card { background: #15101c; border: 1px solid #2c2238; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+	.card h2 { margin: 0 0 12px; font-size: 17px; }
+	button, .btn { font: inherit; font-size: 14px; border: 0; border-radius: 8px; padding: 9px 14px; cursor: pointer; background: #2c2238; color: #fff; }
+	button:hover, .btn:hover { background: #3b2d4c; }
+	button.play { background: #8a2be2; font-weight: 600; }
+	button.play:hover { background: #9d45f0; }
+	button.danger { background: transparent; color: #ff7a7a; padding: 9px 10px; }
+	button.danger:hover { background: #3a1820; }
+	button:disabled { opacity: .5; cursor: default; }
+	.row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid #241c2e; }
+	.row:first-of-type { border-top: 0; }
+	.row .name { flex: 1; min-width: 0; }
+	.row .name b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.row .name small { color: #999; }
+	.empty { color: #888; font-size: 14px; padding: 6px 0; }
+	#drop { border: 2px dashed #3b2d4c; border-radius: 12px; padding: 22px; text-align: center; color: #aaa; font-size: 14px; }
+	#drop.over { border-color: #b84dff; background: #1c1426; color: #fff; }
+	#drop .btns { margin-top: 12px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+	#status { margin-top: 12px; font-size: 14px; min-height: 20px; color: #ccc; white-space: pre-wrap; }
+	#status.err { color: #ff8a8a; }
+	.bar { height: 6px; background: #241c2e; border-radius: 3px; overflow: hidden; margin-top: 8px; display: none; }
+	.bar i { display: block; height: 100%; width: 0; background: #b84dff; transition: width .15s; }
+	details { font-size: 14px; color: #bbb; line-height: 1.55; }
+	details summary { cursor: pointer; color: #ddd; }
+	details ul { padding-left: 20px; margin: 8px 0 0; }
+	#loading { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; background: #000; z-index: 10; }
+	#loading.show { display: flex; }
+	#loading .t { font-size: 18px; margin-bottom: 12px; }
+	#loading .bar { display: block; width: 300px; }
+	#crash { position: fixed; left: 10px; right: 10px; bottom: 10px; max-height: 40%; overflow: auto; background: #2a0d12ee; color: #ffd0d0; font: 12px monospace; padding: 10px; border-radius: 8px; display: none; z-index: 20; white-space: pre-wrap; }
+	#crash button { float: right; }
+	/* Fonts from the engine's built-in library (the build tools name them "null") */
+	@font-face { font-family: 'null'; src: url('flixel/fonts/nokiafc22.ttf') format('truetype'); }
+	@font-face { font-family: 'null'; src: url('flixel/fonts/monsterrat.ttf') format('truetype'); }
+</style>
+</head>
+<body>
+<div id="launcher">
+	<h1>Codename Engine <span>Web</span></h1>
+	<p class="sub">Friday Night Funkin' Codename Engine running in your browser. Add a Codename Engine mod and press Play. Mods are saved in this browser only, so you only upload them once.</p>
+
+	<div class="card">
+		<h2>Play</h2>
+		<div id="mods"></div>
+	</div>
+
+	<div class="card">
+		<h2>Add a mod</h2>
+		<div id="drop">
+			Drop a mod <b>.zip</b> or folder here
+			<div class="btns">
+				<label class="btn">Choose .zip<input id="pickZip" type="file" accept=".zip,application/zip" multiple hidden></label>
+				<label class="btn">Choose folder<input id="pickDir" type="file" webkitdirectory directory hidden></label>
+			</div>
+		</div>
+		<div class="bar" id="ibar"><i></i></div>
+		<div id="status"></div>
+	</div>
+
+	<details>
+		<summary>What works and what doesn't</summary>
+		<ul>
+			<li>Codename Engine mods (songs, charts, characters, stages, notes, menus and <b>.hx scripts</b>) run on the real engine, compiled for the web.</li>
+			<li>A zip that holds a whole game folder (with a <code>mods</code> folder inside) is fine. Every mod inside gets added.</li>
+			<li>Only <b>.zip</b> works. If a mod comes as .rar or .7z, unzip it on your computer and upload the folder.</li>
+			<li>Video cutscenes are skipped. Mods that ship their own compiled code (a custom .exe) only get their assets and scripts, so they may not fully work.</li>
+			<li>Big mods need RAM. Very large mods (over ~1 GB) may not load on a weak computer or a Chromebook.</li>
+			<li>In game, switching mods from the mod menu (Tab on the main menu) reloads the page with that mod. Reload the page to get back to this screen.</li>
+			<li>Charts and files you save in the game's editors are kept inside that mod in this browser.</li>
+		</ul>
+	</details>
+</div>
+
+<div id="loading"><div class="t" id="ltext">Loading...</div><div class="bar"><i id="lbar"></i></div></div>
+<div id="crash"><button onclick="this.parentNode.style.display='none'">Close</button><span></span></div>
+<div id="openfl-content"></div>
+
+<script>
+// Haxe Array methods that scripts can call by name but plain JS arrays don't have
+(function () {
+	var def = function (name, fn) { if (!Array.prototype[name]) Object.defineProperty(Array.prototype, name, { value: fn, writable: true, configurable: true }); };
+	def("copy", function () { return this.slice(); });
+	def("insert", function (pos, x) { if (pos < 0) { pos = this.length + pos; if (pos < 0) pos = 0; } this.splice(pos, 0, x); });
+	def("remove", function (x) { var i = this.indexOf(x); if (i === -1) return false; this.splice(i, 1); return true; });
+	def("contains", function (x) { return this.indexOf(x) !== -1; });
+	def("resize", function (len) { if (this.length > len) this.length = len; else while (this.length < len) this.push(null); });
+	def("iterator", function () { var a = this, i = 0; return { hasNext: function () { return i < a.length; }, next: function () { return a[i++]; } }; });
+	def("keyValueIterator", function () { var a = this, i = 0; return { hasNext: function () { return i < a.length; }, next: function () { var r = { key: i, value: a[i] }; i++; return r; } }; });
+})();
+</script>
+<script src="./fflate.min.js"></script>
+<script src="./png.js"></script>
+<script>
+(function () {
+	"use strict";
+	var $ = function (id) { return document.getElementById(id); };
+	var DB_NAME = "cne-web", STORE = "mods";
+	var dbp = null;
+
+	function db() {
+		if (dbp) return dbp;
+		dbp = new Promise(function (res, rej) {
+			var r = indexedDB.open(DB_NAME, 1);
+			r.onupgradeneeded = function () { r.result.createObjectStore(STORE, { keyPath: "name" }); };
+			r.onsuccess = function () { res(r.result); };
+			r.onerror = function () { rej(r.error); };
+		});
+		return dbp;
+	}
+	function tx(mode, fn) {
+		return db().then(function (d) {
+			return new Promise(function (res, rej) {
+				var t = d.transaction(STORE, mode), s = t.objectStore(STORE), out;
+				var rq = fn(s);
+				if (rq) rq.onsuccess = function () { out = rq.result; };
+				t.oncomplete = function () { res(out); };
+				t.onerror = t.onabort = function () { rej(t.error); };
+			});
+		});
+	}
+	var getAll = function () { return tx("readonly", function (s) { return s.getAll(); }); };
+	var getMod = function (n) { return tx("readonly", function (s) { return s.get(n); }); };
+	var putMod = function (m) { return tx("readwrite", function (s) { return s.put(m); }); };
+	var delMod = function (n) { return tx("readwrite", function (s) { return s.delete(n); }); };
+
+	function fmtSize(b) {
+		if (b < 1024 * 1024) return Math.max(1, Math.round(b / 1024)) + " KB";
+		if (b < 1024 * 1024 * 1024) return (b / 1048576).toFixed(1) + " MB";
+		return (b / 1073741824).toFixed(2) + " GB";
+	}
+	function status(msg, err) { var s = $("status"); s.textContent = msg || ""; s.className = err ? "err" : ""; }
+	function ibar(p) { var b = $("ibar"); b.style.display = p == null ? "none" : "block"; b.firstChild.style.width = ((p || 0) * 100) + "%"; }
+
+	// ---------- Mod list ----------
+	function renderList() {
+		return getAll().then(function (mods) {
+			var box = $("mods");
+			box.innerHTML = "";
+			var base = document.createElement("div");
+			base.className = "row";
+			base.innerHTML = '<div class="name"><b>Base game</b><small>Friday Night Funkin\' with no mod</small></div>';
+			var bp = document.createElement("button"); bp.className = "play"; bp.textContent = "Play";
+			bp.onclick = function () { boot(null); };
+			base.appendChild(bp);
+			box.appendChild(base);
+			mods.sort(function (a, b) { return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
+			mods.forEach(function (m) {
+				var r = document.createElement("div"); r.className = "row";
+				var n = document.createElement("div"); n.className = "name";
+				var b = document.createElement("b"); b.textContent = m.title && m.title !== m.name ? m.title + " (" + m.name + ")" : m.name;
+				var sm = document.createElement("small"); sm.textContent = m.count + " files, " + fmtSize(m.size);
+				n.appendChild(b); n.appendChild(sm); r.appendChild(n);
+				var p = document.createElement("button"); p.className = "play"; p.textContent = "Play";
+				p.onclick = function () { boot(m.name); };
+				var d = document.createElement("button"); d.className = "danger"; d.textContent = "Delete";
+				d.onclick = function () {
+					if (!confirm('Delete "' + m.name + '" from this browser?')) return;
+					delMod(m.name).then(renderList);
+				};
+				r.appendChild(p); r.appendChild(d);
+				box.appendChild(r);
+			});
+		});
+	}
+
+	// ---------- Importing ----------
+	var MOD_DIRS = ["data", "songs", "images", "music", "sounds", "shaders", "fonts", "videos", "languages", "stages", "characters", "weeks", "addons"];
+	var SKIP = /(^|\/)(__MACOSX|\.DS_Store|Thumbs\.db|desktop\.ini)(\/|$)/i;
+
+	// files: [{path, data(Uint8Array)|file(File)}] -> [{name, files:[{path, item}]}]
+	function splitMods(files, fallbackName) {
+		files = files.filter(function (f) { return !SKIP.test(f.path) && !/\/$/.test(f.path); });
+		// 1) A whole game folder: anything under .../mods/<Name>/
+		var groups = {}, found = false;
+		files.forEach(function (f) {
+			var m = /(?:^|\/)mods\/([^\/]+)\/(.+)$/i.exec(f.path);
+			if (m) { found = true; (groups[m[1]] = groups[m[1]] || []).push({ path: m[2], item: f }); }
+		});
+		if (found) {
+			var out = [];
+			for (var k in groups) {
+				var g = groups[k];
+				if (!g.some(function (e) { return MOD_DIRS.indexOf(e.path.split("/")[0].toLowerCase()) >= 0; })) continue;
+				out.push({ name: k, files: g });
+			}
+			if (out.length) return out;
+		}
+		// 2) Find the shallowest folder that looks like a mod root
+		var best = null, bestDepth = 1e9;
+		files.forEach(function (f) {
+			var parts = f.path.split("/");
+			for (var i = 0; i < parts.length - 1; i++) {
+				if (MOD_DIRS.indexOf(parts[i].toLowerCase()) >= 0 && i < bestDepth) {
+					bestDepth = i; best = parts.slice(0, i).join("/");
+				}
+			}
+		});
+		if (best === null) return [];
+		var prefix = best ? best + "/" : "";
+		var name = best ? best.split("/").pop() : fallbackName;
+		if (best && /^assets$/i.test(name)) name = fallbackName;
+		var list = files.filter(function (f) { return f.path.indexOf(prefix) === 0; })
+			.map(function (f) { return { path: f.path.substr(prefix.length), item: f }; });
+		return [{ name: name, files: list }];
+	}
+
+	function cleanName(n) { return (n || "Mod").replace(/[\\\/:*?"<>|]+/g, " ").trim() || "Mod"; }
+
+	function saveMods(mods) {
+		var chain = Promise.resolve(), names = [];
+		mods.forEach(function (m) {
+			chain = chain.then(function () {
+				var paths = [], blobs = [], size = 0;
+				m.files.forEach(function (e) {
+					var it = e.item, blob = it.file ? it.file : new Blob([it.data]);
+					paths.push(e.path); blobs.push(blob); size += blob.size;
+				});
+				var name = cleanName(m.name);
+				names.push(name);
+				// Show the mod's own name (from data/config/modpack.ini) in the list when it has one
+				var ini = m.files.filter(function (e) { return e.path.toLowerCase() === "data/config/modpack.ini"; })[0];
+				var iniText = !ini ? Promise.resolve("") : (ini.item.file ? ini.item.file.text() : Promise.resolve(new TextDecoder().decode(ini.item.data)));
+				return iniText.catch(function () { return ""; }).then(function (txt) {
+					var t = /^\s*NAME\s*=\s*"?([^"\r\n#]*)"?/im.exec(txt);
+					return putMod({ name: name, title: t ? t[1].trim() : "", paths: paths, blobs: blobs, size: size, count: paths.length, added: Date.now() });
+				});
+			});
+		});
+		return chain.then(function () { return names; });
+	}
+
+	function importZip(file) {
+		status("Unzipping " + file.name + "...");
+		ibar(0.05);
+		return file.arrayBuffer().then(function (buf) {
+			return new Promise(function (res, rej) {
+				var u8 = new Uint8Array(buf);
+				if (u8[0] !== 0x50 || u8[1] !== 0x4b) return rej(new Error(file.name + " isn't a .zip file. If it's a .rar or .7z, unzip it on your computer and upload the folder instead."));
+				fflate.unzip(u8, function (err, out) {
+					if (err) return rej(err);
+					res(out);
+				});
+			});
+		}).then(function (out) {
+			ibar(0.6);
+			var files = [];
+			for (var p in out) files.push({ path: p.replace(/\\/g, "/"), data: out[p] });
+			var mods = splitMods(files, file.name.replace(/\.zip$/i, ""));
+			if (!mods.length) throw new Error("Couldn't find a mod in " + file.name + ". A Codename Engine mod has folders like data, songs and images.");
+			status("Saving " + mods.map(function (m) { return m.name; }).join(", ") + "...");
+			return saveMods(mods);
+		});
+	}
+
+	function importFileList(list, fallback) {
+		var files = list.map(function (f) { return { path: (f.relPath || f.webkitRelativePath || f.name).replace(/\\/g, "/"), file: f }; });
+		var zips = files.filter(function (f) { return /\.zip$/i.test(f.path); });
+		var mods = splitMods(files, fallback || "Mod");
+		var chain = Promise.resolve([]);
+		if (mods.length) chain = chain.then(function () { status("Saving " + mods.map(function (m) { return m.name; }).join(", ") + "..."); return saveMods(mods); });
+		else if (zips.length) zips.forEach(function (z) { chain = chain.then(function (acc) { return importZip(z.file).then(function (n) { return acc.concat(n); }); }); });
+		else chain = Promise.reject(new Error("Couldn't find a mod there. A Codename Engine mod has folders like data, songs and images."));
+		return chain;
+	}
+
+	function runImport(p) {
+		ibar(0.02);
+		if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+		return p.then(function (names) {
+			ibar(null);
+			status(names.length ? "Added " + names.join(", ") + ". Press Play to start it." : "");
+			return renderList();
+		}).catch(function (e) {
+			ibar(null);
+			console.error(e);
+			var msg = String(e && e.message || e);
+			if (/quota/i.test(msg)) msg = "Your browser ran out of storage space for mods. Delete a mod you don't need and try again.";
+			status(msg, true);
+		});
+	}
+
+	$("pickZip").onchange = function () {
+		var fs = Array.prototype.slice.call(this.files); this.value = "";
+		var chain = Promise.resolve([]);
+		fs.forEach(function (f) { chain = chain.then(function (acc) { return importZip(f).then(function (n) { return acc.concat(n); }); }); });
+		runImport(chain);
+	};
+	$("pickDir").onchange = function () {
+		var fs = Array.prototype.slice.call(this.files); this.value = "";
+		if (!fs.length) return;
+		var top = (fs[0].webkitRelativePath || "").split("/")[0];
+		runImport(importFileList(fs, top));
+	};
+
+	// Drag and drop (files and folders)
+	var drop = $("drop");
+	["dragenter", "dragover"].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add("over"); }); });
+	["dragleave", "drop"].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove("over"); }); });
+	function walk(entry, path, out) {
+		return new Promise(function (res) {
+			if (entry.isFile) entry.file(function (f) { f.relPath = path + f.name; out.push(f); res(); }, function () { res(); });
+			else if (entry.isDirectory) {
+				var rd = entry.createReader(), all = [];
+				(function more() {
+					rd.readEntries(function (ents) {
+						if (!ents.length) return Promise.all(all.map(function (e) { return walk(e, path + entry.name + "/", out); })).then(res);
+						all = all.concat(Array.prototype.slice.call(ents)); more();
+					}, function () { res(); });
+				})();
+			} else res();
+		});
+	}
+	drop.addEventListener("drop", function (e) {
+		var items = e.dataTransfer.items, entries = [];
+		if (items) for (var i = 0; i < items.length; i++) { var en = items[i].webkitGetAsEntry && items[i].webkitGetAsEntry(); if (en) entries.push(en); }
+		if (!entries.length) return;
+		if (entries.length === 1 && entries[0].isFile && /\.zip$/i.test(entries[0].name)) {
+			entries[0].file(function (f) { runImport(importZip(f)); });
+			return;
+		}
+		status("Reading files...");
+		var out = [];
+		runImport(Promise.all(entries.map(function (en) { return walk(en, "", out); })).then(function () {
+			var top = entries.length === 1 && entries[0].isDirectory ? entries[0].name : "Mod";
+			return importFileList(out, top);
+		}));
+	});
+
+	// ---------- Booting the engine ----------
+	function lprog(text, p) { $("ltext").textContent = text; $("lbar").style.width = (p * 100) + "%"; }
+	var booted = false;
+
+	function boot(modName) {
+		if (booted) return;
+		booted = true;
+		$("loading").classList.add("show");
+		lprog("Loading game files...", 0.05);
+		var fsData = { baseUrl: "", remote: [], files: [], dirs: ["mods", "addons"], loadedMods: [] };
+		var jpgs = [];
+		var manifest = fetch("assets-manifest.json").then(function (r) { if (!r.ok) throw new Error("Couldn't load the game's file list (" + r.status + ")"); return r.json(); });
+		var modsP = getAll();
+		return Promise.all([manifest, modsP]).then(function (res) {
+			fsData.remote = res[0].files;
+			res[0].files.forEach(function (f) { if (/\.jpe?g$/i.test(f[0])) jpgs.push({ path: f[0], url: f[0] }); });
+			var all = res[1];
+			// Every mod shows in the in-game mod list, but only the chosen one is loaded into memory.
+			all.forEach(function (m) { fsData.dirs.push("mods/" + m.name); });
+			var chosen = modName == null ? null : all.filter(function (m) { return m.name === modName; })[0];
+			if (modName != null && !chosen) modName = null;
+			if (!chosen) { fsData.files.push(["mods/autoload.txt", new ArrayBuffer(0)]); return; }
+			fsData.loadedMods.push(chosen.name);
+			fsData.files.push(["mods/autoload.txt", new TextEncoder().encode(chosen.name).buffer]);
+			var done = 0, n = chosen.blobs.length;
+			lprog("Loading " + chosen.name + "...", 0.1);
+			// Read blobs in batches so the progress bar moves
+			var idx = 0;
+			function next() {
+				if (idx >= n) return Promise.resolve();
+				var batch = [];
+				for (var k = 0; k < 64 && idx < n; k++, idx++) {
+					(function (i) {
+						batch.push(chosen.blobs[i].arrayBuffer().then(function (ab) {
+							var p = "mods/" + chosen.name + "/" + chosen.paths[i];
+							fsData.files.push([p, ab]);
+							// Images that aren't real PNGs (JPGs, even ones renamed to .png) need decoding up front
+							if (/\.(png|jpe?g|gif|webp|bmp)$/i.test(p) && ab.byteLength > 4) {
+								var h = new Uint8Array(ab, 0, 4);
+								if (!(h[0] === 0x89 && h[1] === 0x50 && h[2] === 0x4e && h[3] === 0x47)) jpgs.push({ path: p, blob: chosen.blobs[i] });
+							}
+							done++;
+						}));
+					})(idx);
+				}
+				return Promise.all(batch).then(function () { lprog("Loading " + chosen.name + "... " + done + "/" + n, 0.1 + 0.7 * done / n); return next(); });
+			}
+			return next();
+		}).then(function () {
+			// JPG images can't be decoded synchronously, so decode them up front.
+			window.cneImageCache = new Map();
+			lprog("Preparing images...", 0.85);
+			return Promise.all(jpgs.map(function (j) {
+				var src = j.blob ? Promise.resolve(j.blob) : fetch(j.url).then(function (r) { return r.blob(); });
+				return src.then(function (b) { return createImageBitmap(b); }).then(function (bmp) {
+					var c = document.createElement("canvas"); c.width = bmp.width; c.height = bmp.height;
+					c.getContext("2d").drawImage(bmp, 0, 0);
+					window.cneImageCache.set(j.path.replace(/\\/g, "/").replace(/^\.\//, "").toLowerCase(), c);
+				}).catch(function () {});
+			}));
+		}).then(function () {
+			window.__CNE_FS = fsData;
+			sessionStorage.setItem("cne-last", modName == null ? "" : modName);
+			lprog("Starting engine...", 0.92);
+			return new Promise(function (res, rej) {
+				var s = document.createElement("script");
+				s.src = "CodenameEngine.js";
+				s.onload = res;
+				s.onerror = function () { rej(new Error("Couldn't load the engine")); };
+				document.body.appendChild(s);
+			});
+		}).then(function () {
+			document.body.classList.add("playing");
+			lime.embed("CodenameEngine", "openfl-content", 0, 0, { parameters: {} });
+			setTimeout(function () { var c = document.querySelector("#openfl-content canvas"); if (c) c.focus(); }, 100);
+		}).catch(function (e) {
+			console.error(e);
+			booted = false;
+			$("loading").classList.remove("show");
+			status(String(e && e.message || e), true);
+		});
+	}
+
+	// Things the engine calls
+	var pendingWrites = {}, writeTimer = null;
+	window.cneWeb = {
+		switchMod: function (mod) {
+			sessionStorage.setItem("cne-autoplay", mod == null ? "\u0000" : mod);
+			location.reload();
+		},
+		onModSwitched: function (mod) { sessionStorage.setItem("cne-last", mod == null ? "" : mod); },
+		exit: function () { sessionStorage.removeItem("cne-autoplay"); location.reload(); },
+		// Files the engine saves inside the loaded mod (charts, editor saves) are kept in the browser too.
+		onWrite: function (path, buf) {
+			var m = /^mods\/([^\/]+)\/(.+)$/.exec(path);
+			if (!m) return;
+			pendingWrites[path] = { mod: m[1], rel: m[2], data: buf.slice(0) };
+			clearTimeout(writeTimer);
+			writeTimer = setTimeout(flushWrites, 800);
+		}
+	};
+	function flushWrites() {
+		var w = pendingWrites; pendingWrites = {};
+		var byMod = {};
+		for (var k in w) (byMod[w[k].mod] = byMod[w[k].mod] || []).push(w[k]);
+		Object.keys(byMod).forEach(function (mod) {
+			getAll().then(function (all) {
+				var rec = all.filter(function (r) { return r.name.toLowerCase() === mod.toLowerCase(); })[0];
+				if (!rec) return;
+				byMod[mod].forEach(function (e) {
+					var i = rec.paths.findIndex(function (p) { return p.toLowerCase() === e.rel.toLowerCase(); });
+					var b = new Blob([e.data]);
+					if (i >= 0) { rec.size += b.size - rec.blobs[i].size; rec.blobs[i] = b; }
+					else { rec.paths.push(e.rel); rec.blobs.push(b); rec.size += b.size; rec.count++; }
+				});
+				return putMod(rec);
+			}).catch(function (e) { console.warn("Couldn't save file", e); });
+		});
+	}
+
+	// Show uncaught errors so a broken mod doesn't just freeze silently
+	window.addEventListener("error", function (e) {
+		if (!document.body.classList.contains("playing")) return;
+		var c = $("crash"); c.style.display = "block";
+		c.querySelector("span").textContent += (e.message || e.error) + "\n";
+	});
+
+	var auto = sessionStorage.getItem("cne-autoplay");
+	sessionStorage.removeItem("cne-autoplay");
+	renderList().then(function () {
+		if (auto !== null) boot(auto === "\u0000" ? null : auto);
+	}).catch(function (e) { status("This browser can't store mods: " + (e && e.message || e), true); });
+})();
+</script>
+</body>
+</html>

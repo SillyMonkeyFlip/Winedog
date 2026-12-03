@@ -410,6 +410,12 @@
                       "folder":  "Friday Night Funkin"
                   },
                   {
+                      "name":  "FNF Codename Engine (Mods)",
+                      "path":  "Friday Night Funkin/Codename Engine",
+                      "icon":  "cover.png",
+                      "folder":  "Friday Night Funkin"
+                  },
+                  {
                       "name":  "FNF: Mario\u0027s Madness",
                       "path":  "Friday Night Funkin/FNF Mario Maddness",
                       "icon":  "images(4).png",
