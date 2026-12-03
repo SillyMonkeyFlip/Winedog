@@ -150,7 +150,7 @@ and game tiles, and can be dragged, thrown, clicked and right-clicked.
   the buddy code: the Worker checks first, and the code lives in `worker/src/buddy.client.js`, not in the website files.
 - **The buddy page:** people with access get a **Buddies** tab in the left menu (nobody else sees it).
   Clicking the WineDog logo 5 times quickly, or typing `woof`, also opens it.
-  It has the on/off switches (all buddies, and each buddy), size, how many, sharing with share codes, the buddy editor,
+  It has the on/off switches (all buddies, and each buddy), size, how many, sharing with share codes, the buddy editor, the RPG Maker sprite converter,
   the template download and the Shimeji converter. There's also a **Buddies** on/off switch in Settings.
 - **Saved to the account:** settings and every buddy someone makes are stored in the database, so they follow them to any device.
 - **Changing the buddy code or the default WineDog:** edit `worker/src/buddy.client.js` or `worker/src/buddy-sprite.js`,

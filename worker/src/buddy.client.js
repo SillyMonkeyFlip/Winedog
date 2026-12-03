@@ -679,6 +679,7 @@
             fileBtn('Upload a sprite sheet', 'image/png,image/*', false, (f) => importSheet(f[0])),
             fileBtn('Convert a Shimeji (.zip)', '.zip,application/zip,image/png', true, (f) => convertShimeji(f)),
             fileBtn('Convert a Shimeji folder', '', true, (f) => convertShimeji(f), true),
+            fileBtn('Convert an RPG Maker sprite', 'image/png,image/*', false, (f) => convertRpgMaker(f[0])),
           ),
         ),
       ),
@@ -890,6 +891,96 @@
       openMaker({ name: file.name.replace(/\.[^.]+$/, '').slice(0, 40), fs, canvas, meta: blankMeta() });
       toast('Sheet loaded. Check it in the editor, then press Save.');
     } catch (e) { toast(e.message || "That picture couldn't be used."); }
+  }
+
+  // ---------------------------------------------------------------- RPG Maker converter
+  // An RPG Maker VX / VX Ace / MV / MZ character is a 3x4 grid: columns are step, stand, step;
+  // rows face down, left, right, up. Files without a "$" in front usually hold 8 characters
+  // (4 across, 2 down), so we ask which one to use.
+  async function convertRpgMaker(file) {
+    try {
+      const url = URL.createObjectURL(file);
+      const img = await loadImage(url);
+      URL.revokeObjectURL(url);
+      const base = file.name.replace(/\.[^.]+$/, '').replace(/^[!$]+/, '');
+      const single = file.name.startsWith('$') || img.width / img.height < 0.95;
+      const cw = single ? img.width : img.width / 4, ch = single ? img.height : img.height / 2;
+      if (single) return rpgToMaker(img, 0, 0, cw, ch, base);
+      pickCharacter(img, cw, ch, (i) => rpgToMaker(img, (i % 4) * cw, Math.floor(i / 4) * ch, cw, ch, `${base} ${i + 1}`));
+    } catch (e) { toast(e.message || "That picture couldn't be used."); }
+  }
+  function pickCharacter(img, cw, ch, done) {
+    const dlg = h('dialog', { class: 'panel', style: 'max-width:560px;color:var(--text)' });
+    const grid = h('div', { style: 'display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0' });
+    for (let i = 0; i < 8; i++) {
+      const c = h('canvas', { width: 64, height: 64, style: 'width:100%;image-rendering:pixelated;background:var(--bg);border-radius:8px;cursor:pointer;border:2px solid var(--line)' });
+      const g = c.getContext('2d');
+      g.imageSmoothingEnabled = false;
+      const fw = cw / 3, fh = ch / 4, sc = Math.min(64 / fw, 64 / fh);
+      g.drawImage(img, (i % 4) * cw + fw, Math.floor(i / 4) * ch, fw, fh, (64 - fw * sc) / 2, 64 - fh * sc, fw * sc, fh * sc);
+      c.addEventListener('click', () => { dlg.close(); dlg.remove(); done(i); });
+      grid.append(c);
+    }
+    dlg.append(h('h2', { text: 'This sheet has 8 characters. Pick one.' }), grid,
+      h('button', { type: 'button', class: 'small', text: 'Cancel', onclick: () => { dlg.close(); dlg.remove(); } }));
+    document.body.append(dlg);
+    dlg.showModal();
+  }
+  function rpgToMaker(img, sx, sy, cw, ch, name) {
+    const fw = Math.floor(cw / 3), fh = Math.floor(ch / 4);
+    if (fw < 8 || fh < 8) throw new Error("That doesn't look like an RPG Maker character sheet (3 frames across, 4 down).");
+    // Frame size: keep big sprites up to 128 px; scale small ones up by whole steps so pixels stay crisp.
+    const big = Math.max(fw, fh);
+    const fs = big >= 64 ? Math.min(128, big) : big * Math.ceil(64 / big);
+    // Trim the empty space around each character so it stands on the floor line.
+    const src = h('canvas', { width: fw * 3, height: fh * 4 });
+    const sg = src.getContext('2d', { willReadFrequently: true });
+    sg.drawImage(img, sx, sy, fw * 3, fh * 4, 0, 0, fw * 3, fh * 4);
+    const frame = (dir, col) => {
+      const d = sg.getImageData(col * fw, dir * fh, fw, fh).data;
+      let bottom = 0;
+      for (let y = fh - 1; y >= 0 && !bottom; y--) for (let x = 0; x < fw; x++) if (d[(y * fw + x) * 4 + 3] > 20) { bottom = y + 1; break; }
+      return { x: col * fw, y: dir * fh, w: fw, h: bottom || fh };
+    };
+    const D = 0, L = 1, Rt = 2, U = 3, A = 0, S = 1, B = 2;
+    const c = h('canvas', { width: fs * COLS, height: fs * ROWS });
+    const g = c.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    const sc = Math.min(fs / fw, fs / fh) * (big >= 64 ? 1 : 1);
+    // put(row, col, dir, step, how): how = floor (default), wall, ceil, lie, tilt
+    const put = (r, col, dir, step, how = 'floor', angle = 0) => {
+      const f = frame(dir, step);
+      const w = f.w * sc, hh = f.h * sc;
+      const cx = col * fs, cy = r * fs;
+      g.save();
+      if (how === 'wall') {
+        // back view pressed against a wall on the right
+        g.drawImage(src, f.x, f.y, f.w, f.h, cx + fs - w, cy + (fs - hh) / 2, w, hh);
+      } else if (how === 'ceil') {
+        g.translate(cx, cy + hh); g.scale(1, -1);
+        g.drawImage(src, f.x, f.y, f.w, f.h, (fs - w) / 2, 0, w, hh);
+      } else if (how === 'lie') {
+        g.translate(cx + fs / 2, cy + fs); g.rotate(-Math.PI / 2);
+        g.drawImage(src, f.x, f.y, f.w, f.h, 0, -w / 2, hh, w);
+      } else {
+        g.translate(cx + fs / 2, cy + fs);
+        if (angle) { g.translate(0, -hh * 0.9); g.rotate(angle); g.translate(0, hh * 0.9); }
+        if (how === 'squash') g.scale(1.12, 0.85);
+        g.drawImage(src, f.x, f.y, f.w, f.h, -w / 2, -hh, w, hh);
+      }
+      g.restore();
+    };
+    // 1 stand, 2 walk (facing right), 3 sit and sleep, 4 fall and land, 5 picked up, 6 climb, 7 ceiling, 8 tricks
+    [[Rt, S], [Rt, S], [D, S], [D, S]].forEach(([d, st], i) => put(0, i, d, st));
+    [[Rt, A], [Rt, S], [Rt, B], [Rt, S]].forEach(([d, st], i) => put(1, i, d, st));
+    put(2, 0, D, S); put(2, 1, D, S); put(2, 2, Rt, S, 'lie'); put(2, 3, Rt, S, 'lie');
+    put(3, 0, D, A); put(3, 1, D, B); put(3, 2, D, S, 'squash'); put(3, 3, D, S);
+    put(4, 0, D, A, 'tilt', 0.18); put(4, 1, D, S); put(4, 2, D, B, 'tilt', -0.18); put(4, 3, D, S);
+    [[U, A], [U, S], [U, B], [U, S]].forEach(([d, st], i) => put(5, i, d, st, 'wall'));
+    [[Rt, A], [Rt, S], [Rt, B], [Rt, S]].forEach(([d, st], i) => put(6, i, d, st, 'ceil'));
+    put(7, 0, D, A); put(7, 1, D, B); put(7, 2, L, S); put(7, 3, U, S);
+    openMaker({ name: (name || 'RPG buddy').slice(0, 40), fs, canvas: c, meta: Object.assign(blankMeta(), { phrases: ['Hi!', `I'm ${name}!`] }) });
+    toast('Converted. Check the frames (sleeping and climbing are guesses), then press Save.');
   }
 
   async function editSheet(s) {
