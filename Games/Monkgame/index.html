@@ -31,9 +31,10 @@
   const fill = document.getElementById('fill');
   const error = document.getElementById('error');
 
+  const BUILD = '2';
   const FILES = {
-    data: { parts: 9, size: 171977125, type: 'application/octet-stream' },
-    wasm: { parts: 1, size: 14059026, type: 'application/wasm' },
+    data: { parts: 9, size: 171932286, type: 'application/octet-stream' },
+    wasm: { parts: 1, size: 14072926, type: 'application/wasm' },
   };
   const total = FILES.data.size + FILES.wasm.size;
   let got = 0;
@@ -66,7 +67,7 @@
   async function load(name) {
     const f = FILES[name];
     const urls = [];
-    for (let i = 0; i < f.parts; i++) urls.push('Build/Test.' + name + '.gz.part' + i);
+    for (let i = 0; i < f.parts; i++) urls.push('Build/Test.' + name + '.gz.part' + i + '?v=' + BUILD);
     const parts = await Promise.all(urls.map(download));
     const gz = new Blob(parts);
     const raw = await new Response(gz.stream().pipeThrough(new DecompressionStream('gzip'))).blob();
@@ -83,7 +84,7 @@
 
     await new Promise((resolve, reject) => {
       const s = document.createElement('script');
-      s.src = 'Build/Test.loader.js';
+      s.src = 'Build/Test.loader.js?v=' + BUILD;
       s.onload = resolve;
       s.onerror = () => reject(new Error('Could not load the Unity loader.'));
       document.body.appendChild(s);
@@ -91,7 +92,7 @@
 
     const instance = await createUnityInstance(canvas, {
       dataUrl,
-      frameworkUrl: 'Build/Test.framework.js',
+      frameworkUrl: 'Build/Test.framework.js?v=' + BUILD,
       codeUrl,
       streamingAssetsUrl: 'StreamingAssets',
       companyName: 'tristertron',
