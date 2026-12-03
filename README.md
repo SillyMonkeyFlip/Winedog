@@ -206,6 +206,18 @@ The Draw tab has three multiplayer tabs. Someone presses **Make a room** and sen
 
 Rooms run in the Cloudflare Worker (`worker/src/rooms.js`, a Durable Object per room code) and only live in memory, so a room disappears a minute or two after everyone leaves.
 
+## Tools tab
+
+The **Tools** tab (code in `assets/tools.js`, Worker side in `worker/src/tools.js`) has three parts:
+
+- **Speed test:** measures ping, jitter, download and upload against the WineDog Cloudflare Worker, so it works on
+  school wifi too. Past results are kept on the device.
+- **Screenshot:** type a website address and a browser on Cloudflare (Browser Run, the `[browser]` binding in
+  `wrangler.toml`) takes the picture. The free plan allows 10 browser minutes a day and one screenshot every 10 seconds;
+  when that's used up it falls back to WordPress's free mShots service. Also takes a picture of your own screen or a tab.
+- **Screen recorder:** records a tab, window or the whole screen (with tab sound and microphone if wanted) right in the
+  browser, and downloads it as MP4 or WebM. Nothing is uploaded. Phones and iPads don't allow screen recording in a browser.
+
 ## Changing things
 
 - **Landing page image:** save your photo as `image.jpg` (next to `index.html`), then commit and push.

@@ -6,6 +6,7 @@ import { buddyRoute, BUDDY_SCHEMA } from './buddy.js';
 import { groupRoute, adminGroupRoute, GROUP_SCHEMA, GROUP_COLUMNS, groupUnread, groupsForgetAccount, mutedText } from './groups.js';
 import { roomsRoute, roomsSocket } from './rooms.js';
 import { specialGameRoute, publicGameFileRoute } from './special-games.js';
+import { toolsRoute } from './tools.js';
 
 export { Room } from './rooms.js';
 
@@ -167,6 +168,9 @@ async function route(request, env) {
     await ensureSchema(env);
     return groupRoute(request, env, path, m, groupHelpers);
   }
+
+  // Tools tab: speed test and website screenshots. See tools.js.
+  if (path.startsWith('/api/tools/')) return toolsRoute(request, env, path, m, { requireUser, HttpError });
 
   // Draw tab live rooms (Shared Canvas, Grapevine, Sniff It Out)
   if (path === '/api/rooms' || path.startsWith('/api/rooms/')) {
