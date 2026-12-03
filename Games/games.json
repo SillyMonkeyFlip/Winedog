@@ -331,7 +331,7 @@
                   {
                       "name":  "FNF: Mario\u0027s Madness",
                       "path":  "Friday Night Funkin/FNF Mario Maddness",
-                      "icon":  "images.jpg",
+                      "icon":  "images(4).png",
                       "iconAuto":  true,
                       "folder":  "Friday Night Funkin"
                   },
@@ -678,9 +678,37 @@
                       "iconAuto":  true
                   },
                   {
+                      "name":  "Subway Surfers Barcelona",
+                      "path":  "Subway Surfers/Subway Surfers Barcelona",
+                      "icon":  "images(4).png",
+                      "iconAuto":  true,
+                      "folder":  "Subway Surfers"
+                  },
+                  {
+                      "name":  "Subway Surfers Beijing",
+                      "path":  "Subway Surfers/Subway Surfers Beijing",
+                      "icon":  "images(6).png",
+                      "iconAuto":  true,
+                      "folder":  "Subway Surfers"
+                  },
+                  {
                       "name":  "Subway Surfers Bejing",
                       "path":  "Subway Surfers/Subway Surfers Bejing",
                       "icon":  "images.png",
+                      "iconAuto":  true,
+                      "folder":  "Subway Surfers"
+                  },
+                  {
+                      "name":  "Subway Surfers Berlin",
+                      "path":  "Subway Surfers/Subway Surfers Berlin",
+                      "icon":  "images(5).png",
+                      "iconAuto":  true,
+                      "folder":  "Subway Surfers"
+                  },
+                  {
+                      "name":  "Subway Surfers Buenos Aires",
+                      "path":  "Subway Surfers/Subway Surfers Buenos Aires",
+                      "icon":  "Subway_SurfersBuenos_Aires.png.png",
                       "iconAuto":  true,
                       "folder":  "Subway Surfers"
                   },
@@ -692,9 +720,79 @@
                       "folder":  "Subway Surfers"
                   },
                   {
+                      "name":  "Subway Surfers Houston",
+                      "path":  "Subway Surfers/Subway Surfers Houston",
+                      "icon":  "images(5).png",
+                      "iconAuto":  true,
+                      "folder":  "Subway Surfers"
+                  },
+                  {
+                      "name":  "Subway Surfers Iceland",
+                      "path":  "Subway Surfers/Subway Surfers Iceland",
+                      "icon":  "Iceland2022Graffiti.png",
+                      "iconAuto":  true,
+                      "folder":  "Subway Surfers"
+                  },
+                  {
+                      "name":  "Subway Surfers London",
+                      "path":  "Subway Surfers/Subway Surfers London",
+                      "icon":  "images(4).png",
+                      "iconAuto":  true,
+                      "folder":  "Subway Surfers"
+                  },
+                  {
+                      "name":  "Subway Surfers Mexico",
+                      "path":  "Subway Surfers/Subway Surfers Mexico",
+                      "icon":  "artworks-lLSgQBDV9YLqDkZJ-n0cmxw-t1080x1080.png",
+                      "iconAuto":  true,
+                      "folder":  "Subway Surfers"
+                  },
+                  {
+                      "name":  "Subway Surfers Miami",
+                      "path":  "Subway Surfers/Subway Surfers Miami",
+                      "icon":  "thumbnail-af2afaf81f33359d2255.png",
+                      "iconAuto":  true,
+                      "folder":  "Subway Surfers"
+                  },
+                  {
+                      "name":  "Subway Surfers Monaco",
+                      "path":  "Subway Surfers/Subway Surfers Monaco",
+                      "icon":  "images(7).png",
+                      "iconAuto":  true,
+                      "folder":  "Subway Surfers"
+                  },
+                  {
+                      "name":  "Subway Surfers New Oreleans",
+                      "path":  "Subway Surfers/Subway Surfers New Oreleans",
+                      "icon":  "images(6).png",
+                      "iconAuto":  true,
+                      "folder":  "Subway Surfers"
+                  },
+                  {
+                      "name":  "Subway Surfers San Francisco",
+                      "path":  "Subway Surfers/Subway Surfers San Francisco",
+                      "icon":  "images(5).png",
+                      "iconAuto":  true,
+                      "folder":  "Subway Surfers"
+                  },
+                  {
+                      "name":  "Subway Surfers St Petersburg",
+                      "path":  "Subway Surfers/Subway Surfers St Petersburg",
+                      "icon":  "images(4).png",
+                      "iconAuto":  true,
+                      "folder":  "Subway Surfers"
+                  },
+                  {
                       "name":  "Subway Surfers Winter Holiday",
                       "path":  "Subway Surfers/Subway Surfers Winter Holiday",
                       "icon":  "6a1acda2a3d93_1780141474.png",
+                      "iconAuto":  true,
+                      "folder":  "Subway Surfers"
+                  },
+                  {
+                      "name":  "Subway Surfers Zurich",
+                      "path":  "Subway Surfers/Subway Surfers Zurich",
+                      "icon":  "images(4).png",
                       "iconAuto":  true,
                       "folder":  "Subway Surfers"
                   },
@@ -710,6 +808,13 @@
                       "icon":  "MV5BYjVhOTAzNjktMjMzMy00NTU4LWFjYzgtODIyNTcwNGFiOGZmXkEyXkFqcGc@._V1_.png",
                       "iconAuto":  true,
                       "folder":  "Nintendo or Sega"
+                  },
+                  {
+                      "name":  "T cubed",
+                      "path":  "Baldis Basics + Mods/T cubed",
+                      "icon":  "T_cubed.png",
+                      "iconAuto":  true,
+                      "folder":  "Baldis Basics + Mods"
                   },
                   {
                       "name":  "Temple Run 2",
