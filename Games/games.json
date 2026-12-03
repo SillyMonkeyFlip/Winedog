@@ -13,6 +13,18 @@
                         "iconAuto":  true
                     },
                     {
+                        "name":  "Friday Night Funkin",
+                        "path":  "Friday Night Funkin",
+                        "icon":  "images(4).png",
+                        "iconAuto":  true
+                    },
+                    {
+                        "name":  "Nintendo or Sega",
+                        "path":  "Nintendo or Sega",
+                        "icon":  "images(4).png",
+                        "iconAuto":  true
+                    },
+                    {
                         "name":  "Papas",
                         "path":  "Papas",
                         "icon":  "Papas Cheeseria Square Icon.png",
@@ -64,28 +76,28 @@
                   },
                   {
                       "name":  "Baldi\u0027s Basics 1.2.2",
-                      "path":  "Baldis Basics + Mods/Baldis Basics/1.2.2",
+                      "path":  "Baldis Basics + Mods/1.2.2",
                       "icon":  "cover.png",
                       "iconAuto":  true,
                       "folder":  "Baldis Basics + Mods"
                   },
                   {
                       "name":  "Baldi\u0027s Basics 1.4.5",
-                      "path":  "Baldis Basics + Mods/Baldis Basics/1.4.5",
+                      "path":  "Baldis Basics + Mods/1.4.5",
                       "icon":  "cover.png",
                       "iconAuto":  true,
                       "folder":  "Baldis Basics + Mods"
                   },
                   {
                       "name":  "Baldi\u0027s Basics Camping Demo",
-                      "path":  "Baldis Basics + Mods/Baldis Basics/Camping Demo",
+                      "path":  "Baldis Basics + Mods/Camping Demo",
                       "icon":  "cover.jpg",
                       "iconAuto":  true,
                       "folder":  "Baldis Basics + Mods"
                   },
                   {
                       "name":  "Baldi\u0027s Basics: Joseph Is Real",
-                      "path":  "Baldis Basics + Mods/Baldis Basics/Joseph Is Real",
+                      "path":  "Baldis Basics + Mods/Joseph Is Real",
                       "icon":  "cover.webp",
                       "iconAuto":  true,
                       "folder":  "Baldis Basics + Mods"
@@ -152,9 +164,10 @@
                   },
                   {
                       "name":  "Danganronpa 64",
-                      "path":  "Danganronpa 64",
+                      "path":  "Nintendo or Sega/Danganronpa 64",
                       "icon":  "images(3).png",
-                      "iconAuto":  true
+                      "iconAuto":  true,
+                      "folder":  "Nintendo or Sega"
                   },
                   {
                       "name":  "DDLC",
@@ -253,46 +266,95 @@
                       "folder":  "Five nights at freddys"
                   },
                   {
+                      "name":  "FNF DDLC Takerover Plus!",
+                      "path":  "Friday Night Funkin/FNF DDLC Takerover Plus!",
+                      "icon":  "69548c004e7b2.png",
+                      "iconAuto":  true,
+                      "folder":  "Friday Night Funkin"
+                  },
+                  {
                       "name":  "FNF Golden Apple",
-                      "path":  "FNF Golden Apple",
+                      "path":  "Friday Night Funkin/FNF Golden Apple",
                       "icon":  "images(1).png",
-                      "iconAuto":  true
+                      "iconAuto":  true,
+                      "folder":  "Friday Night Funkin"
+                  },
+                  {
+                      "name":  "FNF Jeffys Endless Aethos",
+                      "path":  "Friday Night Funkin/FNF Jeffys Endless Aethos",
+                      "icon":  "WqyyU9.png",
+                      "iconAuto":  true,
+                      "folder":  "Friday Night Funkin"
+                  },
+                  {
+                      "name":  "FNF Vs Garcello",
+                      "path":  "Friday Night Funkin/FNF Vs Garcello",
+                      "icon":  "images(4).png",
+                      "iconAuto":  true,
+                      "folder":  "Friday Night Funkin"
                   },
                   {
                       "name":  "FNF VS Matt V2",
-                      "path":  "FNF VS Matt V2",
+                      "path":  "Friday Night Funkin/FNF VS Matt V2",
                       "icon":  "N0jP48.png",
-                      "iconAuto":  true
+                      "iconAuto":  true,
+                      "folder":  "Friday Night Funkin"
+                  },
+                  {
+                      "name":  "FNF Vs Sky (Reborn)",
+                      "path":  "Friday Night Funkin/FNF Vs Sky (Reborn)",
+                      "icon":  "eh0py2paxncf1.png",
+                      "iconAuto":  true,
+                      "folder":  "Friday Night Funkin"
                   },
                   {
                       "name":  "FNF Vs Trinity",
-                      "path":  "FNF Vs Trinity",
+                      "path":  "Friday Night Funkin/FNF Vs Trinity",
                       "icon":  "artworks-Poni5HlpSnGLJQH2-NnMtTw-t500x500.png",
-                      "iconAuto":  true
+                      "iconAuto":  true,
+                      "folder":  "Friday Night Funkin"
                   },
                   {
                       "name":  "FNF VS Twiddlefinger",
-                      "path":  "FNF VS Twiddlefinger",
+                      "path":  "Friday Night Funkin/FNF VS Twiddlefinger",
                       "icon":  "images.png",
-                      "iconAuto":  true
+                      "iconAuto":  true,
+                      "folder":  "Friday Night Funkin"
+                  },
+                  {
+                      "name":  "FNF Vs Whitty",
+                      "path":  "Friday Night Funkin/FNF Vs Whitty",
+                      "icon":  "images(4).png",
+                      "iconAuto":  true,
+                      "folder":  "Friday Night Funkin"
                   },
                   {
                       "name":  "FNF: Mario\u0027s Madness",
-                      "path":  "FNF Mario Maddness",
+                      "path":  "Friday Night Funkin/FNF Mario Maddness",
                       "icon":  "images.jpg",
-                      "iconAuto":  true
+                      "iconAuto":  true,
+                      "folder":  "Friday Night Funkin"
                   },
                   {
                       "name":  "FNF: Nocturnal Protocol",
-                      "path":  "FNF/Nocturnal Protocall",
+                      "path":  "Friday Night Funkin/Nocturnal Protocall",
                       "icon":  "cover.png",
-                      "iconAuto":  true
+                      "iconAuto":  true,
+                      "folder":  "Friday Night Funkin"
                   },
                   {
                       "name":  "FNF: The Lion\u0027s Mouth",
-                      "path":  "FNF/The Lions Mouth",
+                      "path":  "Friday Night Funkin/The Lions Mouth",
                       "icon":  "cover.jpg",
-                      "iconAuto":  true
+                      "iconAuto":  true,
+                      "folder":  "Friday Night Funkin"
+                  },
+                  {
+                      "name":  "Friday Night Funkin",
+                      "path":  "Friday Night Funkin/Friday Night Funkin",
+                      "icon":  "images(4) - Copy.png",
+                      "iconAuto":  true,
+                      "folder":  "Friday Night Funkin"
                   },
                   {
                       "name":  "Fruit Ninja",
@@ -386,6 +448,34 @@
                       "iconAuto":  true
                   },
                   {
+                      "name":  "Mario Odyssey 64",
+                      "path":  "Nintendo or Sega/Mario Odyssey 64",
+                      "icon":  "images(4).png",
+                      "iconAuto":  true,
+                      "folder":  "Nintendo or Sega"
+                  },
+                  {
+                      "name":  "Mario Party 1",
+                      "path":  "Nintendo or Sega/Mario Party 1",
+                      "icon":  "sd7vprmk40rd1.png",
+                      "iconAuto":  true,
+                      "folder":  "Nintendo or Sega"
+                  },
+                  {
+                      "name":  "Mario Party 2",
+                      "path":  "Nintendo or Sega/Mario Party 2",
+                      "icon":  "n64_mario_party_2_p_qosidi.png",
+                      "iconAuto":  true,
+                      "folder":  "Nintendo or Sega"
+                  },
+                  {
+                      "name":  "Mario Party 3",
+                      "path":  "Nintendo or Sega/Mario Party 3",
+                      "icon":  "n64_mario_party_3_p_0419lm.png",
+                      "iconAuto":  true,
+                      "folder":  "Nintendo or Sega"
+                  },
+                  {
                       "name":  "Minecraft PE 0.6.1",
                       "path":  "MCPE 0.6.1",
                       "icon":  "cover.jpg",
@@ -452,6 +542,13 @@
                       "folder":  "Papas"
                   },
                   {
+                      "name":  "Papas Hot Doggeria",
+                      "path":  "Papas/Papas Hot Doggeria",
+                      "icon":  "images(4).png",
+                      "iconAuto":  true,
+                      "folder":  "Papas"
+                  },
+                  {
                       "name":  "Papas Pancakeria",
                       "path":  "Papas/Papas Pancakeria",
                       "icon":  "unnamed(3).png",
@@ -501,12 +598,6 @@
                       "folder":  "Papas"
                   },
                   {
-                      "name":  "Paper io 3D",
-                      "path":  "Paper io 3D",
-                      "icon":  "unnamed.png",
-                      "iconAuto":  true
-                  },
-                  {
                       "name":  "Paper.io 2",
                       "path":  "paperio2",
                       "icon":  "images/icon512.png",
@@ -544,15 +635,17 @@
                   },
                   {
                       "name":  "SM64",
-                      "path":  "SM64",
+                      "path":  "Nintendo or Sega/SM64",
                       "icon":  "images(2).png",
-                      "iconAuto":  true
+                      "iconAuto":  true,
+                      "folder":  "Nintendo or Sega"
                   },
                   {
                       "name":  "SMB",
-                      "path":  "SMB",
+                      "path":  "Nintendo or Sega/SMB",
                       "icon":  "SMBiOS_Banner.png",
-                      "iconAuto":  true
+                      "iconAuto":  true,
+                      "folder":  "Nintendo or Sega"
                   },
                   {
                       "name":  "Snake",
@@ -612,6 +705,13 @@
                       "iconAuto":  true
                   },
                   {
+                      "name":  "Super Mario Bros",
+                      "path":  "Nintendo or Sega/Super Mario Bros",
+                      "icon":  "MV5BYjVhOTAzNjktMjMzMy00NTU4LWFjYzgtODIyNTcwNGFiOGZmXkEyXkFqcGc@._V1_.png",
+                      "iconAuto":  true,
+                      "folder":  "Nintendo or Sega"
+                  },
+                  {
                       "name":  "Temple Run 2",
                       "path":  "Temple Run 2",
                       "icon":  "temple-run-2-logo.png",
@@ -637,9 +737,10 @@
                   },
                   {
                       "name":  "Tomodatchi Collection",
-                      "path":  "Tomodatchi Collection",
+                      "path":  "Nintendo or Sega/Tomodatchi Collection",
                       "icon":  "images(4).png",
-                      "iconAuto":  true
+                      "iconAuto":  true,
+                      "folder":  "Nintendo or Sega"
                   },
                   {
                       "name":  "Trees Hate You",
