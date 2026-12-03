@@ -142,34 +142,32 @@
   function hidePlayers() { clearInterval(playersTimer); playersTimer = null; }
 
   // ---------------------------------------------------------------- picture upload (Profile tab)
-  // Shrinks the picture to 160×160 in the browser before sending, so it stays small.
+  // The picture opens in the editor (assets/pfp-editor.js) to crop, rotate and adjust it,
+  // which saves a small 256×256 JPEG.
 
   function pickAvatar() { $('avatar-file').click(); }
+
+  async function editAndSave(src) {
+    const data = await window.WDPfpEditor.open(src, { onNewFile: pickAvatar });
+    if (!data) return;
+    try {
+      await api('/api/profile/avatar', { method: 'POST', body: JSON.stringify({ image: data }) });
+      toast('Profile picture updated');
+      window.WDStats?.show();
+    } catch (err) { toast(err.message || 'Could not use that picture.'); }
+  }
 
   $('avatar-file').addEventListener('change', async (e) => {
     const file = e.target.files[0];
     e.target.value = '';
     if (!file) return;
-    try {
-      const img = await new Promise((res, rej) => {
-        const i = new Image();
-        i.onload = () => res(i);
-        i.onerror = () => rej(new Error('That file is not a picture.'));
-        i.src = URL.createObjectURL(file);
-      });
-      const S = 160;
-      const c = document.createElement('canvas');
-      c.width = c.height = S;
-      const side = Math.min(img.naturalWidth, img.naturalHeight);
-      c.getContext('2d').drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, S, S);
-      URL.revokeObjectURL(img.src);
-      let data = c.toDataURL('image/jpeg', 0.85);
-      if (data.length > 55000) data = c.toDataURL('image/jpeg', 0.6);
-      await api('/api/profile/avatar', { method: 'POST', body: JSON.stringify({ image: data }) });
-      toast('Profile picture updated');
-      window.WDStats?.show();
-    } catch (err) { toast(err.message || 'Could not use that picture.'); }
+    if (!file.type.startsWith('image/')) { toast('That file is not a picture.'); return; }
+    const url = URL.createObjectURL(file);
+    try { await editAndSave(url); } finally { URL.revokeObjectURL(url); }
   });
+
+  // Edit the picture you already have.
+  function editAvatar(src) { if (src) editAndSave(src); else pickAvatar(); }
 
   async function removeAvatar() {
     try {
@@ -179,5 +177,5 @@
     } catch (e) { toast(e.message); }
   }
 
-  window.WDPeople = { avatar, nameLine, roleTag, openCard, showPlayers, hidePlayers, pickAvatar, removeAvatar, el, toast };
+  window.WDPeople = { avatar, nameLine, roleTag, openCard, showPlayers, hidePlayers, pickAvatar, editAvatar, removeAvatar, el, toast };
 })();

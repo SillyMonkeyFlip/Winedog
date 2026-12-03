@@ -37,10 +37,12 @@
     const P = window.WDPeople;
     const pic = el('button', { type: 'button', class: 'pfp-btn', title: 'Change profile picture' }, P.avatar(p, 80), el('span', { class: 'pfp-edit', textContent: '✎' }));
     pic.addEventListener('click', P.pickAvatar);
+    const editBtn = p.avatar ? el('button', { type: 'button', class: 'linkbtn', textContent: 'Edit picture' }) : null;
+    editBtn?.addEventListener('click', () => P.editAvatar(p.avatar));
     const removeBtn = p.avatar ? el('button', { type: 'button', class: 'linkbtn', textContent: 'Remove picture' }) : null;
     removeBtn?.addEventListener('click', P.removeAvatar);
     $('profile-card').replaceChildren(
-      el('div', { class: 'pfp-col' }, pic, removeBtn),
+      el('div', { class: 'pfp-col' }, pic, editBtn, removeBtn),
       el('div', { class: 'profile-main' },
         nameEditor(p, P),
         el('div', { class: 'profile-level' },
@@ -82,7 +84,7 @@
       const pen = el('button', { type: 'button', class: 'name-edit-btn', title: 'Change display name', textContent: '✎' });
       pen.addEventListener('click', edit);
       wrap.replaceChildren(el('span', { textContent: p.name }), pen, P.roleTag(p.role),
-        p.username && p.username !== p.name ? el('div', { class: 'pc-user muted', textContent: '@' + p.username }) : null);
+        p.username && p.username !== p.name ? el('div', { class: 'pc-user muted', textContent: '@' + p.username }) : '');
     };
     const edit = () => {
       const input = el('input', { value: p.displayName || p.name, maxLength: 24, placeholder: 'Display name', spellcheck: false, class: 'name-input' });
