@@ -5,7 +5,7 @@
 (() => {
   const M = window.WDMedia;
   const { esc, read, write } = M;
-  const LS = { liked: 'wd_mu_liked', recent: 'wd_mu_recent', vol: 'wd_mu_vol', mode: 'wd_mu_mode', last: 'wd_mu_last', shuffle: 'wd_mu_shuffle', repeat: 'wd_mu_repeat' };
+  const LS = { pls: 'wd_mu_playlists', liked: 'wd_mu_liked', recent: 'wd_mu_recent', vol: 'wd_mu_vol', mode: 'wd_mu_mode', last: 'wd_mu_last', shuffle: 'wd_mu_shuffle', repeat: 'wd_mu_repeat' };
   const view = M.addTab({ id: 'music', label: 'Music', after: 'radio' });
 
   view.innerHTML = `
@@ -47,6 +47,7 @@
               <button class="iconbtn" type="button" id="mu-repeat" title="Repeat"><svg viewBox="0 0 24 24"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg></button>
             </div>
             <div class="mu-extra">
+              <button class="iconbtn" type="button" id="mu-add" title="Add to playlist"><svg viewBox="0 0 24 24"><path d="M3 6h12M3 12h12M3 18h8M18 14v8M14 18h8"/></svg></button>
               <button class="iconbtn" type="button" id="mu-like" title="Like"><svg viewBox="0 0 24 24"><path d="M20.8 8.6a5 5 0 0 0-8.8-3.2 5 5 0 0 0-8.8 3.2c0 5.4 8.8 10.9 8.8 10.9s8.8-5.5 8.8-10.9z"/></svg></button>
               <svg viewBox="0 0 24 24" class="mu-vol-ico"><path d="M11 5 6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7"/></svg>
               <input type="range" id="mu-vol" min="0" max="100" title="Volume">
@@ -57,11 +58,12 @@
           </div>
         </section>
         <section class="mu-side">
-          <div class="seg" id="mu-pane"><button type="button" data-v="list">Songs</button><button type="button" data-v="liked">Liked</button><button type="button" data-v="recent">Recent</button></div>
+          <div class="seg" id="mu-pane"><button type="button" data-v="list">Songs</button><button type="button" data-v="liked">Liked</button><button type="button" data-v="playlists">Playlists</button><button type="button" data-v="recent">Recent</button></div>
           <h2 id="mu-list-title">Top songs</h2>
           <div class="mu-list" id="mu-list"><p class="muted small">Loading…</p></div>
         </section>
       </div>
+      <div class="mu-pop" id="mu-pop" hidden></div>
       <p class="muted small mu-credit">Song search by Apple iTunes. Full songs play through YouTube's own player.</p>
     </div>`;
 
@@ -159,18 +161,35 @@
     renderList();
   }
   $('mu-pane').addEventListener('click', (e) => { const b = e.target.closest('button[data-v]'); if (b) setPane(b.dataset.v); });
-  const paneItems = () => (pane === 'liked' ? read(LS.liked, []) : pane === 'recent' ? read(LS.recent, []) : list);
+  const paneItems = () => (pane === 'liked' ? read(LS.liked, []) : pane === 'recent' ? read(LS.recent, [])
+    : pane === 'playlists' ? (openPl() ? openPl().songs : []) : list);
   const fmt = (s) => { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 
   function renderList() {
     const items = paneItems();
-    $('mu-list-title').textContent = pane === 'liked' ? 'Liked songs' : pane === 'recent' ? 'Recently played' : listTitle;
+    const pl = pane === 'playlists' ? openPl() : null;
+    $('mu-list-title').textContent = pane === 'liked' ? 'Liked songs' : pane === 'recent' ? 'Recently played' : pane === 'playlists' ? (pl ? '' : 'Your playlists') : listTitle;
+    $('mu-list-title').hidden = !!pl;
+    if (pane === 'playlists' && !pl) { renderPlaylists(); return; }
+    const head = pl ? `
+      <div class="mu-pl-head">
+        <button type="button" class="iconbtn" data-pl-back title="All playlists"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <div class="mu-pl-art">${plArt(pl)}</div>
+        <div class="mu-meta"><div class="mu-pl-name">${esc(pl.name)}</div><div class="muted small">${pl.songs.length} song${pl.songs.length === 1 ? '' : 's'}${pl.pending ? ' · saving…' : ''}</div></div>
+      </div>
+      <div class="mu-pl-actions">
+        <button type="button" class="primary small" data-pl-play ${pl.songs.length ? '' : 'disabled'}>Play</button>
+        <button type="button" class="small" data-pl-shuffle ${pl.songs.length ? '' : 'disabled'}>Shuffle</button>
+        <button type="button" class="small" data-pl-rename>Rename</button>
+        <button type="button" class="small danger" data-pl-delete>Delete</button>
+      </div>` : '';
     if (!items.length) {
+      if (pl) { $('mu-list').innerHTML = head + '<p class="muted small">This playlist is empty. Use the + button on any song to add it.</p>'; return; }
       $('mu-list').innerHTML = `<p class="muted small">${pane === 'liked' ? 'Tap the heart on a song to keep it here.' : pane === 'recent' ? 'Songs you play show up here.' : 'No songs found.'}</p>`;
       return;
     }
     const liked = new Set(read(LS.liked, []).map((s) => s.id));
-    $('mu-list').innerHTML = items.map((s, i) => `
+    $('mu-list').innerHTML = head + items.map((s, i) => `
       <div class="mu-row${current?.id === s.id ? ' on' : ''}" data-i="${i}">
         <div class="mu-thumb"><img src="${esc(s.thumb)}" alt="" loading="lazy"><span class="mu-num">${i + 1}</span></div>
         <div class="mu-meta">
@@ -178,7 +197,11 @@
           <div class="muted small"><a href="#music" class="mu-link" data-artist="${i}">${esc(s.artist)}</a>${s.album ? ` · <a href="#music" class="mu-link" data-album="${i}">${esc(s.album)}</a>` : ''}</div>
         </div>
         <span class="muted small">${fmt(s.ms / 1000)}</span>
-        <button type="button" class="linkbtn mu-heart${liked.has(s.id) ? ' on' : ''}" data-like="${i}" title="Like">♥</button>
+        <span class="mu-row-btns">
+          <button type="button" class="linkbtn mu-heart${liked.has(s.id) ? ' on' : ''}" data-like="${i}" title="Like">♥</button>
+          ${pl ? `<button type="button" class="linkbtn mu-rowbtn" data-up="${i}" title="Move up" ${i ? '' : 'disabled'}>↑</button><button type="button" class="linkbtn mu-rowbtn" data-rm="${i}" title="Remove from playlist">×</button>`
+            : `<button type="button" class="linkbtn mu-rowbtn" data-add="${i}" title="Add to playlist">+</button>`}
+        </span>
       </div>`).join('');
   }
   $('mu-list').addEventListener('click', (e) => {
@@ -189,9 +212,193 @@
     if (al) { e.preventDefault(); const s = items[al.dataset.album]; showList(s.album, () => lookup(s.albumId, 200)); return; }
     const l = e.target.closest('[data-like]');
     if (l) { toggleLike(items[l.dataset.like]); return; }
+    const ad = e.target.closest('[data-add]');
+    if (ad) { addMenu(items[ad.dataset.add], ad); return; }
+    const pl = openPl();
+    const rm = e.target.closest('[data-rm]');
+    if (rm && pl) { const songs = pl.songs.slice(); songs.splice(+rm.dataset.rm, 1); savePl(pl, { songs }); return; }
+    const up = e.target.closest('[data-up]');
+    if (up && pl) { const i = +up.dataset.up; const songs = pl.songs.slice(); [songs[i - 1], songs[i]] = [songs[i], songs[i - 1]]; savePl(pl, { songs }); return; }
+    if (e.target.closest('[data-pl-back]')) { openId = null; renderList(); return; }
+    if (e.target.closest('[data-pl-play]') && pl) { queue = pl.songs.slice(); qi = 0; start(queue[0]); return; }
+    if (e.target.closest('[data-pl-shuffle]') && pl) { shuffle = true; write(LS.shuffle, true); renderToggles(); queue = pl.songs.slice(); qi = Math.floor(Math.random() * queue.length); start(queue[qi]); return; }
+    const rn = e.target.closest('[data-pl-rename]');
+    if (rn && pl) { nameMenu(rn, 'Rename playlist', pl.name, 'Save', (name) => savePl(pl, { name })); return; }
+    const del = e.target.closest('[data-pl-delete]');
+    if (del && pl) { confirmMenu(del, `Delete "${pl.name}"?`, () => deletePl(pl)); return; }
+    const card = e.target.closest('[data-pl-open]');
+    if (card) { openId = card.dataset.plOpen; renderList(); return; }
+    const nw = e.target.closest('[data-pl-new]');
+    if (nw) { nameMenu(nw, 'New playlist', '', 'Create', (name) => createPl(name, [])); return; }
     const row = e.target.closest('.mu-row');
     if (row) { queue = items.slice(); qi = +row.dataset.i; start(queue[qi]); }
   });
+
+  // ---------------------------------------------------------------- playlists
+  // Saved to the account through the Worker (/api/music/playlists), so they're the same on every device.
+  // A copy is kept in this browser so the list shows up instantly; the account copy wins on refresh.
+
+  let playlists = read(LS.pls, []);
+  let openId = null;
+  const openPl = () => playlists.find((p) => String(p.id) === String(openId)) || null;
+  const keepLocal = () => write(LS.pls, playlists.filter((p) => !p.pending || p.id > 0));
+
+  async function req(method, path, body) {
+    const token = localStorage.getItem('winedog_token');
+    const headers = token ? { Authorization: 'Bearer ' + token } : {};
+    if (body) headers['Content-Type'] = 'application/json';
+    const r = await fetch(window.WINEDOG_API + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || "Couldn't save. Check your connection.");
+    return data;
+  }
+
+  async function syncPlaylists() {
+    try {
+      const d = await req('GET', '/api/music/playlists');
+      playlists = d.playlists || [];
+      keepLocal();
+      if (openId && !openPl()) openId = null;
+      if (pane === 'playlists') renderList();
+    } catch {}
+  }
+
+  function plArt(pl) {
+    const arts = [...new Set(pl.songs.map((s) => s.thumb).filter(Boolean))].slice(0, 4);
+    if (!arts.length) return '<svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg>';
+    if (arts.length < 4) return `<img src="${esc(arts[0])}" alt="">`;
+    return arts.map((a) => `<img class="q" src="${esc(a)}" alt="">`).join('');
+  }
+
+  function renderPlaylists() {
+    $('mu-list').innerHTML = `
+      <button type="button" class="mu-pl-card mu-pl-new" data-pl-new><div class="mu-pl-art">+</div><div class="mu-meta"><div class="mu-pl-name">New playlist</div></div></button>
+      ${playlists.map((p) => `
+        <button type="button" class="mu-pl-card" data-pl-open="${esc(p.id)}">
+          <div class="mu-pl-art">${plArt(p)}</div>
+          <div class="mu-meta"><div class="mu-pl-name">${esc(p.name)}</div><div class="muted small">${p.songs.length} song${p.songs.length === 1 ? '' : 's'}</div></div>
+        </button>`).join('')}
+      ${playlists.length ? '' : '<p class="muted small">Make a playlist, then add songs with the + button. Playlists are saved to your account, so they show up on all your devices.</p>'}`;
+  }
+
+  async function createPl(name, songs) {
+    const temp = { id: -Date.now(), name, songs, pending: true };
+    playlists.unshift(temp);
+    renderList();
+    try {
+      const d = await req('POST', '/api/music/playlists', { name, songs });
+      Object.assign(temp, d.playlist, { pending: false });
+      keepLocal();
+      renderList();
+      return temp;
+    } catch (e) {
+      playlists = playlists.filter((p) => p !== temp);
+      renderList();
+      M.toast(e.message);
+      return null;
+    }
+  }
+
+  let saveChain = Promise.resolve();
+  function savePl(pl, patch) {
+    const before = { name: pl.name, songs: pl.songs };
+    Object.assign(pl, patch, { pending: true });
+    renderList();
+    saveChain = saveChain.then(async () => {
+      try {
+        const d = await req('PATCH', '/api/music/playlists/' + pl.id, patch);
+        Object.assign(pl, d.playlist, { pending: false });
+        keepLocal();
+      } catch (e) {
+        Object.assign(pl, before, { pending: false });
+        M.toast(e.message);
+      }
+      renderList();
+    });
+  }
+
+  async function deletePl(pl) {
+    const i = playlists.indexOf(pl);
+    playlists.splice(i, 1);
+    openId = null;
+    renderList();
+    try {
+      await req('DELETE', '/api/music/playlists/' + pl.id);
+      keepLocal();
+    } catch (e) {
+      playlists.splice(i, 0, pl);
+      renderList();
+      M.toast(e.message);
+    }
+  }
+
+  function addTo(pl, s) {
+    if (pl.songs.some((x) => x.id === s.id)) { M.toast(`Already in ${pl.name}`); return; }
+    savePl(pl, { songs: [...pl.songs, s] });
+    M.toast(`Added to ${pl.name}`);
+  }
+
+  // Small pop-up menus next to a button.
+  function popAt(anchor, html) {
+    const pop = $('mu-pop');
+    pop.innerHTML = html;
+    pop.hidden = false;
+    const r = anchor.getBoundingClientRect();
+    const w = 260;
+    pop.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w)) + 'px';
+    const below = r.bottom + 6;
+    pop.style.top = (below + 300 > window.innerHeight ? Math.max(8, r.top - 6 - Math.min(300, pop.offsetHeight)) : below) + 'px';
+    return pop;
+  }
+  const closePop = () => { $('mu-pop').hidden = true; $('mu-pop').innerHTML = ''; };
+  document.addEventListener('pointerdown', (e) => { if (!$('mu-pop').hidden && !e.target.closest('#mu-pop')) closePop(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePop(); });
+
+  function addMenu(s, anchor) {
+    if (!s) return;
+    const pop = popAt(anchor, `
+      <div class="mu-pop-title">Add to playlist</div>
+      <div class="mu-pop-list">${playlists.filter((p) => p.id > 0).map((p) => `<button type="button" data-to="${p.id}">${esc(p.name)}<span class="muted small">${p.songs.length}</span></button>`).join('')}</div>
+      <form class="mu-pop-form"><input maxlength="80" placeholder="New playlist name"><button class="primary small" type="submit">Create</button></form>`);
+    pop.querySelector('.mu-pop-list').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-to]');
+      if (!b) return;
+      closePop();
+      addTo(playlists.find((p) => String(p.id) === b.dataset.to), s);
+    });
+    pop.querySelector('form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = e.target.querySelector('input').value.trim();
+      if (!name) return;
+      closePop();
+      const pl = await createPl(name, [s]);
+      if (pl) M.toast(`Added to ${pl.name}`);
+    });
+  }
+
+  function nameMenu(anchor, title, value, label, done) {
+    const pop = popAt(anchor, `<div class="mu-pop-title">${esc(title)}</div><form class="mu-pop-form"><input maxlength="80" placeholder="Playlist name"><button class="primary small" type="submit">${esc(label)}</button></form>`);
+    const input = pop.querySelector('input');
+    input.value = value;
+    input.focus();
+    input.select();
+    pop.querySelector('form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = input.value.trim();
+      if (!name) return;
+      closePop();
+      done(name);
+    });
+  }
+
+  function confirmMenu(anchor, text, done) {
+    const pop = popAt(anchor, `<div class="mu-pop-title">${esc(text)}</div><div class="mu-pop-form"><button type="button" class="small" data-no>Cancel</button><button type="button" class="small danger" data-yes>Delete</button></div>`);
+    pop.querySelector('[data-no]').addEventListener('click', closePop);
+    pop.querySelector('[data-yes]').addEventListener('click', () => { closePop(); done(); });
+  }
+
+  $('mu-add').addEventListener('click', (e) => { if (current) addMenu(current, e.currentTarget); });
+  window.addEventListener('focus', () => { if (started && !view.hidden) syncPlaylists(); });
 
   function toggleLike(s) {
     if (!s) return;
@@ -430,8 +637,9 @@
 
   M.register('music', {
     show() {
-      if (started) return;
+      if (started) { syncPlaylists(); return; }
       started = true;
+      syncPlaylists();
       renderToggles();
       setState('paused');
       showList('Top songs', topSongs);

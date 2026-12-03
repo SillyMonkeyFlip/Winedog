@@ -62,12 +62,28 @@
   }
 
   // Map tiles that follow the site theme (dark or light).
+  // CARTO's tiles need a key, which is kept on Cloudflare as the Worker secret CARTO_KEY, so the
+  // tiles come through the Worker (/api/music/tiles). If the Worker can't send them, the map
+  // switches to OpenStreetMap's own tiles (darkened with a CSS filter for the dark themes).
   function baseTiles(L) {
     const light = document.documentElement.dataset.theme === 'light';
-    return L.tileLayer(`https://{s}.basemaps.cartocdn.com/${light ? 'light_all' : 'dark_all'}/{z}/{x}/{y}{r}.png`, {
-      subdomains: 'abcd', maxZoom: 18,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions" target="_blank">CARTO</a>',
+    const osm = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>';
+    const fallback = () => L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19, attribution: osm, className: light ? '' : 'wd-dark-tiles',
     });
+    if (!window.WINEDOG_API) return fallback();
+    const carto = L.tileLayer(`${window.WINEDOG_API}/api/music/tiles/${light ? 'light' : 'dark'}/{z}/{x}/{y}{r}.png`, {
+      maxZoom: 18, attribution: osm + ' &copy; <a href="https://carto.com/attributions" target="_blank">CARTO</a>',
+    });
+    let fails = 0, loaded = 0;
+    carto.on('tileload', () => { loaded++; });
+    carto.on('tileerror', () => {
+      if (++fails < 3 || loaded || !carto._map) return;
+      const map = carto._map;
+      map.removeLayer(carto);
+      fallback().addTo(map).bringToBack();
+    });
+    return carto;
   }
 
   // Only one thing plays sound at a time. Each player calls claimAudio('radio'|'music')
