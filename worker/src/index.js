@@ -8,6 +8,7 @@ import { roomsRoute, roomsSocket } from './rooms.js';
 import { wallSocket } from './wall.js';
 import { specialGameRoute, publicGameFileRoute } from './special-games.js';
 import { mediaRoute } from './media.js';
+import { toolsRoute } from './tools.js';
 
 export { Room } from './rooms.js';
 export { Wall } from './wall.js';
@@ -202,6 +203,8 @@ async function route(request, env, ctx) {
     await ensureSchema(env);
     return callsRoute(request, env, path, m, { ...groupHelpers, mutedText, profileOf });
   }
+  // Tools tab: speed test and website screenshots. See tools.js.
+  if (path.startsWith('/api/tools/')) return toolsRoute(request, env, path, m, { requireUser, HttpError });
 
   // Draw tab live rooms (Shared Canvas, Grapevine, Sniff It Out)
   if (path === '/api/rooms' || path.startsWith('/api/rooms/')) {

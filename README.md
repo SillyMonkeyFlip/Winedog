@@ -234,6 +234,7 @@ passage and their dog runs across the track as they go. Each word has to be type
 so a typo stops your dog until you fix it. The host picks Short, Medium or Long and can start again straight away.
 It works alone too, for practice. Wins in a room are counted, and your best speed is kept on your device.
 Races use the same live rooms as the Draw tab (`worker/src/rooms.js`, room type `race`); the page is `Games/Zoomies/index.html`.
+
 ## Weather, Radio and Music
 
 These tabs are in `assets/weather.js`, `assets/radio.js` and `assets/music.js` (shared bits in `assets/media-common.js`, styles in `assets/media-tabs.css`). They use free services with no keys:
@@ -241,6 +242,18 @@ These tabs are in `assets/weather.js`, `assets/radio.js` and `assets/music.js` (
 - **Weather:** forecasts from Open-Meteo, rain radar from RainViewer (its free tiles stop at zoom 7, so close-up radar looks blocky), map tiles from CARTO/OpenStreetMap. The map library (Leaflet) loads from cdn.jsdelivr.net, which `sw.js` already sends through the Worker on school wifi.
 - **Radio:** stations from the Radio Browser directory. Only https streams are listed, because browsers block http audio on an https site.
 - **Music:** song search and 30-second previews from Apple's iTunes Search API. Full songs play through YouTube's own embedded player; the Worker's `/api/music/yt` (in `worker/src/media.js`) finds the song's video. Some music videos don't allow embedding, so the tab tries the next match and then falls back to the preview.
+
+## Tools tab
+
+The **Tools** tab (code in `assets/tools.js`, Worker side in `worker/src/tools.js`) has three parts:
+
+- **Speed test:** measures ping, jitter, download and upload against the WineDog Cloudflare Worker, so it works on
+  school wifi too. Past results are kept on the device.
+- **Screenshot:** type a website address and a browser on Cloudflare (Browser Run, the `[browser]` binding in
+  `wrangler.toml`) takes the picture. The free plan allows 10 browser minutes a day and one screenshot every 10 seconds;
+  when that's used up it falls back to WordPress's free mShots service. Also takes a picture of your own screen or a tab.
+- **Screen recorder:** records a tab, window or the whole screen (with tab sound and microphone if wanted) right in the
+  browser, and downloads it as MP4 or WebM. Nothing is uploaded. Phones and iPads don't allow screen recording in a browser.
 
 ## Changing things
 

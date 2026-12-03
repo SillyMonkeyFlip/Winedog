@@ -54,3 +54,7 @@ new_sqlite_classes = ["CallRoom"]
 [[kv_namespaces]]
 binding = "GAMEFILES"
 id = "5ef99028d1e44824b155cad29cf5be88"
+
+# Tools tab website screenshots (Cloudflare Browser Run, free plan: 10 browser minutes a day). See src/tools.js.
+[browser]
+binding = "BROWSER"
