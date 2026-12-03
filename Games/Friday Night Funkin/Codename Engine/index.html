@@ -105,6 +105,7 @@
 	def("keyValueIterator", function () { var a = this, i = 0; return { hasNext: function () { return i < a.length; }, next: function () { var r = { key: i, value: a[i] }; i++; return r; } }; });
 })();
 </script>
+<script src="/assets/config.js"></script>
 <script src="./fflate.min.js"></script>
 <script src="./png.js"></script>
 <script>
@@ -347,19 +348,84 @@
 	function lprog(text, p) { $("ltext").textContent = text; $("lbar").style.width = (p * 100) + "%"; }
 	var booted = false;
 
+	// Where the big game files live (a private GitHub repo, sent by the WineDog Worker)
+	var FILES_BASE = window.WINEDOG_API ? window.WINEDOG_API + "/api/game-files/codename-engine/" : "./remote/codename-engine/";
+	var CACHE_NAME = "cne-web-files";
+
+	// Downloads a file once and keeps it in the browser's cache (so the next start is quick).
+	function cachedFile(name, sha, onProgress) {
+		var url = FILES_BASE + name + "?v=" + sha;
+		var cacheP = window.caches ? caches.open(CACHE_NAME).catch(function () { return null; }) : Promise.resolve(null);
+		return cacheP.then(function (cache) {
+			return (cache ? cache.match(url) : Promise.resolve(null)).then(function (hit) {
+				if (hit) { onProgress(1); return hit.arrayBuffer(); }
+				return fetch(url).then(function (r) {
+					if (!r.ok) throw new Error("Couldn't download the game files (" + r.status + "). Try again in a minute.");
+					var total = +r.headers.get("Content-Length") || 0, got = 0, chunks = [];
+					if (!r.body || !r.body.getReader) return r.arrayBuffer();
+					var reader = r.body.getReader();
+					return (function pump() {
+						return reader.read().then(function (x) {
+							if (x.done) {
+								var out = new Uint8Array(got), o = 0;
+								chunks.forEach(function (c) { out.set(c, o); o += c.length; });
+								return out.buffer;
+							}
+							chunks.push(x.value); got += x.value.length;
+							if (total) onProgress(got / total);
+							return pump();
+						});
+					})();
+				}).then(function (buf) {
+					onProgress(1);
+					if (cache) {
+						// Drop older versions of this file, then keep this one
+						cache.keys().then(function (keys) {
+							keys.forEach(function (k) { if (k.url.indexOf(name + "?v=") >= 0 && k.url.indexOf("?v=" + sha) < 0) cache.delete(k); });
+						});
+						cache.put(url, new Response(buf.slice(0))).catch(function () {});
+					}
+					return buf;
+				});
+			});
+		});
+	}
+
 	function boot(modName) {
 		if (booted) return;
 		booted = true;
 		$("loading").classList.add("show");
-		lprog("Loading game files...", 0.05);
-		var fsData = { baseUrl: "", remote: [], files: [], dirs: ["mods", "addons"], loadedMods: [] };
-		var jpgs = [];
-		var manifest = fetch("assets-manifest.json").then(function (r) { if (!r.ok) throw new Error("Couldn't load the game's file list (" + r.status + ")"); return r.json(); });
-		var modsP = getAll();
-		return Promise.all([manifest, modsP]).then(function (res) {
-			fsData.remote = res[0].files;
-			res[0].files.forEach(function (f) { if (/\.jpe?g$/i.test(f[0])) jpgs.push({ path: f[0], url: f[0] }); });
-			var all = res[1];
+		lprog("Loading game files...", 0.02);
+		var fsData = { baseUrl: FILES_BASE, remote: [], files: [], dirs: ["mods", "addons"], loadedMods: [] };
+		var decodeLater = [];
+		var engineBuf = null;
+		function maybeDecode(p, ab, blob) {
+			// Images that aren't real PNGs (JPGs, even ones renamed to .png) need decoding up front
+			if (/\.(png|jpe?g|gif|webp|bmp)$/i.test(p) && ab.byteLength > 4) {
+				var h = new Uint8Array(ab, 0, 4);
+				if (!(h[0] === 0x89 && h[1] === 0x50 && h[2] === 0x4e && h[3] === 0x47)) decodeLater.push({ path: p, blob: blob || new Blob([ab]) });
+			}
+		}
+		return fetch("game-files.json", { cache: "no-cache" }).then(function (r) {
+			if (!r.ok) throw new Error("Couldn't load the game's file list (" + r.status + ")");
+			return r.json();
+		}).then(function (gf) {
+			fsData.remote = gf.streamed;
+			var items = [gf.engine].concat(gf.parts), prog = items.map(function () { return 0; });
+			var weights = items.map(function (i) { return i.size; }), wsum = weights.reduce(function (a, b) { return a + b; }, 0);
+			function upd() { var d = 0; prog.forEach(function (p, i) { d += p * weights[i]; }); lprog("Downloading game files... " + Math.round(100 * d / wsum) + "%", 0.02 + 0.6 * d / wsum); }
+			return Promise.all(items.map(function (it, i) {
+				return cachedFile(it.file, it.sha, function (p) { prog[i] = p; upd(); });
+			})).then(function (bufs) {
+				engineBuf = bufs[0];
+				gf.packed.forEach(function (e) {
+					var ab = bufs[1 + e[1]].slice(e[2], e[2] + e[3]);
+					fsData.files.push([e[0], ab]);
+					maybeDecode(e[0], ab);
+				});
+				return getAll();
+			});
+		}).then(function (all) {
 			// Every mod shows in the in-game mod list, but only the chosen one is loaded into memory.
 			all.forEach(function (m) { fsData.dirs.push("mods/" + m.name); });
 			var chosen = modName == null ? null : all.filter(function (m) { return m.name === modName; })[0];
@@ -367,10 +433,8 @@
 			if (!chosen) { fsData.files.push(["mods/autoload.txt", new ArrayBuffer(0)]); return; }
 			fsData.loadedMods.push(chosen.name);
 			fsData.files.push(["mods/autoload.txt", new TextEncoder().encode(chosen.name).buffer]);
-			var done = 0, n = chosen.blobs.length;
-			lprog("Loading " + chosen.name + "...", 0.1);
-			// Read blobs in batches so the progress bar moves
-			var idx = 0;
+			var done = 0, n = chosen.blobs.length, idx = 0;
+			lprog("Loading " + chosen.name + "...", 0.65);
 			function next() {
 				if (idx >= n) return Promise.resolve();
 				var batch = [];
@@ -379,25 +443,20 @@
 						batch.push(chosen.blobs[i].arrayBuffer().then(function (ab) {
 							var p = "mods/" + chosen.name + "/" + chosen.paths[i];
 							fsData.files.push([p, ab]);
-							// Images that aren't real PNGs (JPGs, even ones renamed to .png) need decoding up front
-							if (/\.(png|jpe?g|gif|webp|bmp)$/i.test(p) && ab.byteLength > 4) {
-								var h = new Uint8Array(ab, 0, 4);
-								if (!(h[0] === 0x89 && h[1] === 0x50 && h[2] === 0x4e && h[3] === 0x47)) jpgs.push({ path: p, blob: chosen.blobs[i] });
-							}
+							maybeDecode(p, ab, chosen.blobs[i]);
 							done++;
 						}));
 					})(idx);
 				}
-				return Promise.all(batch).then(function () { lprog("Loading " + chosen.name + "... " + done + "/" + n, 0.1 + 0.7 * done / n); return next(); });
+				return Promise.all(batch).then(function () { lprog("Loading " + chosen.name + "... " + done + "/" + n, 0.65 + 0.25 * done / n); return next(); });
 			}
 			return next();
 		}).then(function () {
-			// JPG images can't be decoded synchronously, so decode them up front.
+			// JPGs and other non-PNG images can't be decoded synchronously, so decode them up front.
 			window.cneImageCache = new Map();
-			lprog("Preparing images...", 0.85);
-			return Promise.all(jpgs.map(function (j) {
-				var src = j.blob ? Promise.resolve(j.blob) : fetch(j.url).then(function (r) { return r.blob(); });
-				return src.then(function (b) { return createImageBitmap(b); }).then(function (bmp) {
+			lprog("Preparing images...", 0.92);
+			return Promise.all(decodeLater.map(function (j) {
+				return createImageBitmap(j.blob).then(function (bmp) {
 					var c = document.createElement("canvas"); c.width = bmp.width; c.height = bmp.height;
 					c.getContext("2d").drawImage(bmp, 0, 0);
 					window.cneImageCache.set(j.path.replace(/\\/g, "/").replace(/^\.\//, "").toLowerCase(), c);
@@ -405,13 +464,13 @@
 			}));
 		}).then(function () {
 			window.__CNE_FS = fsData;
-			sessionStorage.setItem("cne-last", modName == null ? "" : modName);
-			lprog("Starting engine...", 0.92);
+			lprog("Starting engine...", 0.96);
 			return new Promise(function (res, rej) {
 				var s = document.createElement("script");
-				s.src = "CodenameEngine.js";
+				s.src = URL.createObjectURL(new Blob([engineBuf], { type: "text/javascript" }));
+				engineBuf = null;
 				s.onload = res;
-				s.onerror = function () { rej(new Error("Couldn't load the engine")); };
+				s.onerror = function () { rej(new Error("Couldn't start the engine")); };
 				document.body.appendChild(s);
 			});
 		}).then(function () {
