@@ -7,6 +7,12 @@
                         "iconAuto":  true
                     },
                     {
+                        "name":  "Cut The Rope",
+                        "path":  "Cut The Rope",
+                        "icon":  "images(4).png",
+                        "iconAuto":  true
+                    },
+                    {
                         "name":  "Five nights at freddys",
                         "path":  "Five nights at freddys",
                         "icon":  "81+P6YZOiBL.png",
@@ -15,6 +21,12 @@
                     {
                         "name":  "Friday Night Funkin",
                         "path":  "Friday Night Funkin",
+                        "icon":  "images(4).png",
+                        "iconAuto":  true
+                    },
+                    {
+                        "name":  "MotoX3M Games",
+                        "path":  "MotoX3M Games",
                         "icon":  "images(4).png",
                         "iconAuto":  true
                     },
@@ -44,6 +56,13 @@
                     }
                 ],
     "games":  [
+                  {
+                      "name":  " B",
+                      "path":  "Baldis Basics + Mods/-b",
+                      "icon":  "MINUS_B_for_the_title_screen.png",
+                      "iconAuto":  true,
+                      "folder":  "Baldis Basics + Mods"
+                  },
                   {
                       "name":  "1v1.LOL",
                       "path":  "1v1lol",
@@ -96,9 +115,37 @@
                       "folder":  "Baldis Basics + Mods"
                   },
                   {
+                      "name":  "Baldis Basics Clasic Remastered",
+                      "path":  "Baldis Basics + Mods/Baldis Basics Clasic Remastered",
+                      "icon":  "Baldi_27s_Basics_Classic_Remastered_Cover.png",
+                      "iconAuto":  true,
+                      "folder":  "Baldis Basics + Mods"
+                  },
+                  {
+                      "name":  "Baldis Basics Prototype (mod)",
+                      "path":  "Baldis Basics + Mods/Baldis Basics Prototype (mod)",
+                      "icon":  "images(4).png",
+                      "iconAuto":  true,
+                      "folder":  "Baldis Basics + Mods"
+                  },
+                  {
+                      "name":  "Baldis Basics The Ultra Decompile",
+                      "path":  "Baldis Basics + Mods/Baldis Basics The Ultra Decompile",
+                      "icon":  "513238-bp6qspst-v4.png",
+                      "iconAuto":  true,
+                      "folder":  "Baldis Basics + Mods"
+                  },
+                  {
                       "name":  "Baldi\u0027s Basics: Joseph Is Real",
                       "path":  "Baldis Basics + Mods/Joseph Is Real",
                       "icon":  "cover.webp",
+                      "iconAuto":  true,
+                      "folder":  "Baldis Basics + Mods"
+                  },
+                  {
+                      "name":  "Baldis Fun New School Ultimate Edition",
+                      "path":  "Baldis Basics + Mods/Baldis Fun New School Ultimate Edition",
+                      "icon":  "13JKzQ.png",
                       "iconAuto":  true,
                       "folder":  "Baldis Basics + Mods"
                   },
@@ -145,6 +192,12 @@
                       "iconAuto":  true
                   },
                   {
+                      "name":  "Crazy Cattle 3D",
+                      "path":  "Crazy Cattle 3D",
+                      "icon":  "a3604041864_16.png",
+                      "iconAuto":  true
+                  },
+                  {
                       "name":  "Crossyroad",
                       "path":  "crossyroad",
                       "icon":  "crossyroad.png",
@@ -161,6 +214,27 @@
                       "path":  "cubefield",
                       "icon":  "assets/cubefield.png",
                       "iconAuto":  true
+                  },
+                  {
+                      "name":  "Cut The Rope",
+                      "path":  "Cut The Rope/Cut The Rope",
+                      "icon":  "Cut_the_Rope_(App_icon).png",
+                      "iconAuto":  true,
+                      "folder":  "Cut The Rope"
+                  },
+                  {
+                      "name":  "Cut The Rope Holiday",
+                      "path":  "Cut The Rope/Cut The Rope Holiday",
+                      "icon":  "images(4).png",
+                      "iconAuto":  true,
+                      "folder":  "Cut The Rope"
+                  },
+                  {
+                      "name":  "Cut The Rope Time Trial",
+                      "path":  "Cut The Rope/Cut The Rope Time Trial",
+                      "icon":  "unnamed.png",
+                      "iconAuto":  true,
+                      "folder":  "Cut The Rope"
                   },
                   {
                       "name":  "Danganronpa 64",
@@ -498,6 +572,41 @@
                       "path":  "Monkgame",
                       "icon":  "cover.jpg",
                       "iconAuto":  true
+                  },
+                  {
+                      "name":  "MotoX3M",
+                      "path":  "MotoX3M Games/MotoX3M",
+                      "icon":  "images(4).png",
+                      "iconAuto":  true,
+                      "folder":  "MotoX3M Games"
+                  },
+                  {
+                      "name":  "MotoX3M 2",
+                      "path":  "MotoX3M Games/MotoX3M 2",
+                      "icon":  "MotoX3M210-f180x180.png",
+                      "iconAuto":  true,
+                      "folder":  "MotoX3M Games"
+                  },
+                  {
+                      "name":  "MotoX3M 3",
+                      "path":  "MotoX3M Games/MotoX3M 3",
+                      "icon":  "motox3m.png",
+                      "iconAuto":  true,
+                      "folder":  "MotoX3M Games"
+                  },
+                  {
+                      "name":  "MotoX3M Spooky Land",
+                      "path":  "MotoX3M Games/MotoX3M Spooky Land",
+                      "icon":  "images(4).png",
+                      "iconAuto":  true,
+                      "folder":  "MotoX3M Games"
+                  },
+                  {
+                      "name":  "MotoX3M Winter",
+                      "path":  "MotoX3M Games/MotoX3M Winter",
+                      "icon":  "moto-x3m-4-winter-logo.png",
+                      "iconAuto":  true,
+                      "folder":  "MotoX3M Games"
                   },
                   {
                       "name":  "Papas Bakeria",
