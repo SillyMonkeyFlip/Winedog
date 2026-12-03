@@ -1,4 +1,36 @@
 {
+    "folders":  [
+                    {
+                        "name":  "Baldis Basics + Mods",
+                        "path":  "Baldis Basics + Mods",
+                        "icon":  "images(8).png",
+                        "iconAuto":  true
+                    },
+                    {
+                        "name":  "Five nights at freddys",
+                        "path":  "Five nights at freddys",
+                        "icon":  "81+P6YZOiBL.png",
+                        "iconAuto":  true
+                    },
+                    {
+                        "name":  "Papas",
+                        "path":  "Papas",
+                        "icon":  "Papas Cheeseria Square Icon.png",
+                        "iconAuto":  true
+                    },
+                    {
+                        "name":  "Subway Surfers",
+                        "path":  "Subway Surfers",
+                        "icon":  "images(7).png",
+                        "iconAuto":  true
+                    },
+                    {
+                        "name":  "Worlds Hardest Games",
+                        "path":  "Worlds Hardest Games",
+                        "icon":  "worlds-hardest-game-4-icon.png",
+                        "iconAuto":  true
+                    }
+                ],
     "games":  [
                   {
                       "name":  "1v1.LOL",
@@ -32,27 +64,31 @@
                   },
                   {
                       "name":  "Baldi\u0027s Basics 1.2.2",
-                      "path":  "Baldis Basics/1.2.2",
+                      "path":  "Baldis Basics + Mods/Baldis Basics/1.2.2",
                       "icon":  "cover.png",
-                      "iconAuto":  true
+                      "iconAuto":  true,
+                      "folder":  "Baldis Basics + Mods"
                   },
                   {
                       "name":  "Baldi\u0027s Basics 1.4.5",
-                      "path":  "Baldis Basics/1.4.5",
+                      "path":  "Baldis Basics + Mods/Baldis Basics/1.4.5",
                       "icon":  "cover.png",
-                      "iconAuto":  true
+                      "iconAuto":  true,
+                      "folder":  "Baldis Basics + Mods"
                   },
                   {
                       "name":  "Baldi\u0027s Basics Camping Demo",
-                      "path":  "Baldis Basics/Camping Demo",
+                      "path":  "Baldis Basics + Mods/Baldis Basics/Camping Demo",
                       "icon":  "cover.jpg",
-                      "iconAuto":  true
+                      "iconAuto":  true,
+                      "folder":  "Baldis Basics + Mods"
                   },
                   {
                       "name":  "Baldi\u0027s Basics: Joseph Is Real",
-                      "path":  "Baldis Basics/Joseph Is Real",
+                      "path":  "Baldis Basics + Mods/Baldis Basics/Joseph Is Real",
                       "icon":  "cover.webp",
-                      "iconAuto":  true
+                      "iconAuto":  true,
+                      "folder":  "Baldis Basics + Mods"
                   },
                   {
                       "name":  "Baseball Bros",
@@ -64,6 +100,12 @@
                       "name":  "Basket Bros",
                       "path":  "basketbros-io",
                       "icon":  "thumb.jpg",
+                      "iconAuto":  true
+                  },
+                  {
+                      "name":  "Bloxorz",
+                      "path":  "Bloxorz",
+                      "icon":  "bloxorz-game-icon.png",
                       "iconAuto":  true
                   },
                   {
@@ -139,9 +181,21 @@
                       "iconAuto":  true
                   },
                   {
+                      "name":  "Draw a Perfect Cricle",
+                      "path":  "Draw a Perfect Cricle",
+                      "icon":  "images(5).png",
+                      "iconAuto":  true
+                  },
+                  {
                       "name":  "Drift Boss",
                       "path":  "Drift Boss",
                       "icon":  "images(2).png",
+                      "iconAuto":  true
+                  },
+                  {
+                      "name":  "Dumb Ways to Die",
+                      "path":  "Dumb Ways to Die",
+                      "icon":  "images(4).png",
                       "iconAuto":  true
                   },
                   {
@@ -158,39 +212,45 @@
                   },
                   {
                       "name":  "Fnaf",
-                      "path":  "Fnaf",
+                      "path":  "Five nights at freddys/Fnaf",
                       "icon":  "images(3).png",
-                      "iconAuto":  true
+                      "iconAuto":  true,
+                      "folder":  "Five nights at freddys"
                   },
                   {
                       "name":  "Fnaf 2",
-                      "path":  "Fnaf 2",
+                      "path":  "Five nights at freddys/Fnaf 2",
                       "icon":  "FNaF2-MobileIcon.png",
-                      "iconAuto":  true
+                      "iconAuto":  true,
+                      "folder":  "Five nights at freddys"
                   },
                   {
                       "name":  "Fnaf 3",
-                      "path":  "Fnaf 3",
+                      "path":  "Five nights at freddys/Fnaf 3",
                       "icon":  "unnamed.png",
-                      "iconAuto":  true
+                      "iconAuto":  true,
+                      "folder":  "Five nights at freddys"
                   },
                   {
                       "name":  "Fnaf 4",
-                      "path":  "Fnaf 4",
+                      "path":  "Five nights at freddys/Fnaf 4",
                       "icon":  "81AE4nV6jgL.png",
-                      "iconAuto":  true
+                      "iconAuto":  true,
+                      "folder":  "Five nights at freddys"
                   },
                   {
                       "name":  "FNAF Sister Location",
-                      "path":  "FNAF Sister Location",
+                      "path":  "Five nights at freddys/FNAF Sister Location",
                       "icon":  "unnamed(1).png",
-                      "iconAuto":  true
+                      "iconAuto":  true,
+                      "folder":  "Five nights at freddys"
                   },
                   {
                       "name":  "FNAF UCN",
-                      "path":  "FNAF UCN",
+                      "path":  "Five nights at freddys/FNAF UCN",
                       "icon":  "unnamed(2).png",
-                      "iconAuto":  true
+                      "iconAuto":  true,
+                      "folder":  "Five nights at freddys"
                   },
                   {
                       "name":  "FNF Golden Apple",
@@ -301,6 +361,13 @@
                       "iconAuto":  true
                   },
                   {
+                      "name":  "Is That a Gubby",
+                      "path":  "Baldis Basics + Mods/Is That a Gubby",
+                      "icon":  "images(6).png",
+                      "iconAuto":  true,
+                      "folder":  "Baldis Basics + Mods"
+                  },
+                  {
                       "name":  "Jetpack Joyride",
                       "path":  "jetpack-joyride",
                       "icon":  "splash.jpg",
@@ -344,81 +411,94 @@
                   },
                   {
                       "name":  "Papas Bakeria",
-                      "path":  "Papas Bakeria",
+                      "path":  "Papas/Papas Bakeria",
                       "icon":  "unnamed.png",
-                      "iconAuto":  true
+                      "iconAuto":  true,
+                      "folder":  "Papas"
                   },
                   {
                       "name":  "Papas Burgeria",
-                      "path":  "Papas Burgeria",
+                      "path":  "Papas/Papas Burgeria",
                       "icon":  "images(5).png",
-                      "iconAuto":  true
+                      "iconAuto":  true,
+                      "folder":  "Papas"
                   },
                   {
                       "name":  "Papas Cheeseria",
-                      "path":  "Papas Cheeseria",
+                      "path":  "Papas/Papas Cheeseria",
                       "icon":  "unnamed(1).png",
-                      "iconAuto":  true
+                      "iconAuto":  true,
+                      "folder":  "Papas"
                   },
                   {
                       "name":  "Papas Cupcakeria",
-                      "path":  "Papas Cupcakeria",
+                      "path":  "Papas/Papas Cupcakeria",
                       "icon":  "unnamed(2).png",
-                      "iconAuto":  true
+                      "iconAuto":  true,
+                      "folder":  "Papas"
                   },
                   {
                       "name":  "Papas Donutria",
-                      "path":  "Papas Donutria",
+                      "path":  "Papas/Papas Donutria",
                       "icon":  "images(6).png",
-                      "iconAuto":  true
+                      "iconAuto":  true,
+                      "folder":  "Papas"
                   },
                   {
                       "name":  "Papas Freezeria",
-                      "path":  "Papas Freezeria",
+                      "path":  "Papas/Papas Freezeria",
                       "icon":  "images(7).png",
-                      "iconAuto":  true
+                      "iconAuto":  true,
+                      "folder":  "Papas"
                   },
                   {
                       "name":  "Papas Pancakeria",
-                      "path":  "Papas Pancakeria",
+                      "path":  "Papas/Papas Pancakeria",
                       "icon":  "unnamed(3).png",
-                      "iconAuto":  true
+                      "iconAuto":  true,
+                      "folder":  "Papas"
                   },
                   {
                       "name":  "Papas Pastaria",
-                      "path":  "Papas Pastaria",
+                      "path":  "Papas/Papas Pastaria",
                       "icon":  "unnamed(4).png",
-                      "iconAuto":  true
+                      "iconAuto":  true,
+                      "folder":  "Papas"
                   },
                   {
                       "name":  "Papas Pizzaria",
-                      "path":  "Papas Pizzaria",
+                      "path":  "Papas/Papas Pizzaria",
                       "icon":  "images(8).png",
-                      "iconAuto":  true
+                      "iconAuto":  true,
+                      "folder":  "Papas"
                   },
                   {
                       "name":  "Papas Scoopira",
-                      "path":  "Papas Scoopira",
+                      "path":  "Papas/Papas Scoopira",
                       "icon":  "images(9).png",
-                      "iconAuto":  true
+                      "iconAuto":  true,
+                      "folder":  "Papas"
                   },
                   {
                       "name":  "Papas Sushiria",
-                      "path":  "Papas Sushiria",
+                      "path":  "Papas/Papas Sushiria",
                       "icon":  "unnamed(5).png",
-                      "iconAuto":  true
+                      "iconAuto":  true,
+                      "folder":  "Papas"
                   },
                   {
                       "name":  "Papas Tacoria",
-                      "path":  "Papas Tacoria",
+                      "path":  "Papas/Papas Tacoria",
                       "icon":  "unnamed(6).png",
-                      "iconAuto":  true
+                      "iconAuto":  true,
+                      "folder":  "Papas"
                   },
                   {
                       "name":  "Papas Wingeria",
-                      "path":  "Papas Wingeria",
+                      "path":  "Papas/Papas Wingeria",
                       "icon":  "images(10).png",
-                      "iconAuto":  true
+                      "iconAuto":  true,
+                      "folder":  "Papas"
                   },
                   {
                       "name":  "Paper io 3D",
@@ -506,21 +586,24 @@
                   },
                   {
                       "name":  "Subway Surfers Bejing",
-                      "path":  "Subway Surfers Bejing",
+                      "path":  "Subway Surfers/Subway Surfers Bejing",
                       "icon":  "images.png",
-                      "iconAuto":  true
+                      "iconAuto":  true,
+                      "folder":  "Subway Surfers"
                   },
                   {
                       "name":  "Subway Surfers Havana",
-                      "path":  "Subway Surfers Havana",
+                      "path":  "Subway Surfers/Subway Surfers Havana",
                       "icon":  "Havana2025Graffiti.png",
-                      "iconAuto":  true
+                      "iconAuto":  true,
+                      "folder":  "Subway Surfers"
                   },
                   {
                       "name":  "Subway Surfers Winter Holiday",
-                      "path":  "Subway Surfers Winter Holiday",
+                      "path":  "Subway Surfers/Subway Surfers Winter Holiday",
                       "icon":  "6a1acda2a3d93_1780141474.png",
-                      "iconAuto":  true
+                      "iconAuto":  true,
+                      "folder":  "Subway Surfers"
                   },
                   {
                       "name":  "Super Hot",
@@ -587,6 +670,34 @@
                       "path":  "Wordle Unlimited",
                       "icon":  "cover.png",
                       "iconAuto":  true
+                  },
+                  {
+                      "name":  "Worlds Hardest Game 1",
+                      "path":  "Worlds Hardest Games/Worlds Hardest Game 1",
+                      "icon":  "unnamed.png",
+                      "iconAuto":  true,
+                      "folder":  "Worlds Hardest Games"
+                  },
+                  {
+                      "name":  "Worlds Hardest Game 2",
+                      "path":  "Worlds Hardest Games/Worlds Hardest Game 2",
+                      "icon":  "images(7).png",
+                      "iconAuto":  true,
+                      "folder":  "Worlds Hardest Games"
+                  },
+                  {
+                      "name":  "Worlds Hardest Game 3",
+                      "path":  "Worlds Hardest Games/Worlds Hardest Game 3",
+                      "icon":  "images(8).png",
+                      "iconAuto":  true,
+                      "folder":  "Worlds Hardest Games"
+                  },
+                  {
+                      "name":  "Worlds Hardest Game 4",
+                      "path":  "Worlds Hardest Games/Worlds Hardest Game 4",
+                      "icon":  "worlds-hardest-game-4-icon.png",
+                      "iconAuto":  true,
+                      "folder":  "Worlds Hardest Games"
                   }
               ]
 }
