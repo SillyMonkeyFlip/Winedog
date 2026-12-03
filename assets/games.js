@@ -151,10 +151,9 @@
       .then((r) => (r.ok ? r.json() : { games: [] }))
       .then((data) => {
         const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true });
-        // Games marked "special" (a special.txt in their folder) only show for Special and Admin accounts.
-        // Their files are protected by the Worker too; this just keeps the tile out of everyone else's list.
-        const role = window.WDAccount?.role;
-        const allowed = (g) => !g.special || role === 'Special' || role === 'Admin';
+        // Games marked "special" (a special.txt in their folder) only show for accounts with the
+        // Special games switch on in /dev. Their files are protected by the Worker too; this just keeps the tile out of everyone else's list.
+        const allowed = (g) => !g.special || !!window.WDAccount?.specialGames;
         games = (data.games || []).filter(allowed).sort(byName);
         byPath = new Map(games.map((g) => [g.path, g]));
         folders = (data.folders || []).slice().sort(byName);

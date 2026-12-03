@@ -86,7 +86,7 @@
   function showHome(data) {
     $('login').hidden = true;
     $('home-content').innerHTML = data.home; // HTML from our own Worker
-    window.WDAccount = data.account || null; // role decides which Special-only games show (games.js)
+    window.WDAccount = data.account || null; // specialGames decides whether Special games show (games.js)
     $('home').hidden = false;
     safely(() => showGreeting(data.account));
     safely(startClock);

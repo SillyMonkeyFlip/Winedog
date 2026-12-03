@@ -105,8 +105,9 @@ async function route(request, env) {
   const path = url.pathname.replace(/\/+$/, '');
   const m = request.method;
 
-  // Special-only games (Changed): files sent only to Special and Admin accounts. See special-games.js.
+  // Special games (Changed and others): files sent only to accounts with the Special games switch on. See special-games.js.
   if (path.startsWith('/api/special-games/')) {
+    await ensureSchema(env);
     const r = await specialGameRoute(request, env, path, { requireUser, HttpError });
     if (r) return r;
   }
@@ -286,7 +287,7 @@ async function requireUser(request, env) {
 }
 
 function publicAccount(a) {
-  return { email: a.email, name: a.name, displayName: a.display_name || '', role: roleOf(a), buddy: !!a.buddy };
+  return { email: a.email, name: a.name, displayName: a.display_name || '', role: roleOf(a), buddy: !!a.buddy, specialGames: !!a.special_games };
 }
 
 function roleOf(a) {
@@ -562,6 +563,7 @@ async function createAccount(request, env) {
 }
 
 async function updateAccount(request, env, id) {
+  await ensureSchema(env); // makes sure newer columns (buddy, special_games) exist
   const account = await getAccount(env, id);
   const body = await readJson(request);
   const sets = [];
@@ -594,6 +596,7 @@ async function updateAccount(request, env, id) {
     }
   }
   if (body.buddy !== undefined) { sets.push('buddy = ?'); vals.push(body.buddy ? 1 : 0); }
+  if (body.specialGames !== undefined) { sets.push('special_games = ?'); vals.push(body.specialGames ? 1 : 0); }
   if (body.disabled !== undefined) {
     sets.push('disabled = ?'); vals.push(body.disabled ? 1 : 0);
     if (body.disabled) logoutAll = true;
@@ -734,6 +737,8 @@ const COLUMNS = [
   "ALTER TABLE accounts ADD COLUMN status TEXT NOT NULL DEFAULT 'online'",
   "ALTER TABLE accounts ADD COLUMN display_name TEXT NOT NULL DEFAULT ''",
   'ALTER TABLE accounts ADD COLUMN buddy INTEGER NOT NULL DEFAULT 0',
+  // Special games switch in /dev (Changed and the other protected games, see special-games.js)
+  'ALTER TABLE accounts ADD COLUMN special_games INTEGER NOT NULL DEFAULT 0',
   ...GROUP_COLUMNS,
 ];
 let schemaReady = null;

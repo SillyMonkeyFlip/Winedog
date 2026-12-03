@@ -106,7 +106,7 @@
     try {
       const r = await fetch(`${API}/api/special-games/${GAME}/manifest`, { headers: auth, cache: 'no-store' });
       if (r.status === 401) { show('<h1>Sign in first</h1><p>Your sign-in on this device has ended. Sign in on <a href="/1/">WineDog</a> again.</p>'); return; }
-      if (r.status === 403) { show(`<img src="${G.cover}" alt=""><h1>Special accounts only</h1><p>${G.title} is only available to Special accounts on WineDog.</p>`); return; }
+      if (r.status === 403) { show(`<img src="${G.cover}" alt=""><h1>Not available on this account</h1><p>${G.title} is one of WineDog's Special games. Ask the site owner to turn Special games on for your account.</p>`); return; }
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'HTTP ' + r.status);
       manifest = await r.json();
     } catch (e) {

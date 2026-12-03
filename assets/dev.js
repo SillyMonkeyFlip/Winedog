@@ -115,6 +115,7 @@
         el('span', { class: 'tag' + (a.admin ? ' admin' : a.role === 'Special' ? ' special' : ''), textContent: roleOf(a) }),
         a.disabled ? el('span', { class: 'tag off', textContent: 'Disabled', style: 'margin-left:6px' }) : null,
         a.buddy ? el('span', { class: 'tag special', textContent: 'Buddies', style: 'margin-left:6px' }) : null,
+        a.special_games ? el('span', { class: 'tag special', textContent: 'Special games', style: 'margin-left:6px' }) : null,
       );
       rows.append(el('tr', {},
         el('td', {}, el('button', { class: 'name-link', textContent: displayName(a), onclick: () => openDetails(a) })),
@@ -171,6 +172,9 @@
       ...row('Buddies', el('label', { class: 'check', style: 'margin:0' },
         el('input', { type: 'checkbox', checked: !!a.buddy, onchange: (e) => setBuddy(a, e.target.checked) }),
         ' Can use the secret buddy page')),
+      ...row('Special games', el('label', { class: 'check', style: 'margin:0' },
+        el('input', { type: 'checkbox', checked: !!a.special_games, onchange: (e) => setSpecialGames(a, e.target.checked) }),
+        ' Can see and play Special games (Changed and others)')),
       ...row('Last login', a.last_login_at ? full(a.last_login_at) : 'Never'),
       ...row('Code last emailed', a.code_sent_at ? full(a.code_sent_at) : 'Never'),
       ...row('Sessions', el('button', { class: 'small', textContent: String(a.session_count), onclick: () => openSessions(a) })),
@@ -380,6 +384,15 @@
     try {
       await api(`/api/admin/accounts/${a.id}`, { method: 'PATCH', body: JSON.stringify({ buddy: on }) });
       toast(on ? 'Buddies turned on for this account. They see them next time the page loads.' : 'Buddies turned off for this account');
+      load();
+    } catch (e) { toast(e.message); }
+  }
+
+  // Special games access: Changed and the other protected games. Checked by the Worker.
+  async function setSpecialGames(a, on) {
+    try {
+      await api(`/api/admin/accounts/${a.id}`, { method: 'PATCH', body: JSON.stringify({ specialGames: on }) });
+      toast(on ? 'Special games turned on for this account. They see them next time the page loads.' : 'Special games turned off for this account');
       load();
     } catch (e) { toast(e.message); }
   }

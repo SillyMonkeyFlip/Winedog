@@ -1,5 +1,6 @@
 // Special-only games (Changed). The game files are not in the website files on GitHub:
-// they live in the GAMEFILES KV store and are sent only to signed-in Special or Admin accounts.
+// they live in the GAMEFILES KV store and are sent only to signed-in accounts with the
+// "Special games" switch turned on in /dev (accounts.special_games), like the Buddies switch.
 //
 //   GET /api/special-games/<game>/manifest   size, sha256 and part sizes
 //   GET /api/special-games/<game>/part/<n>   one part of the game archive
@@ -17,8 +18,8 @@ export async function specialGameRoute(request, env, path, { requireUser, HttpEr
   if (!GAMES.has(game)) throw new HttpError(404, 'Not found');
 
   const { account } = await requireUser(request, env);
-  if (!(account.admin || account.role === 'Special')) {
-    throw new HttpError(403, 'This game is only for Special accounts.');
+  if (!account.special_games) {
+    throw new HttpError(403, 'Special games are not turned on for this account.');
   }
   if (!env.GAMEFILES) throw new HttpError(500, 'Game storage is not set up.');
 

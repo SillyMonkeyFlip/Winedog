@@ -156,21 +156,22 @@ and game tiles, and can be dragged, thrown, clicked and right-clicked.
 - **Changing the buddy code or the default WineDog:** edit `worker/src/buddy.client.js` or `worker/src/buddy-sprite.js`,
   then run **`Setup Cloudflare.bat`** again (or `npm run deploy` in the `worker` folder).
 
-## Special-only games (Changed)
+## Special games (Changed, Changed Special, ...)
 
-**Changed** and **Changed Special** (RPG Maker VX games) run in the browser with the mkxp-z web engine, and only Special and Admin accounts get them.
-Both use the engine in `Games/Changed`; `Games/Changed Special` only holds its tile and opens `Games/Changed/index.html?game=changed-special`.
+Some games are only for accounts you choose, the same way as Buddies.
 
-- **Who sees it:** the tile only shows for Special and Admin accounts. Any game folder with a file named `special.txt`
-  in it works the same way (run **Update Games.bat** after adding one).
-- **Where the game files are:** not on GitHub. They're in a Cloudflare KV store called `GAMEFILES`, and the Worker
-  (`worker/src/special-games.js`) sends them only to signed-in Special or Admin accounts. `Games/Changed` only holds the
-  engine, the cover picture and the page that checks the account.
-- **Playing:** the engine needs its own browser tab, so the Games player shows a **Play Changed** button that opens it.
-  The first start downloads about 230 MB; after that it loads from the device. Saves stay on that device and browser.
+- **Who gets them:** in `/dev`, open someone's account and tick **Special games**. Only those accounts see the tiles,
+  and only they get the game files. (It's its own switch, separate from the Normal/Special role.)
+- **Marking a game:** a game folder with a file named `special.txt` in it is a Special game (run **Update Games.bat** after adding one).
+- **Where the game files are:** Changed and Changed Special aren't on GitHub. They're in a Cloudflare KV store called `GAMEFILES`,
+  and the Worker (`worker/src/special-games.js`) sends them only to accounts with Special games on. `Games/Changed` holds the
+  engine and the page that checks the account; `Games/Changed Special` only holds its tile and opens `Games/Changed/index.html?game=changed-special`.
+- **Playing:** the engine needs its own browser tab, so the Games player shows a **Play** button that opens it.
+  The first start downloads the game (about 230 MB for Changed, 155 MB for Changed Special); after that it loads from the device.
+  Saves stay on that device and browser.
 - **Controls:** arrow keys move, **Z** confirms, **X** cancels or opens the menu, **Shift** runs.
-- **Changes made for the web:** the Steam check is removed (achievements do nothing), the title menu's
-  "Changed-Special" button no longer tries to open Steam, and the game's own font is used for all text.
+- **Changes made for the web:** the Steam checks are removed (achievements do nothing), the title menu's
+  "Changed-Special" button no longer tries to open Steam, and each game's own font is used for all text.
 
 ## Group chats
 
