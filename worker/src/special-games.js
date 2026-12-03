@@ -100,7 +100,7 @@ export async function publicGameFileRoute(request, env, path, { HttpError }) {
   const cache = caches.default;
   const key = new Request(new URL(request.url).toString(), { method: 'GET' });
   const hit = await cache.match(key);
-  if (hit) return hit;
+  if (hit) return new Response(hit.body, hit); // cached responses have locked headers; CORS is added later
 
   const r = await fromGitHub(env, `${game}/${parts.map(encodeURIComponent).join('/')}`, HttpError);
   if (!r) throw new HttpError(404, 'Not found');
