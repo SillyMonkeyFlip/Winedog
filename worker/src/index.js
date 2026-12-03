@@ -5,7 +5,7 @@ import { homeHtml } from './home.js';
 import { buddyRoute, BUDDY_SCHEMA } from './buddy.js';
 import { groupRoute, adminGroupRoute, GROUP_SCHEMA, GROUP_COLUMNS, groupUnread, groupsForgetAccount, mutedText } from './groups.js';
 import { roomsRoute, roomsSocket } from './rooms.js';
-import { specialGameRoute } from './special-games.js';
+import { specialGameRoute, publicGameFileRoute } from './special-games.js';
 
 export { Room } from './rooms.js';
 
@@ -109,6 +109,12 @@ async function route(request, env) {
   if (path.startsWith('/api/special-games/')) {
     await ensureSchema(env);
     const r = await specialGameRoute(request, env, path, { requireUser, HttpError });
+    if (r) return r;
+  }
+
+  // Big files of normal games, kept in the private game-files repo (Pages has a 1 GB limit). See special-games.js.
+  if (path.startsWith('/api/game-files/')) {
+    const r = await publicGameFileRoute(request, env, path, { HttpError });
     if (r) return r;
   }
 

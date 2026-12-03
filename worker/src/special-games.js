@@ -73,3 +73,39 @@ export async function specialGameRoute(request, env, path, { requireUser, HttpEr
     headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'private, no-store' },
   });
 }
+
+// Public game files kept in GAMES_REPO for normal (not Special) games whose files are too big for GitHub Pages.
+// GET /api/game-files/<game>/<path> - no sign-in. Only games listed here are served.
+const PUBLIC_GAME_FILES = { 'codename-engine': true };
+const FILE_TYPES = {
+  js: 'text/javascript', json: 'application/json', ogg: 'audio/ogg', mp3: 'audio/mpeg', mp4: 'video/mp4',
+  webm: 'video/webm', png: 'image/png', bin: 'application/octet-stream',
+};
+
+export async function publicGameFileRoute(request, env, path, { HttpError }) {
+  const m = path.match(/^\/api\/game-files\/([a-z0-9-]+)\/(.+)$/);
+  if (!m || (request.method !== 'GET' && request.method !== 'HEAD')) return null;
+  const [, game, rawFile] = m;
+  if (!Object.hasOwn(PUBLIC_GAME_FILES, game)) throw new HttpError(404, 'Not found');
+  let file;
+  try { file = decodeURIComponent(rawFile); } catch { throw new HttpError(400, 'Bad path'); }
+  const parts = file.split('/');
+  if (parts.some((p) => !p || p === '.' || p === '..') || file.length > 400) throw new HttpError(400, 'Bad path');
+
+  const cache = caches.default;
+  const key = new Request(new URL(request.url).toString(), { method: 'GET' });
+  const hit = await cache.match(key);
+  if (hit) return hit;
+
+  const r = await fromGitHub(env, `${game}/${parts.map(encodeURIComponent).join('/')}`, HttpError);
+  if (!r) throw new HttpError(404, 'Not found');
+  const ext = file.split('.').pop().toLowerCase();
+  const res = new Response(r.body, {
+    headers: {
+      'Content-Type': FILE_TYPES[ext] || 'application/octet-stream',
+      'Cache-Control': 'public, max-age=86400',
+    },
+  });
+  try { await cache.put(key, res.clone()); } catch {}
+  return res;
+}
