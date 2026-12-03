@@ -50,6 +50,7 @@
           el('span', { class: 'muted', textContent: `${next} on WineDog to level ${p.level + 1}` })),
         el('div', { class: 'stat-bar lvl-bar' }, el('i', { style: `width:${Math.max(2, p.progress * 100)}%` })),
         el('div', { class: 'muted small-text', textContent: p.memberSince ? 'Member since ' + day(p.memberSince) : '' }),
+        doingEditor(p),
         statusPicker(p.status),
       ),
     );
@@ -57,24 +58,76 @@
 
   const STATUS_INFO = {
     online: 'Friends and others can see you online and what you\'re playing.',
+    away: 'You show as away. People can still message and call you.',
+    busy: 'Do not disturb: no pop-ups and no ringing calls. Friends see you\'re busy.',
     hidden: 'You show as online, but nobody can see what game you\'re playing.',
     offline: 'You look offline to everyone.',
   };
   function statusPicker(current) {
     const note = el('div', { class: 'muted small-text', textContent: STATUS_INFO[current] });
     const seg = el('div', { class: 'seg status-seg' });
-    for (const [v, label] of [['online', 'Online'], ['hidden', 'Hidden'], ['offline', 'Offline']]) {
+    for (const [v, label] of [['online', 'Online'], ['away', 'Away'], ['busy', 'Do not disturb'], ['hidden', 'Hidden'], ['offline', 'Offline']]) {
       const b = el('button', { type: 'button', className: v === current ? 'on' : '' }, el('i', { class: 'st-dot st-' + v }), label);
       b.addEventListener('click', async () => {
         try {
           await window.WDApi('/api/profile/status', { method: 'POST', body: JSON.stringify({ status: v }) });
           seg.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
           note.textContent = STATUS_INFO[v];
+          window.WDMyStatus = v;
         } catch (e) { window.WDPeople.toast(e.message); }
       });
       seg.append(b);
     }
     return el('div', { class: 'status-pick' }, el('span', { class: 'stat-label', textContent: 'Status' }), seg, note);
+  }
+
+  // Status line ("what I'm doing"): a short text with an emoji, shown under your name to everyone.
+  const DOING_IDEAS = ['🎮 Gaming', '🎨 Drawing', '📺 Watching videos', '📚 Homework', '🍕 Eating', '💤 AFK', '🎧 Listening to music', '💬 Chatting'];
+  const CLEAR_AFTER = [[0, "Don't clear"], [1, '1 hour'], [4, '4 hours'], [24, 'Today (24 hours)'], [168, 'This week']];
+  function doingEditor(p) {
+    const wrap = el('div', { class: 'doing' });
+    const left = (until) => {
+      if (!until) return '';
+      const s = until - Date.now() / 1000;
+      if (s <= 0) return '';
+      return s < 3600 ? ` · clears in ${Math.ceil(s / 60)} min` : ` · clears in ${Math.round(s / 3600)} hr`;
+    };
+    const view = () => {
+      const b = el('button', { type: 'button', className: 'doing-view' + (p.doing ? '' : ' empty'), title: 'Set your status',
+        textContent: p.doing ? p.doing : '＋ Set a status' });
+      b.addEventListener('click', edit);
+      wrap.replaceChildren(b, p.doing && p.doingUntil ? el('span', { class: 'muted small-text', textContent: left(p.doingUntil).replace(' · ', '') }) : null);
+    };
+    const save = async (text, hours, err) => {
+      try {
+        const r = await window.WDApi('/api/profile/doing', { method: 'POST', body: JSON.stringify({ doing: text, hours }) });
+        p.doing = r.doing;
+        p.doingUntil = r.doingUntil;
+        window.WDPeople.toast(r.doing ? 'Status set' : 'Status cleared');
+        view();
+      } catch (e) { if (err) err.textContent = e.message; else window.WDPeople.toast(e.message); }
+    };
+    const edit = () => {
+      const input = el('input', { value: p.doing || '', maxLength: 60, placeholder: "What's happening? (emoji welcome)", spellcheck: true, className: 'name-input doing-input' });
+      const when = el('select', { className: 'doing-when', title: 'Clear after' }, ...CLEAR_AFTER.map(([h, label]) => el('option', { value: h, textContent: label })));
+      const err = el('div', { className: 'error small-text' });
+      const ok = el('button', { type: 'button', className: 'small primary', textContent: 'Save' });
+      const cancel = el('button', { type: 'button', className: 'small', textContent: 'Cancel' });
+      const clear = p.doing ? el('button', { type: 'button', className: 'small', textContent: 'Clear' }) : null;
+      ok.addEventListener('click', () => save(input.value, Number(when.value), err));
+      cancel.addEventListener('click', view);
+      clear?.addEventListener('click', () => save('', 0, err));
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') ok.click(); if (e.key === 'Escape') view(); });
+      const ideas = el('div', { className: 'doing-ideas' }, ...DOING_IDEAS.map((t) => {
+        const c = el('button', { type: 'button', className: 'chip', textContent: t });
+        c.addEventListener('click', () => { input.value = t; input.focus(); });
+        return c;
+      }));
+      wrap.replaceChildren(el('div', { className: 'name-form' }, input, when, ok, cancel, clear), ideas, err);
+      input.focus();
+    };
+    view();
+    return wrap;
   }
 
   // Display name: shown as text with a pencil; tap it to change.
@@ -115,6 +168,7 @@
   function render(s) {
     const t = s.totals;
     const top = s.games[0];
+    window.WDMyStatus = s.profile.status;
     renderProfile(s.profile);
     const tile = (label, value, sub) => el('div', { class: 'stat-tile' },
       el('div', { class: 'stat-label', textContent: label }),

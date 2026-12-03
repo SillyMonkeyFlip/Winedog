@@ -43,8 +43,22 @@
       box.append(el('span', { textContent: initials(u.name) }));
     }
     if (u.role === 'Admin') box.append(el('i', { class: 'crown', textContent: '👑', title: 'Admin' }));
-    if (dot && u.online) box.append(el('b', { class: 'online-dot', title: 'Online' }));
+    if (dot && u.online) {
+      const pr = u.presence && u.presence !== 'offline' ? u.presence : 'online';
+      box.append(el('b', { class: 'online-dot pr-' + pr, title: PRESENCE[pr] }));
+    }
     return box;
+  }
+
+  // Online / Away / Do not disturb, plus what they're playing or their status line.
+  const PRESENCE = { online: 'Online', away: 'Away', busy: 'Do not disturb', offline: 'Offline' };
+  function presenceText(u) {
+    return u.online ? PRESENCE[u.presence] || 'Online' : 'Offline';
+  }
+  function statusText(u) {
+    if (u.playing) return 'Playing ' + u.playing.name;
+    const p = presenceText(u);
+    return u.doing ? (u.online && u.presence !== 'online' ? u.doing + ' · ' + p : u.doing) : p;
   }
 
   const ROLE_CLASS = { Admin: 'admin', Special: 'special' };
@@ -85,7 +99,8 @@
         el('div', { class: 'pc-name', textContent: u.name }),
         u.username && u.username !== u.name ? el('div', { class: 'pc-user muted', textContent: '@' + u.username }) : null,
         el('div', { class: 'pc-tags' }, roleTag(u.role), el('span', { class: 'lvl-chip', textContent: 'Level ' + u.level })),
-        el('div', { class: 'muted small-text', textContent: u.playing ? '' : u.online ? 'Online' : 'Offline' }),
+        el('div', { class: 'pc-presence muted small-text' }, el('i', { class: 'st-dot st-' + (u.online ? u.presence || 'online' : 'offline') }), presenceText(u)),
+        u.doing ? el('div', { class: 'pc-doing', textContent: u.doing }) : null,
       ),
       u.playing ? el('a', { class: 'pc-playing', href: '#play/' + enc(u.playing.path), onclick: () => dlg.close() },
         el('span', { class: 'muted', textContent: 'Playing ' }), el('b', { textContent: u.playing.name })) : null,
@@ -109,6 +124,10 @@
     }
     if (friend === 'friends') {
       buttons.push(act('Message', 'primary', () => { dlg.close(); location.hash = '#chat/' + u.id; }));
+      if (window.WDCalls) {
+        buttons.push(act('📞 Call', '', () => { dlg.close(); window.WDCalls.start({ to: u.id, video: false, name: u.name }); }));
+        buttons.push(act('🎥 Video', '', () => { dlg.close(); window.WDCalls.start({ to: u.id, video: true, name: u.name }); }));
+      }
       buttons.push(act('Unfriend', 'danger', () => { if (confirm(`Remove ${u.name} from your friends?`)) change('DELETE', 'Removed from friends'); }));
     }
     buttons.push(act('Close', '', () => dlg.close()));
@@ -129,7 +148,7 @@
       },
         avatar(u, 48, true),
         el('span', { class: 'pl-name', textContent: u.name }),
-        el('span', { class: 'pl-game muted', textContent: u.playing ? u.playing.name : 'Online' }),
+        el('span', { class: 'pl-game muted', textContent: u.playing ? u.playing.name : u.doing || presenceText(u) }),
       )));
     } catch {}
   }
@@ -177,5 +196,5 @@
     } catch (e) { toast(e.message); }
   }
 
-  window.WDPeople = { avatar, nameLine, roleTag, openCard, showPlayers, hidePlayers, pickAvatar, editAvatar, removeAvatar, el, toast };
+  window.WDPeople = { avatar, nameLine, roleTag, statusText, presenceText, openCard, showPlayers, hidePlayers, pickAvatar, editAvatar, removeAvatar, el, toast };
 })();

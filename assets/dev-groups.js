@@ -28,22 +28,27 @@
     if (tab === 'reports') {
       items = data.reports.map((r) => {
         const from = nameOf(r.from_name, r.from_display, r.from_email, r.from_id);
+        const to = r.dm ? D().accounts().find((x) => x.id === r.to_id) : null;
+        const where = r.dm ? `a direct message to ${to ? nameOf(to.name, to.display_name, to.email, to.id) : 'someone'}` : `"${r.group_name || 'a deleted group'}"`;
         const muted = D().muteText(r.from_muted);
+        const pic = r.image && r.deleted_by !== 'admin' ? el('a', { href: window.WINEDOG_API + '/api/chat-img/' + encodeURIComponent(r.image), target: '_blank', rel: 'noopener' },
+          el('img', { class: 'gc-pic', src: window.WINEDOG_API + '/api/chat-img/' + encodeURIComponent(r.image), alt: 'Reported picture' })) : null;
         return el('div', { class: 'gc-item gc-report' },
           el('div', { class: 'gc-main' },
             el('div', { class: 'gc-title' },
-              el('span', { textContent: `${from} in "${r.group_name || 'a deleted group'}"` }),
+              el('span', { textContent: `${from} in ${where}` }),
               r.deleted_by ? el('span', { class: 'tag off', textContent: 'Deleted' }) : null,
               muted ? el('span', { class: 'tag muted-tag', textContent: 'Muted' }) : null),
-            el('div', { class: 'gc-quote', textContent: r.body ?? '(message is gone)' }),
+            pic,
+            r.body || !pic ? el('div', { class: 'gc-quote', textContent: r.body ?? '(message is gone)' }) : null,
             el('div', { class: 'gc-meta muted', textContent: `Reported by ${nameOf(r.by_name, r.by_display)} · ${when(r.created_at)}` + (r.reason ? ` · "${r.reason}"` : ''), title: full(r.created_at) }),
             el('div', { class: 'gc-actions' },
-              !r.deleted_by && r.body != null ? el('button', { class: 'small danger', textContent: 'Delete message', onclick: () => delMsg(r.message_id) }) : null,
+              r.deleted_by !== 'admin' && r.body != null ? el('button', { class: 'small danger', textContent: r.deleted_by ? 'Remove for good' : 'Delete message', onclick: () => delMsg(r.message_id, r.dm) }) : null,
               r.from_id ? el('button', { class: 'small', textContent: muted ? 'Mute settings' : `Mute ${from}`, onclick: () => muteDialog(r.from_id) }) : null,
               r.group_name ? el('button', { class: 'small', textContent: 'Open group', onclick: () => loadGroup(r.group_id) }) : null,
               el('button', { class: 'small', textContent: 'Dismiss report', onclick: () => resolve(r.id) }))));
       });
-      $('gc-empty').textContent = 'No reported messages. When someone reports a group chat message, it shows here.';
+      $('gc-empty').textContent = 'No reported messages. When someone reports a chat message or picture, it shows here. Reported messages are kept until you delete them or dismiss the report; other messages disappear after 24 hours.';
     } else {
       const q = $('gc-search').value.trim().toLowerCase();
       const list = data.groups.filter((g) => !q || g.name.toLowerCase().includes(q)
@@ -82,6 +87,8 @@
         return el('div', { class: 'gc-line' + (m.deleted_by ? ' gone' : '') + (m.reports ? ' reported' : '') },
           el('div', {},
             el('span', { class: 'who', textContent: nameOf(m.from_name, m.from_display, m.from_email, m.from_id) }),
+            m.image && !m.deleted_by ? el('a', { href: window.WINEDOG_API + '/api/chat-img/' + encodeURIComponent(m.image), target: '_blank', rel: 'noopener' },
+              el('img', { class: 'gc-pic small', src: window.WINEDOG_API + '/api/chat-img/' + encodeURIComponent(m.image), alt: 'Picture' })) : null,
             el('span', { class: 'txt', textContent: m.body }),
             el('span', { class: 't', textContent: full(m.created_at) + (m.deleted_by ? ` · deleted (${m.deleted_by})` : '') + (m.reports ? ` · reported ${m.reports}×` : '') })),
           m.deleted_by ? el('span') : el('button', { class: 'small danger', textContent: 'Delete', onclick: () => delMsg(m.id) }));
@@ -91,9 +98,9 @@
     } catch (e) { toast(e.message); }
   }
 
-  async function delMsg(id) {
-    if (!confirm('Delete this message? Everyone in the group will see "Removed by an admin".')) return;
-    try { await D().api('/api/admin/group-messages/' + id, { method: 'DELETE' }); D().toast('Message deleted'); load(); } catch (e) { D().toast(e.message); }
+  async function delMsg(id, dm = false) {
+    if (!confirm(dm ? 'Delete this message? Both people will see "Removed by an admin".' : 'Delete this message? Everyone in the group will see "Removed by an admin".')) return;
+    try { await D().api((dm ? '/api/admin/dm-messages/' : '/api/admin/group-messages/') + id, { method: 'DELETE' }); D().toast('Message deleted'); load(); } catch (e) { D().toast(e.message); }
   }
 
   async function resolve(id) {

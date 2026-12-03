@@ -184,6 +184,10 @@
         ? el('div', { class: 'secret' }, el('img', { src: a.avatar, alt: '', class: 'dev-pfp' }),
           el('button', { class: 'small danger', textContent: 'Remove picture', onclick: () => removePicture(a) }))
         : el('span', { class: 'muted', textContent: 'None' })),
+      ...row('Status line', a.doing
+        ? el('div', { class: 'secret' }, el('span', { textContent: a.doing + (a.doing_until ? ` (clears ${full(a.doing_until)})` : '') }),
+          el('button', { class: 'small danger', textContent: 'Clear', onclick: () => clearDoing(a) }))
+        : el('span', { class: 'muted', textContent: 'None' })),
       ...row('Play stats', statsBox),
       ...row('Message', msgBox),
       ...row('Chat', muteControl(a)),
@@ -198,6 +202,19 @@
       el('button', { class: 'small', textContent: 'Close', onclick: () => $('details').close() }),
     );
     if (!$('details').open) $('details').showModal();
+  }
+
+  async function clearDoing(a) {
+    if (!confirm(`Clear ${a.display_name || a.name || a.email}'s status line?`)) return;
+    try {
+      await api(`/api/admin/accounts/${a.id}/doing`, { method: 'DELETE' });
+      a.doing = '';
+      const acct = accounts.find((x) => x.id === a.id);
+      if (acct) acct.doing = '';
+      toast('Status cleared');
+      $('details').close();
+      window.WDDev.openDetails(a.id);
+    } catch (e) { toast(e.message); }
   }
 
   // Mute: they can't send chat messages (friends or groups) or make groups until it runs out.

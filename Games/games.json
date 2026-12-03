@@ -1040,6 +1040,12 @@
                       "icon":  "worlds-hardest-game-4-icon.png",
                       "iconAuto":  true,
                       "folder":  "Worlds Hardest Games"
+                  },
+                  {
+                      "name":  "Zoomies",
+                      "path":  "Zoomies",
+                      "icon":  "cover.svg",
+                      "iconAuto":  true
                   }
               ]
 }

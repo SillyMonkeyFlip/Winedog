@@ -3,6 +3,7 @@
 //   canvas     Shared Canvas: everyone draws on one board at the same time
 //   grapevine  Grapevine: write a prompt, the next person draws it, the next describes the drawing...
 //   sniff      Sniff It Out: one person draws a secret word, everyone else guesses in the chat
+//   race       Zoomies (Games tab): typing race, everyone types the same passage
 //
 //   POST /api/rooms        { kind }   makes a room, answers { code }
 //   GET  /api/rooms/ws?code=ABCDE&t=<sign-in key>   WebSocket into the room
@@ -10,7 +11,7 @@
 // Each room is one Durable Object (class Room) named by its code. Rooms live in memory only:
 // once everyone has left, the room is gone a minute or two later.
 
-const KINDS = ['canvas', 'grapevine', 'sniff'];
+const KINDS = ['canvas', 'grapevine', 'sniff', 'race'];
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const MAX_PLAYERS = 16;
 const MAX_POINTS = 400_000;       // shared canvas: total stroke points before the board is full
@@ -77,7 +78,7 @@ export class Room {
     this.chat = [];
     this.strokes = [];           // { id, by, c, s, e, p: [x,y,...], done }
     this.points = 0;
-    this.game = { phase: 'lobby', opts: kind === 'grapevine' ? { drawSec: 90, writeSec: 45 } : { rounds: 3, drawSec: 80 } };
+    this.game = { phase: 'lobby', opts: kind === 'grapevine' ? { drawSec: 90, writeSec: 45 } : kind === 'race' ? { len: 'medium' } : { rounds: 3, drawSec: 80 } };
     this.colorN = 0;
     this.clearTimers();
   }
@@ -168,6 +169,7 @@ export class Room {
     if (this.onlineCount() === 0) { this.clearTimers(); return; }
     if (this.kind === 'grapevine' && playing) this.gvCheck();
     if (this.kind === 'sniff' && playing) this.snLeft(p);
+    if (this.kind === 'race' && playing) this.raceLeft(p);
   }
 
   playerList() {
@@ -223,6 +225,7 @@ export class Room {
         if (p.id !== this.host) return;
         if (this.kind === 'grapevine') return this.gvStart(msg.opts || {});
         if (this.kind === 'sniff') return this.snStart(msg.opts || {});
+        if (this.kind === 'race') return this.raceStart(msg.opts || {});
         return;
       case 'lobby':
         if (p.id !== this.host || this.kind === 'canvas') return;
@@ -235,6 +238,9 @@ export class Room {
         return;
       case 'pick':
         if (this.kind === 'sniff') this.snPick(p, msg.i);
+        return;
+      case 'prog':
+        if (this.kind === 'race') this.raceProg(p, msg);
         return;
       case 'opts':
         if (p.id !== this.host || g.phase !== 'lobby') return;
@@ -320,7 +326,8 @@ export class Room {
     const opts = this.game.opts;
     this.game = { phase: 'lobby', opts };
     for (const [id, p] of this.players) if (!p.socks.size) this.players.delete(id);
-    for (const p of this.players.values()) p.score = 0;
+    // Zoomies keeps counting wins between races; the drawing games start everyone at 0 again.
+    if (this.kind !== 'race') for (const p of this.players.values()) p.score = 0;
     this.strokes = [];
     this.points = 0;
     this.bc({ t: 'clear' });
@@ -332,7 +339,7 @@ export class Room {
     if (this.kind === 'canvas') return;
     const list = only ? [only] : [...this.players.values()].flatMap((p) => [...p.socks]);
     for (const ws of list) {
-      const view = this.kind === 'grapevine' ? this.gvView(ws.pid) : this.snView(ws.pid);
+      const view = this.kind === 'grapevine' ? this.gvView(ws.pid) : this.kind === 'race' ? this.raceView() : this.snView(ws.pid);
       send(ws, { t: 'game', now: Date.now(), g: view });
     }
   }
@@ -609,6 +616,100 @@ export class Room {
     this.sendGame();
   }
 
+  // ------------------------------------------------------------------ Zoomies (typing race)
+  // Everyone types the same passage. Clients send how many characters they have typed correctly
+  // ({ t: 'prog', n, acc }); the server checks it can't jump ahead faster than a person can type.
+
+  raceStart(opts) {
+    const g = this.game;
+    if (g.phase !== 'lobby' && g.phase !== 'done') return;
+    for (const [id, p] of this.players) if (!p.socks.size) this.players.delete(id);
+    const racers = [...this.players.values()].map((p) => p.id);
+    if (!racers.length) return;
+    const o = cleanOpts('race', { ...g.opts, ...opts });
+    const text = makePassage(RACE_LEN[o.len].words);
+    const start = Date.now() + 4000;
+    this.clearTimers();
+    this.game = { phase: 'count', opts: o, text, racers, start, deadline: start, fin: [],
+      prog: new Map(racers.map((id) => [id, { n: 0, last: start, acc: 100 }])) };
+    this.timer = setTimeout(() => this.raceGo(), 4000);
+    this.sendPlayers();
+    this.sendGame();
+  }
+
+  raceGo() {
+    const g = this.game;
+    if (g.phase !== 'count') return;
+    g.phase = 'race';
+    g.deadline = g.start + RACE_LEN[g.opts.len].sec * 1000;
+    this.timer = setTimeout(() => this.raceEnd(), RACE_LEN[g.opts.len].sec * 1000 + 300);
+    this.sendGame();
+  }
+
+  raceProg(p, msg) {
+    const g = this.game;
+    if (g.phase !== 'race') return;
+    const me = g.prog.get(p.id);
+    if (!me || me.t) return;
+    const now = Date.now();
+    let n = Math.max(0, Math.min(g.text.length, Math.floor(num(msg.n))));
+    if (n <= me.n) return;
+    // At most ~30 characters a second (360 WPM), plus a little slack for network bunching.
+    const most = me.n + Math.ceil(((now - me.last) / 1000) * 30) + 8;
+    if (n > most) n = most;
+    me.n = n;
+    me.last = now;
+    me.acc = Math.max(0, Math.min(100, Math.round(num(msg.acc))));
+    this.bc({ t: 'rp', id: p.id, n });
+    if (n < g.text.length) return;
+    me.t = now - g.start;
+    me.wpm = wpmOf(g.text.length, me.t);
+    g.fin.push(p.id);
+    me.place = g.fin.length;
+    if (me.place === 1) p.score++;
+    const medal = ['🥇', '🥈', '🥉'][me.place - 1] || `#${me.place}`;
+    this.sys(`${medal} ${p.name} finished: ${me.wpm} WPM`);
+    this.sendPlayers();
+    this.sendGame();
+    this.raceCheck();
+  }
+
+  raceCheck() {
+    const g = this.game;
+    if (g.phase !== 'race' && g.phase !== 'count') return;
+    const left = g.racers.filter((id) => this.players.get(id)?.socks.size && !g.prog.get(id).t);
+    if (!left.length) this.raceEnd();
+  }
+
+  raceLeft(p) {
+    if (this.onlineCount() === 0) return;
+    this.raceCheck();
+  }
+
+  raceEnd() {
+    const g = this.game;
+    if (g.phase !== 'race' && g.phase !== 'count') return;
+    this.clearTimers();
+    const now = Date.now();
+    g.phase = 'done';
+    g.results = g.racers.map((id) => {
+      const r = g.prog.get(id), p = this.players.get(id);
+      return { id, name: p?.name || 'Someone', color: p?.color, n: r.n, t: r.t || 0, place: r.place || 0, acc: r.acc,
+        wpm: r.t ? r.wpm : wpmOf(r.n, Math.max(1000, Math.min(now, g.deadline) - g.start)) };
+    }).sort((a, b) => (a.place || 99) - (b.place || 99) || b.n - a.n);
+    this.sendPlayers();
+    this.sendGame();
+  }
+
+  raceView() {
+    const g = this.game;
+    const v = { phase: g.phase, opts: g.opts };
+    if (g.phase === 'lobby') return v;
+    Object.assign(v, { text: g.text, racers: g.racers, start: g.start, deadline: g.deadline, results: g.results,
+      prog: Object.fromEntries([...g.prog].map(([id, r]) => [id, { n: r.n, t: r.t || 0, wpm: r.wpm || 0, place: r.place || 0 }])) });
+    return v;
+  }
+
   snView(pid) {
     const g = this.game;
     const v = { phase: g.phase, opts: g.opts };
@@ -644,6 +745,7 @@ function cleanPts(a) {
 function pickFrom(v, list, def) { v = Number(v); return list.includes(v) ? v : def; }
 function cleanOpts(kind, o) {
   if (kind === 'grapevine') return { drawSec: pickFrom(o.drawSec, [60, 90, 120, 180], 90), writeSec: pickFrom(o.writeSec, [30, 45, 60, 90], 45) };
+  if (kind === 'race') return { len: RACE_LEN[o.len] ? o.len : 'medium' };
   return { rounds: pickFrom(o.rounds, [1, 2, 3, 4, 5], 3), drawSec: pickFrom(o.drawSec, [60, 80, 100, 120], 80) };
 }
 function shuffle(a) {
@@ -692,3 +794,64 @@ const IDEAS = ['a dog drinking fancy wine', 'a cat stuck in a tree', 'a pizza on
   'a shark at the dentist', 'a ghost eating spaghetti', 'a frog king on a throne', 'a snowman at the beach',
   'a dinosaur riding a bike', 'a penguin in space', 'an angry cupcake', 'a wizard who lost his hat'];
 export { WORDS, IDEAS };
+
+// ------------------------------------------------------------------------- Zoomies passages
+
+const RACE_LEN = { short: { words: 18, sec: 60 }, medium: { words: 35, sec: 100 }, long: { words: 60, sec: 160 } };
+function wpmOf(chars, ms) { return Math.round((chars / 5) / (ms / 60000)); }
+
+// Joins random sentences until the passage is about `words` long.
+function makePassage(words) {
+  const pool = shuffle([...SENTENCES]);
+  const out = [];
+  let n = 0;
+  for (const s of pool) {
+    out.push(s);
+    n += s.split(' ').length;
+    if (n >= words) break;
+  }
+  return out.join(' ');
+}
+
+const SENTENCES = [
+  'The dog in the tiny hat waited by the door for the mail to arrive.',
+  'A good nap in a warm patch of sunlight can fix almost any bad afternoon.',
+  'Every time the doorbell rang, the puppy barked as if it were the first time ever.',
+  'She packed three sandwiches, two apples, and a map that was mostly doodles.',
+  'The old lighthouse blinked all night so the fishing boats could find their way home.',
+  'Never trust a cat that sits perfectly still and stares at an empty corner.',
+  'The robot tried to dance at the party, but it only knew how to do the robot.',
+  'If you type fast enough, the keyboard starts to sound like heavy rain on a roof.',
+  'A small brown dog chased its own tail for a full minute and then fell asleep.',
+  'The best pizza in town comes from a tiny shop with a hand painted sign.',
+  'We built a fort out of couch cushions and declared it a brand new country.',
+  'The thunder rolled across the hills while the horses huddled under the big oak tree.',
+  'My grandmother can beat anyone at checkers, and she likes to remind us about it.',
+  'The museum had a dinosaur skeleton so tall that its head nearly touched the ceiling.',
+  'He forgot his umbrella again, so he walked home with a newspaper on his head.',
+  'The bus was late, the coffee was cold, and the sky could not decide on a color.',
+  'Somewhere in the backyard, a squirrel is planning something we will not like.',
+  'Practice a little every day and you will be surprised by how quickly you improve.',
+  'The spaceship landed in the cornfield, and the cows did not seem impressed at all.',
+  'Our team won the game in the last second, and the whole crowd jumped to its feet.',
+  'She painted the fence bright purple, which the neighbors are still talking about.',
+  'The library is quiet, but if you listen closely, you can hear pages turning everywhere.',
+  'A wizard who loses his hat has to find it before anyone notices he is bald.',
+  'Penguins cannot fly, but they swim so fast that it looks a lot like flying underwater.',
+  'The pancakes were stacked so high that we had to eat the top ones standing up.',
+  'Two dogs met at the park, sniffed each other, and became best friends instantly.',
+  'Before the storm, the air smelled like wet pavement and fresh cut grass.',
+  'The volcano rumbled once, puffed a little smoke, and then went back to sleep.',
+  'Knock three times on the old wooden door, and someone inside will answer in a whisper.',
+  'Learning to juggle takes patience, a lot of dropped balls, and a very forgiving floor.',
+  'The train rushed through the tunnel, and for a moment everything was completely dark.',
+  'He named his goldfish Shark, which he thought was the funniest joke in the world.',
+  'A quick brown fox jumps over the lazy dog, and then it runs off into the woods.',
+  'The cookies came out of the oven just as the whole family walked into the kitchen.',
+  'At the top of the mountain, the clouds rolled beneath us like a soft white ocean.',
+  'Our class hamster escaped twice this week and was found both times in the art closet.',
+  'Every great adventure starts with someone saying that it seemed like a good idea.',
+  'The ice cream truck played its song, and every kid on the street came running.',
+  'When the lights went out, we told ghost stories by the glow of a single flashlight.',
+  'Fresh snow covered the whole town, and not a single footprint had touched it yet.',
+];

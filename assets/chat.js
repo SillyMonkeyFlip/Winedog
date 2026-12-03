@@ -33,7 +33,11 @@
     plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
     people: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.8"/><path d="M16 14.2A5 5 0 0 1 21.5 19"/></svg>',
     dots: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>',
+    image: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 9"/></svg>',
+    phone: '<svg viewBox="0 0 24 24"><path d="M5 4h3.5l1.6 4.2-2.1 1.4a11 11 0 0 0 6.4 6.4l1.4-2.1L20 15.5V19a1.5 1.5 0 0 1-1.6 1.5A16.5 16.5 0 0 1 3.5 5.6 1.5 1.5 0 0 1 5 4z"/></svg>',
+    video: '<svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="m15.5 10.5 6-3.5v10l-6-3.5z"/></svg>',
   };
+  const imgUrl = (key) => window.WINEDOG_API + '/api/chat-img/' + encodeURIComponent(key);
   function iconBtn(name, title, onclick, cls = '') {
     const b = el('button', { type: 'button', class: 'iconbtn ' + cls, title, onclick });
     b.innerHTML = ICON[name];
@@ -91,7 +95,7 @@
   }
 
   function statusText(u) {
-    return u.playing ? 'Playing ' + u.playing.name : u.online ? 'Online' : 'Offline';
+    return P().statusText(u);
   }
 
   function renderSide() {
@@ -155,6 +159,7 @@
         el('button', { type: 'button', class: 'chat-who', onclick: () => P().openCard(u.id) },
           P().avatar(u, 36, true),
           el('div', {}, P().nameLine(u, true), el('div', { class: 'pr-sub muted', textContent: statusText(u) }))),
+        el('div', { class: 'chat-head-actions' }, ...callButtons({ to: u.id, name: u.name })),
       );
       return;
     }
@@ -169,9 +174,25 @@
         el('div', {},
           el('span', { class: 'name-line' }, el('span', { class: 'nm', textContent: name })),
           el('div', { class: 'pr-sub muted', textContent: `${count} ${count === 1 ? 'person' : 'people'}` + (online ? ` · ${online} online` : '') }))),
-      el('div', { class: 'chat-head-actions' }, iconBtn('people', 'People and settings', openGroupInfo)),
+      el('div', { class: 'chat-head-actions' }, ...callButtons({ group: open.id, name }), iconBtn('people', 'People and settings', openGroupInfo)),
     );
   }
+
+  // Voice / video call buttons, or a green "Join call" while a call is going on in this chat.
+  function callButtons(target) {
+    const C = window.WDCalls;
+    if (!C) return [];
+    const live = C.liveFor(target);
+    if (live && !C.inCall(live.id)) {
+      return [el('button', { type: 'button', class: 'small join-call', onclick: () => C.join(live.id, { ...target, video: live.video }) },
+        svg(ICON.phone), 'Join call')];
+    }
+    return [
+      iconBtn('phone', 'Voice call', () => C.start({ ...target, video: false })),
+      iconBtn('video', 'Video call', () => C.start({ ...target, video: true })),
+    ];
+  }
+  document.addEventListener('wd-calls-live', () => { if (open) renderHead(); });
 
   // ---------------------------------------------------------------- messages
 
@@ -183,6 +204,7 @@
     if (m.system) {
       const n = el('div', { class: 'msg-system muted', textContent: m.body + ' · ' + time(m.at) });
       n.dataset.id = m.id;
+      n.dataset.at = m.at;
       return n;
     }
     const box = el('div', { class: 'msg' + (m.mine ? ' mine' : '') });
@@ -196,11 +218,40 @@
         P().avatar(u, 26), el('span', { textContent: u.name })));
     }
     const row = el('div', { class: 'msg-row' });
-    const bubble = el('div', { class: 'bubble' + (m.deleted ? ' gone' : ''), textContent: m.deleted ? deletedText(m.deleted) : m.body });
+    const bubble = el('div', { class: 'bubble' + (m.deleted ? ' gone' : '') + (m.image && !m.deleted ? ' has-pic' : '') + (m.image && !m.body && !m.deleted ? ' pic-only' : '') });
+    if (m.deleted) bubble.textContent = deletedText(m.deleted);
+    else {
+      if (m.image) bubble.append(picNode(m.image));
+      if (m.body) bubble.append(el('span', { class: 'bubble-text', textContent: m.body }));
+    }
     row.append(bubble);
-    if (open.type === 'group' && !m.deleted) row.append(iconBtn('dots', 'More', (e) => msgMenu(e, m, box), 'msg-more'));
+    if (!m.deleted) row.append(iconBtn('dots', 'More', (e) => msgMenu(e, m, box), 'msg-more'));
     box.append(row, el('div', { class: 'msg-time muted', textContent: time(m.at) }));
     return box;
+  }
+
+  // A picture in a message. Tap to see it big.
+  function picNode(key) {
+    const img = el('img', { class: 'msg-pic', src: imgUrl(key), alt: 'Picture', loading: 'lazy', decoding: 'async' });
+    img.addEventListener('load', () => {
+      const box = $('chat-msgs');
+      if (box.scrollHeight - box.scrollTop - box.clientHeight < img.offsetHeight + 120) box.scrollTop = box.scrollHeight;
+    }, { once: true });
+    img.addEventListener('error', () => img.replaceWith(el('span', { class: 'pic-gone muted', textContent: 'Picture expired' })), { once: true });
+    img.addEventListener('click', () => viewPic(key));
+    return img;
+  }
+
+  function viewPic(key) {
+    const close = () => { box.remove(); document.removeEventListener('keydown', onKey); };
+    const onKey = (e) => { if (e.key === 'Escape') close(); };
+    const box = el('div', { class: 'pic-viewer', onclick: (e) => { if (e.target === box) close(); } },
+      el('img', { src: imgUrl(key), alt: 'Picture' }),
+      el('div', { class: 'pic-viewer-bar' },
+        el('a', { class: 'small btnlink', href: imgUrl(key), target: '_blank', rel: 'noopener', textContent: 'Open full size' }),
+        el('button', { type: 'button', class: 'small', textContent: 'Close', onclick: close })));
+    document.addEventListener('keydown', onKey);
+    document.body.append(box);
   }
 
   function deletedText(by) {
@@ -247,6 +298,7 @@
       if (!n || n.querySelector('.bubble.gone')) continue;
       const b = n.querySelector('.bubble');
       b.textContent = deletedText(by);
+      b.classList.remove('has-pic', 'pic-only');
       b.classList.add('gone');
       n.querySelector('.msg-more')?.remove();
     }
@@ -255,13 +307,20 @@
   async function poll() {
     if (!open || document.visibilityState !== 'visible') return;
     const cur = open;
+    // Messages disappear after a day, also from a chat that stays open.
+    const old = Date.now() / 1000 - 86400;
+    for (const n of [...$('chat-msgs').querySelectorAll('.msg, .msg-system')]) if (Number(n.dataset.at) < old) n.remove();
     try {
       if (cur.type === 'dm') {
-        const { messages } = await api(`/api/chat/${cur.id}?after=${lastMsgId}`);
+        const r = await api(`/api/chat/${cur.id}?after=${lastMsgId}`);
         if (cur !== open) return;
-        if (!lastMsgId && !messages.length) hint('Say hi! Messages are only seen by the two of you.');
+        const messages = r.messages;
+        const first = !lastMsgId;
+        if (first && !messages.length) hint('Say hi! Messages are only seen by the two of you, and disappear after 24 hours.');
         if (messages.length) $('chat-msgs').querySelector('.chat-hint')?.remove();
         addMessages(messages);
+        if (first && messages.length) $('chat-msgs').prepend(el('p', { class: 'muted small group-hint', textContent: 'Messages disappear 24 hours after they are sent.' }));
+        for (const d of r.deleted || []) markDeleted([d.id], d.by);
       } else {
         const r = await api(`/api/groups/${cur.id}/messages?after=${lastMsgId}`);
         if (cur !== open) return;
@@ -269,7 +328,7 @@
         const first = !lastMsgId;
         if (r.messages.length) $('chat-msgs').querySelector('.chat-hint')?.remove();
         addMessages(r.messages);
-        if (first) $('chat-msgs').prepend(el('p', { class: 'muted small group-hint', textContent: 'Everyone in the group sees these messages. Admins can see group chats too, to keep them safe.' }));
+        if (first) $('chat-msgs').prepend(el('p', { class: 'muted small group-hint', textContent: 'Everyone in the group sees these messages, and they disappear after 24 hours. Admins can see group chats too, to keep them safe.' }));
         if (first && r.more) $('chat-msgs').prepend(el('button', { type: 'button', class: 'small load-older', textContent: 'Show older messages', onclick: loadOlder }));
         markDeleted(r.deleted);
         if (groupInfo && (r.name !== groupInfo.group.name || r.ownerId !== groupInfo.group.ownerId || r.messages.some((m) => m.system))) loadGroupInfo();
@@ -297,9 +356,10 @@
   function msgMenu(e, m, node) {
     e.stopPropagation();
     closeMenu();
-    const owner = groupInfo && groupInfo.group.ownerId === myId;
+    const owner = open.type === 'group' && groupInfo && groupInfo.group.ownerId === myId;
     const items = [];
-    items.push(['Copy text', () => navigator.clipboard?.writeText(m.body).then(() => P().toast('Copied'))]);
+    if (m.body) items.push(['Copy text', () => navigator.clipboard?.writeText(m.body).then(() => P().toast('Copied'))]);
+    if (m.image) items.push(['Open picture', () => viewPic(m.image)]);
     if (m.mine || owner) items.push(['Delete', () => deleteMsg(m), 'danger']);
     if (!m.mine) items.push(['Report to admins', () => reportMsg(m), 'danger']);
     const menu = el('div', { class: 'msg-menu' }, ...items.map(([label, fn, cls]) =>
@@ -313,9 +373,9 @@
   }
 
   async function deleteMsg(m) {
-    if (!confirm('Delete this message for everyone?')) return;
+    if (!confirm(open.type === 'group' ? 'Delete this message for everyone?' : 'Delete this message for both of you?')) return;
     try {
-      await api(`/api/groups/${open.id}/messages/${m.id}`, { method: 'DELETE' });
+      await api(open.type === 'group' ? `/api/groups/${open.id}/messages/${m.id}` : `/api/chat/${open.id}/messages/${m.id}`, { method: 'DELETE' });
       markDeleted([m.id], m.mine ? 'self' : 'owner');
     } catch (e) { P().toast(e.message); }
   }
@@ -324,7 +384,7 @@
     const reason = prompt('Report this message to the admins. Why? (optional)');
     if (reason === null) return;
     try {
-      await api(`/api/groups/${open.id}/messages/${m.id}/report`, { method: 'POST', body: JSON.stringify({ reason }) });
+      await api(open.type === 'group' ? `/api/groups/${open.id}/messages/${m.id}/report` : `/api/chat/${open.id}/messages/${m.id}/report`, { method: 'POST', body: JSON.stringify({ reason }) });
       P().toast('Thanks. The admins will take a look.');
     } catch (e) { P().toast(e.message); }
   }
@@ -338,6 +398,7 @@
     groupInfo = null;
     people.clear();
     closeMenu();
+    clearPending();
     $('chat-wrap').classList.toggle('in-convo', !!next);
     $('chat-empty').hidden = !!next;
     $('chat-convo').hidden = !next;
@@ -358,18 +419,97 @@
   $('chat-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const text = $('chat-input').value.trim();
-    if (!text || !open) return;
+    const pic = pending;
+    if ((!text && !pic) || !open || sending) return;
+    sending = true;
     $('chat-input').value = '';
+    clearPending();
     const url = open.type === 'dm' ? `/api/chat/${open.id}` : `/api/groups/${open.id}/messages`;
+    const sendBtn = $('chat-form').querySelector('button[type=submit]');
+    if (pic) sendBtn.textContent = 'Sending…';
     try {
-      const { message } = await api(url, { method: 'POST', body: JSON.stringify({ body: text }) });
+      const { message } = await api(url, { method: 'POST', body: JSON.stringify({ body: text, image: pic ? pic.data : undefined }) });
       $('chat-msgs').querySelector('.chat-hint')?.remove();
       addMessages([message]);
     } catch (err) {
       $('chat-input').value = text;
+      if (pic) setPending(pic);
       P().toast(err.message);
+    } finally {
+      sending = false;
+      sendBtn.textContent = 'Send';
     }
   });
+
+  // ---------------------------------------------------------------- pictures: pick, paste or drop one, then send
+
+  let pending = null;   // { data: data: URL, url: preview }
+  let sending = false;
+  const picInput = el('input', { type: 'file', accept: 'image/*', hidden: true });
+  const attach = iconBtn('image', 'Send a picture', () => picInput.click(), 'chat-attach');
+  const preview = el('div', { class: 'chat-pending', hidden: true });
+  $('chat-form').prepend(attach, picInput);
+  $('chat-form').before(preview);
+  picInput.addEventListener('change', () => { const f = picInput.files[0]; picInput.value = ''; if (f) usePicture(f); });
+  $('chat-input').addEventListener('paste', (e) => {
+    const f = [...(e.clipboardData?.files || [])].find((x) => x.type.startsWith('image/'));
+    if (f) { e.preventDefault(); usePicture(f); }
+  });
+  $('chat-main').addEventListener('dragover', (e) => { if (open && [...e.dataTransfer.items].some((i) => i.type.startsWith('image/'))) { e.preventDefault(); $('chat-main').classList.add('drop'); } });
+  $('chat-main').addEventListener('dragleave', (e) => { if (!e.relatedTarget || !$('chat-main').contains(e.relatedTarget)) $('chat-main').classList.remove('drop'); });
+  $('chat-main').addEventListener('drop', (e) => {
+    $('chat-main').classList.remove('drop');
+    const f = [...e.dataTransfer.files].find((x) => x.type.startsWith('image/'));
+    if (f && open) { e.preventDefault(); usePicture(f); }
+  });
+
+  function setPending(p) {
+    pending = p;
+    preview.hidden = false;
+    preview.replaceChildren(el('img', { src: p.data, alt: '' }),
+      el('span', { class: 'muted small', textContent: `Picture ready (${Math.round(p.bytes / 1024)} KB). Add a message or press Send.` }),
+      el('button', { type: 'button', class: 'small', textContent: 'Remove', onclick: clearPending }));
+    $('chat-input').focus();
+  }
+  function clearPending() { pending = null; preview.hidden = true; preview.replaceChildren(); }
+
+  // Shrinks the picture so it sends quickly (and fits the server limit). Animated GIFs are sent as they are.
+  async function usePicture(file) {
+    if (!open) return;
+    if (!file.type.startsWith('image/')) { P().toast('That file is not a picture.'); return; }
+    try {
+      if (file.type === 'image/gif' && file.size <= 1_400_000) {
+        setPending({ data: await readAsDataUrl(file), bytes: file.size });
+        return;
+      }
+      const url = URL.createObjectURL(file);
+      let img;
+      try { img = await loadImg(url); } finally { URL.revokeObjectURL(url); }
+      const MAX = 1600;
+      let scale = Math.min(1, MAX / Math.max(img.naturalWidth, img.naturalHeight));
+      let data = '';
+      for (let tries = 0; tries < 6; tries++) {
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.naturalWidth * scale));
+        c.height = Math.max(1, Math.round(img.naturalHeight * scale));
+        const g = c.getContext('2d');
+        g.fillStyle = '#fff';
+        if (file.type === 'image/jpeg') g.fillRect(0, 0, c.width, c.height);
+        g.drawImage(img, 0, 0, c.width, c.height);
+        data = c.toDataURL('image/webp', 0.82);
+        if (!data.startsWith('data:image/webp')) data = c.toDataURL('image/jpeg', 0.82);
+        if (data.length * 0.75 < 900_000) break;
+        scale *= 0.75;
+      }
+      setPending({ data, bytes: Math.round(data.length * 0.75) });
+    } catch { P().toast('That picture could not be opened.'); }
+  }
+  function loadImg(src) {
+    return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+  }
+  function readAsDataUrl(file) {
+    return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
+  }
 
   // ---------------------------------------------------------------- groups: info, members, new group
 

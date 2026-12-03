@@ -1,5 +1,5 @@
 // WineDog Draw: browser-style tabs at the top of the Draw page (Drawing, Jelly Maker, Scribble Challenge,
-// and the live ones: Shared Canvas, Grapevine, Sniff It Out).
+// and the live ones: Shared Canvas, Grapevine, Sniff It Out, Corkboard).
 (() => {
   const W = (window.WDDraw = window.WDDraw || {});
   const ICON = {
@@ -9,6 +9,7 @@
     together: '<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M7 14c2-4 4-5 5-3s3 1 5-2"/><circle cx="8" cy="21" r="1.2" fill="currentColor"/><circle cx="12" cy="21" r="1.2" fill="currentColor"/><circle cx="16" cy="21" r="1.2" fill="currentColor"/>',
     grapevine: '<path d="M4 5c4-2 7 1 10 0s4-2 6 0"/><circle cx="9" cy="10" r="2.2"/><circle cx="14" cy="10" r="2.2"/><circle cx="11.5" cy="14" r="2.2"/><circle cx="11.5" cy="18.5" r="2"/>',
     sniff: '<circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5.5 5.5"/><path d="M8.5 9a2 2 0 1 1 2.6 1.9c-.6.2-.6.6-.6 1.1M10.5 13.6v.1"/>',
+    cork: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h3v3H7zM14 13h3v3h-3zM10 13h2v2h-2z" fill="currentColor"/>',
   };
   const TABS = [
     { id: 'draw', title: 'Drawing', show: () => W.showEditor(), hide: () => W.hideEditor?.() },
@@ -17,6 +18,7 @@
     { id: 'together', title: 'Shared Canvas', show: (p) => W.Together?.show(p), hide: () => W.Together?.hide() },
     { id: 'grapevine', title: 'Grapevine', show: (p) => W.Grapevine?.show(p), hide: () => W.Grapevine?.hide() },
     { id: 'sniff', title: 'Sniff It Out', show: (p) => W.Sniff?.show(p), hide: () => W.Sniff?.hide() },
+    { id: 'cork', title: 'Corkboard', show: (p) => W.Cork?.show(p), hide: () => W.Cork?.hide() },
   ];
   let shell = false, current = null, visibleNow = false;
   let saved = 'draw';
@@ -79,7 +81,7 @@
     visibleNow = false;
     current?.hide();
   };
-  // Alt+1 to Alt+6 switch tabs.
+  // Alt+1 to Alt+7 switch tabs.
   document.addEventListener('keydown', (e) => {
     const v = document.getElementById('view-draw');
     if (!v || v.hidden || !e.altKey || e.ctrlKey || e.metaKey || W.dialogOpen?.()) return;

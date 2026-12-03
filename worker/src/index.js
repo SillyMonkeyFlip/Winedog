@@ -5,9 +5,16 @@ import { homeHtml } from './home.js';
 import { buddyRoute, BUDDY_SCHEMA } from './buddy.js';
 import { groupRoute, adminGroupRoute, GROUP_SCHEMA, GROUP_COLUMNS, groupUnread, groupsForgetAccount, mutedText } from './groups.js';
 import { roomsRoute, roomsSocket } from './rooms.js';
+import { wallSocket } from './wall.js';
 import { specialGameRoute, publicGameFileRoute } from './special-games.js';
+import { mediaRoute } from './media.js';
 
 export { Room } from './rooms.js';
+export { Wall } from './wall.js';
+import { SOCIAL_SCHEMA, SOCIAL_COLUMNS, setDoing, doingOf, storeImage, serveImage, dmMessageRoute, adminSocialRoute, maybeExpireChats, chatCutoff, dropImageSql } from './social.js';
+import { CALL_SCHEMA, callsRoute, callsSocket } from './calls.js';
+
+export { CallRoom } from './calls.js';
 
 const ADMIN_SESSION_HOURS = 12;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I to avoid confusion
@@ -22,7 +29,7 @@ const LIMITS = {
 };
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const cors = corsHeaders(request, env);
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: cors });
@@ -30,9 +37,14 @@ export default {
     if (new URL(request.url).pathname.startsWith('/p/')) return gameFile(request, cors);
     // Draw tab live rooms (Shared Canvas, Grapevine, Sniff It Out). See rooms.js.
     if (new URL(request.url).pathname === '/api/rooms/ws') return roomsSocket(request, env, { requireUser, profileOf });
+    // Draw tab Corkboard: the shared pixel board. See wall.js.
+    if (new URL(request.url).pathname === '/api/wall/ws') return wallSocket(request, env, { requireUser, profileOf });
+
+    // Voice and video calls. See calls.js.
+    if (new URL(request.url).pathname === '/api/calls/ws') return callsSocket(request, env, { requireUser, profileOf, ensureSchema, nowSec });
     let res;
     try {
-      res = await route(request, env);
+      res = await route(request, env, ctx);
     } catch (err) {
       if (err instanceof HttpError) {
         res = json({ error: err.message }, err.status);
@@ -100,10 +112,17 @@ async function gameFile(request, cors) {
 
 // ---------------------------------------------------------------- routing
 
-async function route(request, env) {
+async function route(request, env, ctx) {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, '');
   const m = request.method;
+
+  // Pictures sent in chats (the long random key in the address is the pass). See social.js.
+  let img;
+  if (m === 'GET' && (img = match(path, '/api/chat-img/:key'))) {
+    await ensureSchema(env);
+    return serveImage(env, img.key);
+  }
 
   // Special games (Changed and others): files sent only to accounts with the Special games switch on. See special-games.js.
   if (path.startsWith('/api/special-games/')) {
@@ -125,10 +144,16 @@ async function route(request, env) {
   if (m === 'POST' && path === '/api/logout') return logout(request, env);
   if (m === 'GET' && path === '/api/transcript') return transcript(request, env, url);
   if (m === 'GET' && path === '/api/storyboard') return storyboard(request, env, url);
+  if (path.startsWith('/api/music/')) {
+    // Music tab: finds a song's YouTube video and the top-songs chart. See media.js.
+    const res = await mediaRoute(request, env, path, url, { requireUser, HttpError, json });
+    if (res) return res;
+  }
 
   // Signed-in users: game requests and play stats
   if (/^\/api\/(requests|stats|friends|chat|players|users|profile|notifications|pulse)(\/|$)/.test(path)) {
     await ensureSchema(env);
+    if (/^\/api\/(chat|friends|pulse)(\/|$)/.test(path)) maybeExpireChats(env, ctx); // messages disappear after a day
     let q;
     if (m === 'GET' && path === '/api/requests') return listRequests(request, env);
     if (m === 'POST' && path === '/api/requests') return createRequest(request, env);
@@ -143,6 +168,7 @@ async function route(request, env) {
     if (m === 'POST' && path === '/api/profile/avatar') return setAvatar(request, env);
     if (m === 'POST' && path === '/api/profile/status') return setStatus(request, env);
     if (m === 'POST' && path === '/api/profile/name') return setDisplayName(request, env);
+    if (m === 'POST' && path === '/api/profile/doing') return setDoing(request, env, socialHelpers);
     if (m === 'GET' && path === '/api/players') return players(request, env);
     if (m === 'GET' && path === '/api/pulse') return pulse(request, env, url);
     if (m === 'GET' && path === '/api/notifications') return listNotifications(request, env);
@@ -160,12 +186,21 @@ async function route(request, env) {
       if (m === 'GET') return readChat(request, env, q.id, url);
       if (m === 'POST') return sendChat(request, env, q.id);
     }
+    if (m === 'DELETE' && (q = match(path, '/api/chat/:id/messages/:mid'))) return dmMessageRoute(request, env, 'DELETE', q.id, q.mid, socialHelpers);
+    if (m === 'POST' && (q = match(path, '/api/chat/:id/messages/:mid/report'))) return dmMessageRoute(request, env, 'REPORT', q.id, q.mid, socialHelpers);
   }
 
   // Group chats
   if (path === '/api/groups' || path.startsWith('/api/groups/')) {
     await ensureSchema(env);
+    maybeExpireChats(env, ctx);
     return groupRoute(request, env, path, m, groupHelpers);
+  }
+
+  // Voice and video calls (the WebSocket part is handled before this router)
+  if (path === '/api/calls' || path.startsWith('/api/calls/')) {
+    await ensureSchema(env);
+    return callsRoute(request, env, path, m, { ...groupHelpers, mutedText, profileOf });
   }
 
   // Draw tab live rooms (Shared Canvas, Grapevine, Sniff It Out)
@@ -187,6 +222,11 @@ async function route(request, env) {
     if (/^\/api\/admin\/(groups|group-messages|group-reports)(\/|$)/.test(path) || /^\/api\/admin\/accounts\/\d+\/chat-mute$/.test(path)) {
       await ensureSchema(env);
       const res = await adminGroupRoute(request, env, path, m, groupHelpers);
+      if (res) return res;
+    }
+    if (/^\/api\/admin\/dm-messages\/\d+$/.test(path) || /^\/api\/admin\/accounts\/\d+\/doing$/.test(path)) {
+      await ensureSchema(env);
+      const res = await adminSocialRoute(request, env, path, m, socialHelpers);
       if (res) return res;
     }
     if (m === 'GET' && path === '/api/admin/accounts') return listAccounts(env);
@@ -631,6 +671,7 @@ async function deleteAccount(env, id) {
     env.DB.prepare('DELETE FROM accounts WHERE id = ?').bind(account.id),
   ]);
   await ensureSchema(env);
+  await env.DB.prepare('DELETE FROM chat_images WHERE account_id = ?').bind(account.id).run();
   await groupsForgetAccount(env, account.id, groupHelpers);
   return json({ ok: true });
 }
@@ -727,6 +768,8 @@ const SCHEMA = [
    )`,
   ...BUDDY_SCHEMA,
   ...GROUP_SCHEMA,
+  ...SOCIAL_SCHEMA,
+  ...CALL_SCHEMA,
 ];
 // New columns on existing tables. SQLite has no "ADD COLUMN IF NOT EXISTS", so a
 // "duplicate column" error just means it was already added.
@@ -746,6 +789,7 @@ const COLUMNS = [
   // Special games switch in /dev (Changed and the other protected games, see special-games.js)
   'ALTER TABLE accounts ADD COLUMN special_games INTEGER NOT NULL DEFAULT 0',
   ...GROUP_COLUMNS,
+  ...SOCIAL_COLUMNS,
 ];
 let schemaReady = null;
 function ensureSchema(env) {
@@ -972,6 +1016,8 @@ function profileOf(a) {
     siteSeconds: a.site_seconds || 0,
     memberSince: a.created_at,
     status: a.status || 'online',
+    doing: doingOf(a, nowSec()),
+    doingUntil: doingOf(a, nowSec()) ? a.doing_until || null : null,
     ...levelFor(a),
   };
 }
@@ -1011,12 +1057,13 @@ const AVATAR_MAX = 60000;     // characters of the data: URL (about 45 KB of pic
 const CHAT_MAX = 500;
 const CHAT_PER_MINUTE = 20;
 
-// Status the person picked: online (normal), hidden (shows online, but not what they play), offline (looks offline).
-const STATUSES = ['online', 'hidden', 'offline'];
+// Status the person picked: online (normal), away, busy (do not disturb: no pop-ups or ringing calls),
+// hidden (shows online, but not what they play), offline (looks offline).
+const STATUSES = ['online', 'away', 'busy', 'hidden', 'offline'];
 
 function publicCard(a, now = nowSec()) {
   const status = a.status || 'online';
-  const playing = status === 'online' && a.playing_path && a.playing_at && now - a.playing_at < PLAYING_SECONDS
+  const playing = status !== 'hidden' && status !== 'offline' && a.playing_path && a.playing_at && now - a.playing_at < PLAYING_SECONDS
     ? { path: a.playing_path, name: a.playing_name || a.playing_path } : null;
   const active = !!(a.last_active_at && now - a.last_active_at < ONLINE_SECONDS) || !!(a.playing_at && now - a.playing_at < PLAYING_SECONDS);
   return {
@@ -1027,11 +1074,14 @@ function publicCard(a, now = nowSec()) {
     role: roleOf(a),
     level: levelFor(a).level,
     online: status !== 'offline' && active,
+    // what to show next to the name: online, away, busy or offline
+    presence: status !== 'offline' && active ? (status === 'away' || status === 'busy' ? status : 'online') : 'offline',
+    doing: doingOf(a, now),
     playing,
   };
 }
 
-const CARD_COLS = 'a.id, a.name, a.role, a.admin, a.avatar, a.site_seconds, a.level_bonus, a.last_active_at, a.playing_path, a.playing_name, a.playing_at, a.disabled, a.status, a.display_name';
+const CARD_COLS = 'a.id, a.name, a.role, a.admin, a.avatar, a.site_seconds, a.level_bonus, a.last_active_at, a.playing_path, a.playing_name, a.playing_at, a.disabled, a.status, a.display_name, a.doing, a.doing_until';
 
 async function friendState(env, me, otherId) {
   const row = await env.DB.prepare('SELECT a_id, b_id, status FROM friends WHERE (a_id = ?1 AND b_id = ?2) OR (a_id = ?2 AND b_id = ?1)')
@@ -1044,7 +1094,7 @@ async function friendState(env, me, otherId) {
 async function setStatus(request, env) {
   const { account } = await requireUser(request, env);
   const body = await readJson(request);
-  if (!STATUSES.includes(body.status)) throw new HttpError(400, 'Status must be online, hidden or offline.');
+  if (!STATUSES.includes(body.status)) throw new HttpError(400, 'Status must be online, away, busy, hidden or offline.');
   await env.DB.prepare('UPDATE accounts SET status = ? WHERE id = ?').bind(body.status, account.id).run();
   return json({ ok: true, status: body.status });
 }
@@ -1130,11 +1180,11 @@ async function listFriends(request, env) {
   const now = nowSec();
   const { results } = await env.DB.prepare(
     `SELECT ${CARD_COLS}, f.status, f.a_id,
-            (SELECT COUNT(*) FROM messages mm WHERE mm.from_id = a.id AND mm.to_id = ?1 AND mm.read_at IS NULL) AS unread,
-            (SELECT MAX(id) FROM messages mm WHERE (mm.from_id = a.id AND mm.to_id = ?1) OR (mm.from_id = ?1 AND mm.to_id = a.id)) AS last_msg
+            (SELECT COUNT(*) FROM messages mm WHERE mm.from_id = a.id AND mm.to_id = ?1 AND mm.read_at IS NULL AND mm.created_at > ?2 AND mm.deleted_by IS NULL) AS unread,
+            (SELECT MAX(id) FROM messages mm WHERE ((mm.from_id = a.id AND mm.to_id = ?1) OR (mm.from_id = ?1 AND mm.to_id = a.id)) AND mm.created_at > ?2) AS last_msg
        FROM friends f JOIN accounts a ON a.id = CASE WHEN f.a_id = ?1 THEN f.b_id ELSE f.a_id END
       WHERE (f.a_id = ?1 OR f.b_id = ?1) AND a.disabled = 0`
-  ).bind(account.id).all();
+  ).bind(account.id, chatCutoff(now)).all();
   const friends = [], incoming = [], outgoing = [];
   for (const r of results) {
     const card = publicCard(r, now);
@@ -1183,11 +1233,19 @@ async function readChat(request, env, id, url) {
   const { account } = await requireUser(request, env);
   const other = await requireFriend(env, account.id, id);
   const after = Number(url.searchParams.get('after')) || 0;
+  const cutoff = chatCutoff(nowSec()); // messages disappear after a day
   const { results } = await env.DB.prepare(
-    `SELECT id, from_id, body, created_at FROM messages
-      WHERE id > ?3 AND ((from_id = ?1 AND to_id = ?2) OR (from_id = ?2 AND to_id = ?1))
+    `SELECT id, from_id, body, image, deleted_by, created_at FROM messages
+      WHERE id > ?3 AND created_at > ?4 AND ((from_id = ?1 AND to_id = ?2) OR (from_id = ?2 AND to_id = ?1))
       ORDER BY id DESC LIMIT 100`
-  ).bind(account.id, other, after).all();
+  ).bind(account.id, other, after, cutoff).all();
+  // Messages seen earlier that were deleted since, so the page can hide them.
+  const { results: gone } = after
+    ? await env.DB.prepare(
+      `SELECT id, deleted_by FROM messages WHERE id <= ?3 AND created_at > ?4 AND deleted_by IS NOT NULL
+          AND ((from_id = ?1 AND to_id = ?2) OR (from_id = ?2 AND to_id = ?1))`
+    ).bind(account.id, other, after, cutoff).all()
+    : { results: [] };
   if (results.some((r) => r.from_id === other)) {
     await env.DB.batch([
       env.DB.prepare('UPDATE messages SET read_at = ? WHERE from_id = ? AND to_id = ? AND read_at IS NULL').bind(nowSec(), other, account.id),
@@ -1195,7 +1253,11 @@ async function readChat(request, env, id, url) {
         .bind(nowSec(), account.id, '#chat/' + other),
     ]);
   }
-  return json({ messages: results.reverse().map((r) => ({ id: r.id, mine: r.from_id === account.id, body: r.body, at: r.created_at })) });
+  return json({
+    messages: results.reverse().map((r) => dmOut(r, account.id)),
+    deleted: gone.map((r) => ({ id: r.id, by: r.deleted_by })),
+    expiresAfter: CHAT_TTL_SECONDS,
+  });
 }
 
 async function sendChat(request, env, id) {
@@ -1203,20 +1265,27 @@ async function sendChat(request, env, id) {
   const other = await requireFriend(env, account.id, id);
   const body = await readJson(request);
   const text = String(body.body ?? '').replace(/\r/g, '').trim().slice(0, CHAT_MAX);
-  if (!text) throw new HttpError(400, 'Type a message.');
+  if (!text && !body.image) throw new HttpError(400, 'Type a message.');
   const now = nowSec();
   const muted = mutedText(account.chat_muted_until, now);
   if (muted) throw new HttpError(403, muted);
   const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM messages WHERE from_id = ? AND created_at > ?').bind(account.id, now - 60).first();
   if (recent.n >= CHAT_PER_MINUTE) throw new HttpError(429, 'Slow down a little, then try again.');
-  const r = await env.DB.prepare('INSERT INTO messages (from_id, to_id, body, created_at) VALUES (?, ?, ?, ?)').bind(account.id, other, text, now).run();
+  const image = body.image ? await storeImage(env, account, body.image, socialHelpers) : '';
+  const r = await env.DB.prepare('INSERT INTO messages (from_id, to_id, body, image, created_at) VALUES (?, ?, ?, ?, ?)').bind(account.id, other, text, image, now).run();
   // One notification per conversation until it's read, kept up to date with the newest message.
   const link = '#chat/' + account.id;
   const open = await env.DB.prepare("SELECT id FROM notifications WHERE account_id = ? AND kind = 'chat' AND link = ? AND read_at IS NULL")
     .bind(other, link).first();
   if (open) await env.DB.prepare('DELETE FROM notifications WHERE id = ?').bind(open.id).run();
-  await notify(env, other, { kind: 'chat', title: `Message from ${cardName(account)}`, body: text.slice(0, 140), link });
-  return json({ ok: true, message: { id: r.meta.last_row_id, mine: true, body: text, at: now } });
+  await notify(env, other, { kind: 'chat', title: `Message from ${cardName(account)}`, body: text.slice(0, 140) || '📷 Picture', link });
+  return json({ ok: true, message: dmOut({ id: r.meta.last_row_id, from_id: account.id, body: text, image, created_at: now }, account.id) });
+}
+
+const CHAT_TTL_SECONDS = 24 * 3600;
+function dmOut(r, me) {
+  const deleted = r.deleted_by || null;
+  return { id: r.id, mine: r.from_id === me, body: deleted ? '' : r.body, image: deleted ? '' : (r.image || ''), deleted, at: r.created_at };
 }
 
 // ---------------------------------------------------------------- notifications
@@ -1269,7 +1338,7 @@ async function pulse(request, env, url) {
   const { account } = await requireUser(request, env);
   const after = Number(url.searchParams.get('after')) || 0;
   const [chat, notif, fresh, pinned] = await env.DB.batch([
-    env.DB.prepare('SELECT COUNT(*) AS n FROM messages WHERE to_id = ? AND read_at IS NULL').bind(account.id),
+    env.DB.prepare('SELECT COUNT(*) AS n FROM messages WHERE to_id = ? AND read_at IS NULL AND created_at > ? AND deleted_by IS NULL').bind(account.id, chatCutoff(nowSec())),
     env.DB.prepare('SELECT COUNT(*) AS n FROM notifications WHERE account_id = ? AND read_at IS NULL').bind(account.id),
     env.DB.prepare('SELECT id, kind, title, body, link, pinned, created_at FROM notifications WHERE account_id = ? AND id > ? ORDER BY id DESC LIMIT 5').bind(account.id, after),
     env.DB.prepare('SELECT id, title, body, created_at FROM notifications WHERE account_id = ? AND pinned = 1 ORDER BY id DESC').bind(account.id),
@@ -1278,6 +1347,7 @@ async function pulse(request, env, url) {
   return json({
     unreadChat: chat.results[0].n + await groupUnread(env, account.id),
     unreadNotifications: notif.results[0].n,
+    status: account.status || 'online',
     latestId: latest.id || 0,
     fresh: fresh.results.map((n) => ({ ...n, pinned: !!n.pinned })),
     pinned: pinned.results,
@@ -1521,4 +1591,6 @@ function escapeHtml(s) {
 // Shared with groups.js (group chats).
 const groupHelpers = {
   requireUser, readJson, json, HttpError, nowSec, match, notify, cardName, publicCard, CARD_COLS,
+  storeImage: (env, account, data) => storeImage(env, account, data, socialHelpers), chatCutoff, dropImageSql,
 };
+const socialHelpers = { requireUser, readJson, json, HttpError, nowSec, match };

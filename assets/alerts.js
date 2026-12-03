@@ -4,7 +4,7 @@
   const api = (...a) => window.WDApi(...a);
   const el = (...a) => window.WDPeople.el(...a);
   const SEEN_KEY = 'wd_alert_seen';
-  const ICON = { friend: '👋', chat: '💬', request: '🎮', admin: '📣' };
+  const ICON = { friend: '👋', chat: '💬', request: '🎮', admin: '📣', call: '📞' };
 
   let timer = null;
   let running = false;
@@ -12,7 +12,8 @@
 
   const seen = () => Number(localStorage.getItem(SEEN_KEY)) || 0;
   const setSeen = (id) => { try { localStorage.setItem(SEEN_KEY, String(id)); } catch {} };
-  const popupsOn = () => window.WDSettings?.get().popups !== false;
+  // Do not disturb (status "busy", set on the Profile tab) turns pop-ups off too.
+  const popupsOn = () => window.WDSettings?.get().popups !== false && window.WDMyStatus !== 'busy';
 
   function ago(sec) {
     const d = Date.now() / 1000 - sec;
@@ -65,6 +66,7 @@
     if (!running) return;
     try {
       const p = await api('/api/pulse?after=' + seen());
+      if (p.status) window.WDMyStatus = p.status;
       badge('chat-badge', p.unreadChat);
       badge('alerts-badge', p.unreadNotifications);
       renderPinned(p.pinned);
@@ -87,12 +89,14 @@
 
   function start() {
     running = true;
+    window.WDCalls?.startRing();
     check();
     clearInterval(timer);
     timer = setInterval(() => { if (document.visibilityState === 'visible') check(); }, 20000);
   }
   function stop() {
     running = false;
+    window.WDCalls?.stopRing();
     clearInterval(timer);
     $('pinned-home').replaceChildren();
     $('popups').replaceChildren();

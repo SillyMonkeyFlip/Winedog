@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zoomies</title>
+<!-- Zoomies: a live typing race for WineDog. Rooms run on the Worker (worker/src/rooms.js, kind "race"). -->
+<script src="/assets/config.js"></script>
+<style>
+  :root {
+    --bg: #0d0a10; --panel: #17121c; --panel2: #1f1826; --line: #2c2233; --text: #f1eaf5; --muted: #9d90a7;
+    --wine: #a3204a; --wine2: #d8456f; --good: #4cc38a; --bad: #ff5c6c; --gold: #f2b84b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { background: radial-gradient(ellipse at top, #22121f 0%, var(--bg) 60%); color: var(--text); font-family: ui-sans-serif, system-ui, "Segoe UI", Roboto, Arial, sans-serif; overflow-x: hidden; }
+  button { font: inherit; font-weight: 700; font-size: 14px; padding: 10px 16px; border-radius: 12px; cursor: pointer; border: 1px solid var(--line); background: var(--panel2); color: var(--text); }
+  button:hover:not(:disabled) { filter: brightness(1.15); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--wine2); border-color: var(--wine2); color: #fff; }
+  input { font: inherit; color: var(--text); background: #0b080d; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; outline: none; }
+  input:focus { border-color: var(--wine2); }
+  .muted { color: var(--muted); }
+  [hidden] { display: none !important; }
+
+  /* gate */
+  .gate { min-height: 100%; display: grid; place-items: center; padding: 24px 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 26px; box-shadow: 0 20px 60px rgba(0,0,0,.4); }
+  .gate .card { width: min(420px, 100%); display: flex; flex-direction: column; gap: 12px; text-align: center; }
+  .logo { font-size: 40px; font-weight: 900; letter-spacing: -.02em; font-style: italic; background: linear-gradient(90deg, var(--wine2), var(--gold)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .logo-dog { width: 120px; margin: 0 auto -6px; color: var(--wine2); }
+  .gate ol { text-align: left; background: var(--panel2); border-radius: 12px; padding: 12px 14px 12px 32px; font-size: 13px; line-height: 1.7; color: var(--muted); }
+  .or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; }
+  .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .join { display: flex; gap: 8px; }
+  .join input { flex: 1; min-width: 0; text-align: center; font: 800 22px ui-monospace, monospace; letter-spacing: .3em; text-transform: uppercase; padding: 8px; }
+  .big { padding: 13px; font-size: 16px; }
+  .err { color: var(--bad); font-size: 13px; }
+
+  /* room */
+  .room { max-width: 1100px; margin: 0 auto; padding: 14px; display: flex; flex-direction: column; gap: 14px; min-height: 100%; }
+  .top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .top .logo { font-size: 26px; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; font-weight: 500; }
+  .chip small { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+  .chip b { font: 800 17px ui-monospace, monospace; letter-spacing: .18em; }
+  .grow { flex: 1; }
+  .status { color: var(--gold); font-size: 13px; }
+  .wins { font-size: 13px; color: var(--muted); }
+
+  /* track */
+  .track { background: linear-gradient(#2a1d22, #20161b); border: 1px solid var(--line); border-radius: 18px; padding: 10px 14px; display: flex; flex-direction: column; gap: 6px; position: relative; overflow: hidden; }
+  .lane { position: relative; height: 46px; border-bottom: 2px dashed rgba(255,255,255,.07); display: flex; align-items: center; }
+  .lane:last-child { border-bottom: 0; }
+  .lane.me { background: linear-gradient(90deg, transparent, rgba(216,69,111,.08), transparent); border-radius: 10px; }
+  .lane .who { position: absolute; left: 0; top: 2px; font-size: 11px; color: var(--muted); white-space: nowrap; max-width: 30%; overflow: hidden; text-overflow: ellipsis; }
+  .lane .road { position: absolute; left: 0; right: 84px; top: 0; bottom: 0; }
+  .lane .goal { position: absolute; right: 0; top: 0; bottom: 0; width: 12px; background: repeating-linear-gradient(0deg, #fff 0 6px, #111 6px 12px); opacity: .5; border-radius: 3px; }
+  .runner { position: absolute; left: 0; bottom: 2px; width: 54px; height: 34px; transition: left .25s ease-out; color: var(--c); }
+  .runner svg { width: 100%; height: 100%; overflow: visible; }
+  .runner.go svg .legs { animation: trot .28s steps(2) infinite; transform-origin: 50% 60%; }
+  @keyframes trot { 50% { transform: scaleX(-1); } }
+  .runner .tag { position: absolute; left: 50%; top: -14px; transform: translateX(-50%); font-size: 11px; font-weight: 800; white-space: nowrap; color: var(--text); }
+  .lane .stat { position: absolute; right: 0; width: 76px; text-align: right; top: 50%; transform: translateY(-50%); font: 700 13px ui-monospace, monospace; color: var(--muted); }
+  .lane .stat.done { color: var(--gold); }
+
+  .body { display: grid; grid-template-columns: 1fr 280px; gap: 14px; flex: 1; min-height: 0; }
+  @media (max-width: 820px) { .body { grid-template-columns: 1fr; } }
+  .main { display: flex; flex-direction: column; gap: 12px; position: relative; }
+  .hud { display: flex; gap: 10px; }
+  .hud div { flex: 1; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px; font-size: 11px; color: var(--muted); letter-spacing: .1em; text-transform: uppercase; }
+  .hud b { display: block; font-size: 24px; letter-spacing: 0; color: var(--text); font-variant-numeric: tabular-nums; text-transform: none; }
+  .hud .low b { color: var(--bad); }
+  .text { font: 21px/1.65 ui-monospace, "Cascadia Mono", Consolas, monospace; padding: 20px 22px; user-select: none; position: relative; min-height: 140px; }
+  .text .done { color: var(--good); }
+  .text .err { background: rgba(255,92,108,.35); color: #fff; border-radius: 3px; }
+  .text .rest { color: var(--muted); }
+  .text .cur { color: var(--text); text-decoration: underline 2px var(--wine2); text-underline-offset: 6px; }
+  .text .caret { display: inline-block; width: 2px; height: 1.2em; margin: 0 -1px; background: var(--wine2); vertical-align: -.2em; animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .text.dim { filter: blur(1px); opacity: .55; }
+  .typer { font: 22px ui-monospace, monospace; width: 100%; }
+  .typer.bad { border-color: var(--bad); background: #1a0b10; }
+  .count { position: absolute; inset: 0; display: grid; place-items: center; font-size: 120px; font-weight: 900; color: var(--wine2); text-shadow: 0 10px 40px rgba(0,0,0,.6); pointer-events: none; }
+  .count.pop { animation: pop .9s ease-out; }
+  @keyframes pop { 0% { transform: scale(1.6); opacity: 0; } 30% { transform: scale(1); opacity: 1; } }
+
+  .lobby, .results { display: flex; flex-direction: column; gap: 12px; text-align: center; padding: 26px; }
+  .lobby h2, .results h2 { font-size: 24px; }
+  .seg { display: flex; gap: 6px; justify-content: center; }
+  .seg button { flex: 1; max-width: 150px; font-weight: 600; }
+  .seg button.on { background: color-mix(in srgb, var(--wine2) 25%, var(--panel2)); border-color: var(--wine2); }
+  .seg small { display: block; font-weight: 400; font-size: 11px; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; text-align: left; }
+  th { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; font-weight: 600; padding: 6px 8px; }
+  td { padding: 9px 8px; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  tr.me td { background: rgba(216,69,111,.08); }
+  td.place { font-size: 18px; width: 40px; }
+  .pb { color: var(--gold); font-weight: 700; font-size: 13px; }
+  .btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+
+  .side { display: flex; flex-direction: column; gap: 10px; min-height: 300px; }
+  .side h3 { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+  .chat { flex: 1; display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 14px; }
+  .chat-list { flex: 1; overflow-y: auto; font-size: 13.5px; line-height: 1.45; display: flex; flex-direction: column; gap: 3px; min-height: 160px; max-height: 360px; }
+  .chat-list .sys { color: var(--muted); font-style: italic; font-size: 12.5px; }
+  .chat form { display: flex; gap: 6px; }
+  .chat input { flex: 1; min-width: 0; padding: 8px 10px; font-size: 13px; }
+  .chat button { padding: 8px 12px; font-size: 13px; }
+  .people { display: flex; flex-direction: column; gap: 6px; padding: 14px; }
+  .prow { display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
+  .av { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--c); display: grid; place-items: center; font-size: 11px; font-weight: 800; color: #fff; overflow: hidden; }
+  .av img { width: 100%; height: 100%; object-fit: cover; }
+  .prow em { font-style: normal; font-size: 11px; color: var(--muted); background: var(--panel2); border-radius: 6px; padding: 1px 6px; }
+  .prow .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--panel2); border: 1px solid var(--line); padding: 10px 16px; border-radius: 12px; font-size: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.4); z-index: 9; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="toast" id="toast" hidden></div>
+<script>
+(() => {
+  const API = String(window.WINEDOG_API || '');
+  const app = document.getElementById('app');
+  const DOG = `<svg viewBox="0 0 64 40" fill="currentColor"><path d="M10 14c4-4 12-5 22-4l10-1 4-6c2-2 4-1 5 1l2 4 5 2c2 1 2 3 1 4l-4 2c-2 1-4 1-5 3l-2 5c-1 3-4 4-7 4H20c-4 0-7-1-9-3l-6 3c-2 1-4-1-3-3l5-5c-1-2 0-4 3-6z"/><circle cx="51" cy="10" r="1.6" fill="#0d0a10"/><g class="legs"><path d="M16 27l-4 10h4l4-9zM26 28l1 9h4l-1-9zM38 28l3 9h4l-3-9zM44 26l6 9h4l-6-10z"/></g></svg>`;
+  const LEN = [['short', 'Short', '~20 words'], ['medium', 'Medium', '~35 words'], ['long', 'Long', '~60 words']];
+
+  let room = null, g = null, you = 0, host = 0, players = [], skew = 0, chat = [];
+  let typed = { word: 0, base: 0, n: 0, sent: 0, keys: 0, good: 0, done: false, key: '' };
+  let ui = {};
+
+  // ---------------------------------------------------------------- helpers
+  const el = (tag, attrs = {}, ...kids) => {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v == null || v === false) continue;
+      if (k === 'class') e.className = v;
+      else if (k === 'text') e.textContent = v;
+      else if (k === 'html') e.innerHTML = v;
+      else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+      else e.setAttribute(k, v === true ? '' : v);
+    }
+    for (const c of kids.flat()) if (c != null && c !== false) e.append(c);
+    return e;
+  };
+  const token = () => { try { return localStorage.getItem('winedog_token') || ''; } catch { return ''; } };
+  const now = () => Date.now() + skew;
+  const player = (id) => players.find((p) => p.id === id);
+  const nameOf = (id) => player(id)?.name || g?.results?.find((r) => r.id === id)?.name || 'Someone';
+  let toastT;
+  const toast = (m) => { const t = document.getElementById('toast'); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), 2600); };
+  const best = () => { try { return Number(localStorage.getItem('zoomies_best')) || 0; } catch { return 0; } };
+  const setBest = (v) => { try { localStorage.setItem('zoomies_best', String(v)); } catch {} };
+  const avatar = (p) => { const a = el('span', { class: 'av', style: `--c:${p.color}` }); if (p.avatar) a.append(el('img', { src: p.avatar, alt: '' })); else a.textContent = (p.name || '?').charAt(0).toUpperCase(); return a; };
+  const remember = (c) => { try { c ? sessionStorage.setItem('wd_room_race', c) : sessionStorage.removeItem('wd_room_race'); } catch {} };
+  const recall = () => { try { return sessionStorage.getItem('wd_room_race'); } catch { return null; } };
+
+  // ---------------------------------------------------------------- connection (same rooms as the Draw tab's live games)
+  class Room {
+    constructor(code) { this.code = code; this.h = {}; this.tries = 0; this.closed = false; this.open(); }
+    on(t, fn) { (this.h[t] ||= []).push(fn); return this; }
+    emit(t, m) { for (const fn of this.h[t] || []) { try { fn(m); } catch (e) { console.error(e); } } }
+    open() {
+      const ws = (this.ws = new WebSocket(`${API.replace(/^http/, 'ws')}/api/rooms/ws?code=${encodeURIComponent(this.code)}&t=${encodeURIComponent(token())}`));
+      ws.onmessage = (ev) => { let m; try { m = JSON.parse(ev.data); } catch { return; } if (m.now) skew = m.now - Date.now(); if (m.t === 'hello') { this.tries = 0; this.emit('status', 'open'); } if (m.t === 'error' && m.fatal) this.closed = true; this.emit(m.t, m); };
+      ws.onopen = () => { clearInterval(this.ping); this.ping = setInterval(() => this.send({ t: 'ping' }), 25000); };
+      ws.onclose = () => {
+        clearInterval(this.ping);
+        if (this.closed) return this.emit('status', 'closed');
+        if (++this.tries > 6) { this.closed = true; this.emit('error', { fatal: true, msg: 'Lost the connection to the room.' }); return; }
+        this.emit('status', 'reconnecting');
+        this.retry = setTimeout(() => this.open(), Math.min(8000, 600 * 2 ** this.tries));
+      };
+    }
+    send(o) { if (this.ws?.readyState === 1) { this.ws.send(JSON.stringify(o)); return true; } return false; }
+    close() { this.closed = true; clearTimeout(this.retry); clearInterval(this.ping); try { this.ws.close(1000); } catch {} }
+  }
+
+  // ---------------------------------------------------------------- make or join
+  function showGate(msg) {
+    room?.close(); room = null; g = null;
+    const err = el('p', { class: 'err', hidden: !msg, text: msg || '' });
+    const code = el('input', { maxlength: 5, placeholder: 'ABCDE', autocomplete: 'off', spellcheck: 'false' });
+    code.addEventListener('input', () => { code.value = code.value.toUpperCase().replace(/[^A-Z]/g, ''); });
+    const make = el('button', { type: 'button', class: 'primary big', text: 'Make a race room' });
+    const join = el('button', { type: 'submit', text: 'Join' });
+    const busy = (b) => { make.disabled = join.disabled = b; };
+    const fail = (m) => { busy(false); err.textContent = m; err.hidden = false; };
+    make.onclick = async () => {
+      if (!token()) return fail('Sign in to WineDog first.');
+      busy(true);
+      try {
+        const res = await fetch(API + '/api/rooms', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() }, body: JSON.stringify({ kind: 'race' }) });
+        const out = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(out.error || 'Could not make a room.');
+        go(out.code, fail);
+      } catch (e) { fail(e.message === 'Failed to fetch' ? 'Could not reach WineDog. Check your connection.' : e.message); }
+    };
+    const form = el('form', { class: 'join', onsubmit: (e) => { e.preventDefault(); if (code.value.length !== 5) return fail('Room codes are 5 letters.'); busy(true); go(code.value, fail); } }, code, join);
+    app.replaceChildren(el('div', { class: 'gate' }, el('div', { class: 'card' },
+      el('div', { class: 'logo-dog', html: DOG }), el('div', { class: 'logo', text: 'Zoomies' }),
+      el('p', { class: 'muted', text: 'A live typing race. Everyone gets the same passage, and your dog runs as fast as you type.' }),
+      el('ol', {}, el('li', { text: 'Make a room and send friends the code' }), el('li', { text: 'Type each word, then press space' }), el('li', { text: 'A typo stops your dog until you fix it' }), el('li', { text: 'First to the finish wins' })),
+      make, el('div', { class: 'or', text: 'or join with a code' }), form, err)));
+    code.focus();
+  }
+
+  function go(code, fail) {
+    const r = new Room(code);
+    let done = false;
+    r.on('hello', (m) => { if (done) return; done = true; remember(code); enter(r, m); });
+    r.on('error', (m) => { if (done || !m.fatal) return; done = true; remember(null); r.close(); fail(m.msg); });
+    r.on('status', (s) => { if (s === 'closed' && !done) { done = true; fail('Could not reach the room. Check your connection.'); } });
+  }
+
+  // ---------------------------------------------------------------- the room
+  function enter(r, hello) {
+    room = r; you = hello.you; chat = hello.chat || [];
+    if (hello.kind !== 'race') { room.close(); remember(null); return showGate('That code is for a Draw tab game, not a race.'); }
+    ui = {};
+    ui.status = el('span', { class: 'status' });
+    ui.wins = el('span', { class: 'wins' });
+    ui.track = el('div', { class: 'track' });
+    ui.main = el('div', { class: 'main' });
+    ui.people = el('div', { class: 'people card' });
+    ui.list = el('div', { class: 'chat-list' });
+    const say = el('input', { maxlength: 200, placeholder: 'Say something…', autocomplete: 'off' });
+    const chatBox = el('div', { class: 'chat card' }, el('h3', { text: 'Chat' }), ui.list,
+      el('form', { onsubmit: (e) => { e.preventDefault(); const v = say.value.trim(); if (v) room.send({ t: 'chat', text: v }); say.value = ''; } }, say, el('button', { type: 'submit', class: 'primary', text: 'Send' })));
+    const chip = el('button', { type: 'button', class: 'chip', title: 'Copy the room code', onclick: () => navigator.clipboard?.writeText(room.code).then(() => toast(`Copied ${room.code}. Send it to your friends!`), () => toast('Room code: ' + room.code)) },
+      el('small', { text: 'Room' }), el('b', { text: room.code }));
+    const leave = el('button', { type: 'button', text: 'Leave', onclick: () => { remember(null); showGate(); } });
+    app.replaceChildren(el('div', { class: 'room' },
+      el('div', { class: 'top' }, el('span', { class: 'logo', text: 'Zoomies' }), chip, ui.status, el('span', { class: 'grow' }), ui.wins, leave),
+      ui.track,
+      el('div', { class: 'body' }, ui.main, el('div', { class: 'side' }, ui.people, chatBox))));
+    chat.forEach(addChat);
+    room.on('players', (m) => { players = m.players; host = m.host; drawPeople(); drawTrack(); if (g?.phase === 'lobby') drawMain(); });
+    room.on('game', (m) => { const prev = g; g = m.g; onGame(prev); });
+    room.on('rp', (m) => {
+      if (g?.prog?.[m.id]) { g.prog[m.id].n = m.n; drawTrack(); }
+      // The server trims bursts that are faster than anyone can type; send the rest again shortly.
+      if (m.id === you && m.n < typed.n) { typed.sent = m.n; clearTimeout(ui.resend); ui.resend = setTimeout(() => sendProg(true), 400); }
+    });
+    room.on('chat', (m) => addChat(m.m));
+    room.on('hello', (m) => { you = m.you; ui.list.replaceChildren(); (m.chat || []).forEach(addChat); });
+    room.on('status', (s) => { ui.status.textContent = s === 'reconnecting' ? 'Reconnecting…' : ''; });
+    room.on('error', (m) => { if (m.fatal) { remember(null); showGate(m.msg); } });
+  }
+
+  function addChat(m) {
+    const row = el('div', { class: m.kind === 'msg' ? '' : 'sys' });
+    if (m.kind === 'msg') { const b = el('b', { text: m.name + ': ' }); b.style.color = m.color; row.append(b, document.createTextNode(m.text)); }
+    else row.textContent = m.text;
+    const stick = ui.list.scrollHeight - ui.list.scrollTop - ui.list.clientHeight < 40;
+    ui.list.append(row);
+    while (ui.list.children.length > 120) ui.list.firstChild.remove();
+    if (stick) ui.list.scrollTop = ui.list.scrollHeight;
+  }
+
+  function drawPeople() {
+    const on = players.filter((p) => p.online);
+    ui.people.replaceChildren(el('h3', { text: `Racers (${on.length})` }), ...on.map((p) => el('div', { class: 'prow' }, avatar(p), el('span', { class: 'n', text: p.name }),
+      p.score > 0 && el('em', { text: `🏆 ${p.score}` }), p.id === host && el('em', { text: 'host' }), p.id === you && el('em', { text: 'you' }))));
+    const me = player(you);
+    ui.wins.textContent = best() ? `Your best: ${best()} WPM` : '';
+    if (me?.score) ui.wins.textContent += `${best() ? ' · ' : ''}Wins here: ${me.score}`;
+  }
+
+  function drawTrack() {
+    if (!ui.track) return;
+    const racing = g && g.phase !== 'lobby' && g.racers;
+    const ids = racing ? g.racers : players.filter((p) => p.online).map((p) => p.id);
+    const len = g?.text?.length || 1;
+    const elapsed = g?.start ? Math.max(1, now() - g.start) : 1;
+    ui.track.replaceChildren(...ids.map((id) => {
+      const p = player(id) || g?.results?.find((r) => r.id === id) || { name: 'Someone', color: '#888' };
+      const pr = racing ? g.prog?.[id] || { n: 0 } : { n: 0 };
+      const frac = Math.min(1, pr.n / len);
+      const running = g?.phase === 'race' && !pr.t && pr.n > 0;
+      const run = el('div', { class: 'runner' + (running ? ' go' : ''), html: DOG, style: `--c:${p.color || '#888'}; left: calc(${frac} * (100% - 66px))` });
+      if (pr.place) run.append(el('span', { class: 'tag', text: ['🥇', '🥈', '🥉'][pr.place - 1] || `#${pr.place}` }));
+      const live = g?.phase === 'race' && !pr.t && pr.n ? Math.round((pr.n / 5) / (elapsed / 60000)) : 0;
+      const stat = pr.t ? `${pr.wpm} WPM` : live ? `${live}` : '';
+      return el('div', { class: 'lane' + (id === you ? ' me' : '') }, el('span', { class: 'who', text: p.name + (id === you ? ' (you)' : '') }),
+        el('div', { class: 'road' }, run, el('span', { class: 'goal' })), el('span', { class: 'stat' + (pr.t ? ' done' : ''), text: stat }));
+    }));
+  }
+
+  // ---------------------------------------------------------------- phases
+  function onGame(prev) {
+    const key = g.text ? g.start + ':' + g.text.length : '';
+    if (key && typed.key !== key) typed = { word: 0, base: 0, n: 0, sent: 0, keys: 0, good: 0, done: false, key };
+    if (!prev || prev.phase !== g.phase || g.phase === 'lobby' || g.phase === 'done') drawMain();
+    else if (g.phase === 'race' && prev.phase === 'race') drawHud();
+    drawTrack();
+  }
+
+  function drawMain() {
+    clearInterval(ui.tick);
+    if (!g) return;
+    if (g.phase === 'lobby') return drawLobby();
+    if (g.phase === 'done') return drawResults();
+    drawRace();
+  }
+
+  function lengthPicker(disabled) {
+    const seg = el('div', { class: 'seg' });
+    const btns = LEN.map(([v, l, s]) => el('button', { type: 'button', disabled, onclick: () => { g.opts.len = v; room.send({ t: 'opts', opts: g.opts }); mark(); } }, l, el('small', { text: s })));
+    const mark = () => btns.forEach((b, i) => b.classList.toggle('on', LEN[i][0] === g.opts.len));
+    mark();
+    seg.append(...btns);
+    return seg;
+  }
+
+  function drawLobby() {
+    const isHost = you === host;
+    const n = players.filter((p) => p.online).length;
+    ui.main.replaceChildren(el('div', { class: 'card lobby' },
+      el('h2', { text: 'Waiting at the starting line' }),
+      el('p', { class: 'muted', text: `Send your friends the code ${room.code}. ${n === 1 ? 'Just you so far, which is fine for practice.' : `${n} racers are here.`}` }),
+      el('p', { class: 'muted', text: 'Passage length' }), lengthPicker(!isHost),
+      isHost ? el('button', { type: 'button', class: 'primary big', text: n === 1 ? 'Start a practice run' : 'Start the race', onclick: () => room.send({ t: 'start', opts: g.opts }) })
+        : el('p', { class: 'muted', text: 'Waiting for the host to start…' })));
+  }
+
+  function drawRace() {
+    const racing = g.racers.includes(you);
+    ui.text = el('div', { class: 'card text' });
+    ui.count = el('div', { class: 'count', hidden: true });
+    ui.input = el('input', { class: 'typer', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: racing ? 'Get ready…' : 'You can watch this one. Join the next race!', disabled: true });
+    ui.input.addEventListener('paste', (e) => e.preventDefault());
+    ui.input.addEventListener('drop', (e) => e.preventDefault());
+    ui.input.addEventListener('beforeinput', onBeforeInput);
+    ui.input.addEventListener('input', onType);
+    ui.hud = el('div', { class: 'hud' }, el('div', {}, 'Time', ui.hTime = el('b')), el('div', {}, 'Speed', ui.hWpm = el('b')), el('div', {}, 'Accuracy', ui.hAcc = el('b')));
+    ui.main.replaceChildren(ui.hud, el('div', { style: 'position:relative' }, ui.text, ui.count), ui.input);
+    drawText();
+    drawHud();
+    ui.tick = setInterval(() => { drawHud(); if (g.phase === 'race') drawTrack(); }, 250);
+  }
+
+  function drawHud() {
+    if (!ui.hTime) return;
+    if (g.phase === 'count') {
+      const s = Math.ceil((g.start - now()) / 1000);
+      ui.count.hidden = s <= 0;
+      if (ui.count.textContent !== String(s) && s > 0) { ui.count.textContent = String(s); ui.count.classList.remove('pop'); void ui.count.offsetWidth; ui.count.classList.add('pop'); }
+      ui.text.classList.add('dim');
+      ui.hTime.textContent = '—';
+    } else if (g.phase === 'race') {
+      ui.count.hidden = true;
+      ui.text.classList.remove('dim');
+      if (ui.input.disabled && g.racers.includes(you) && !typed.done) { ui.input.disabled = false; ui.input.placeholder = 'Type here…'; ui.input.focus(); }
+      const left = Math.max(0, Math.ceil((g.deadline - now()) / 1000));
+      ui.hTime.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+      ui.hTime.parentNode.classList.toggle('low', left <= 10);
+    }
+    const mine = g.prog?.[you];
+    const ms = mine?.t || (g.phase === 'race' ? now() - g.start : 0);
+    ui.hWpm.textContent = mine?.t ? `${mine.wpm} WPM` : ms > 1500 ? `${Math.round((typed.n / 5) / (ms / 60000))} WPM` : '0 WPM';
+    ui.hAcc.textContent = typed.keys ? `${Math.round((typed.good / typed.keys) * 100)}%` : '100%';
+  }
+
+  // Word by word: the current word must be typed exactly, then space moves on.
+  function words() { return g.text.split(' '); }
+  function target() { const w = words(); return w[typed.word] + (typed.word < w.length - 1 ? ' ' : ''); }
+  function prefix(a, b) { let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++; return i; }
+
+  function onBeforeInput(e) {
+    if (g?.phase !== 'race' || typed.done) return;
+    if (e.inputType === 'insertText' && e.data) {
+      const v = ui.input.value, t = target();
+      const pos = v.length;
+      typed.keys += e.data.length;
+      if (prefix(v, t) === pos && t.slice(pos, pos + e.data.length) === e.data) typed.good += e.data.length;
+    }
+  }
+
+  function onType() {
+    if (g?.phase !== 'race' || typed.done) return;
+    const w = words();
+    let v = ui.input.value;
+    let t = target();
+    while (v.length >= t.length && v.startsWith(t)) {
+      typed.base += t.length;
+      typed.word++;
+      v = v.slice(t.length);
+      if (typed.word >= w.length) break;
+      t = target();
+    }
+    ui.input.value = typed.word >= w.length ? '' : v;
+    const ok = typed.word >= w.length ? 0 : prefix(v, t);
+    typed.bad = v.length > ok;
+    typed.n = typed.base + ok;
+    ui.input.classList.toggle('bad', typed.bad);
+    if (typed.word >= w.length) finish();
+    drawText();
+    sendProg();
+  }
+
+  let progT = 0;
+  function sendProg(force) {
+    if (typed.n === typed.sent) return;
+    const fire = () => { progT = 0; typed.sent = typed.n; room.send({ t: 'prog', n: typed.n, acc: typed.keys ? (typed.good / typed.keys) * 100 : 100 }); if (g.prog?.[you]) { g.prog[you].n = typed.n; drawTrack(); } };
+    if (force) { clearTimeout(progT); fire(); return; }
+    if (!progT) progT = setTimeout(fire, 120);
+  }
+
+  function finish() {
+    typed.done = true;
+    typed.n = g.text.length;
+    sendProg(true);
+    ui.input.disabled = true;
+    ui.input.placeholder = 'Finished! Waiting for the others…';
+    const ms = now() - g.start;
+    const wpm = Math.round((g.text.length / 5) / (ms / 60000));
+    if (wpm > best()) { setBest(wpm); toast(`New personal best: ${wpm} WPM!`); }
+  }
+
+  function drawText() {
+    if (!ui.text) return;
+    const text = g.text;
+    const v = ui.input?.value || '';
+    const t = typed.word < words().length ? target() : '';
+    const ok = prefix(v, t);
+    const bad = Math.min(t.length, v.length) - ok;
+    const start = typed.base, curEnd = start + t.length;
+    ui.text.replaceChildren(...[
+      el('span', { class: 'done', text: text.slice(0, start + ok) }),
+      bad > 0 && el('span', { class: 'err', text: text.slice(start + ok, start + ok + bad) }),
+      g.phase === 'race' && !typed.done && el('span', { class: 'caret' }),
+      el('span', { class: 'cur', text: text.slice(start + ok + Math.max(0, bad), curEnd) }),
+      el('span', { class: 'rest', text: text.slice(curEnd) })].filter(Boolean));
+  }
+
+  function drawResults() {
+    const isHost = you === host;
+    const rows = g.results || [];
+    const mine = rows.find((r) => r.id === you);
+    ui.main.replaceChildren(el('div', { class: 'card results' },
+      el('h2', { text: rows[0]?.place ? `${rows[0].name} wins! 🏁` : 'Time is up!' }),
+      mine && el('p', { class: 'muted' }, mine.place ? `You came ${ordinal(mine.place)} at ${mine.wpm} WPM. ` : `You got ${Math.round((mine.n / g.text.length) * 100)}% of the way. `,
+        mine.wpm >= best() && mine.place ? el('span', { class: 'pb', text: 'Personal best!' }) : ''),
+      el('table', {}, el('tr', {}, el('th', { text: '' }), el('th', { text: 'Racer' }), el('th', { text: 'Speed' }), el('th', { text: 'Accuracy' }), el('th', { text: 'Time' })),
+        rows.map((r) => el('tr', { class: r.id === you ? 'me' : '' },
+          el('td', { class: 'place', text: r.place ? ['🥇', '🥈', '🥉'][r.place - 1] || `#${r.place}` : '—' }),
+          el('td', { text: r.name }), el('td', { text: `${r.wpm} WPM` }), el('td', { text: `${r.acc}%` }),
+          el('td', { text: r.t ? `${(r.t / 1000).toFixed(1)}s` : `${Math.round((r.n / g.text.length) * 100)}% done` })))),
+      isHost ? el('div', { class: 'btns' },
+        el('button', { type: 'button', class: 'primary big', text: 'Race again', onclick: () => room.send({ t: 'start', opts: g.opts }) }),
+        el('button', { type: 'button', class: 'big', text: 'Change length', onclick: () => room.send({ t: 'lobby' }) }))
+        : el('p', { class: 'muted', text: 'The host can start the next race.' })));
+    drawPeople();
+  }
+
+  function ordinal(n) { return n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th'); }
+
+  // ---------------------------------------------------------------- start
+  if (!API) { app.textContent = 'WineDog is not set up yet.'; return; }
+  const again = recall();
+  if (again) { showGate(); go(again, (m) => { remember(null); showGate(m); }); } else showGate();
+})();
+</script>
+</body>
+</html>

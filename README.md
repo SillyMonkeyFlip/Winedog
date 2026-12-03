@@ -131,6 +131,23 @@ The admin sign-in lasts 12 hours on a device.
   Pop-ups can be turned off in Settings. Send someone a message from the dev panel (click their name →
   Message). Tick **Important** and they can't dismiss it; it stays on their home page until you remove it.
 
+- **Statuses:** on the **Profile** tab people pick Online, Away, Do not disturb, Hidden or Offline, and can set a
+  status line ("🎮 Gaming", up to 60 characters) that clears itself after 1 hour, 4 hours, a day, a week, or never.
+  Do not disturb turns off pop-ups and incoming call ringing. Clear a bad status line in the dev panel (click their name → Status line → Clear).
+- **Pictures in chat:** the picture button next to the message box (or paste, or drag a picture in) sends a picture
+  to a friend or a group. Pictures are shrunk in the browser first and kept in the D1 database (table `chat_images`).
+- **Messages disappear after 24 hours,** in friend chats and group chats, pictures included. A message someone has
+  reported is kept until you delete it or dismiss the report in the dev panel, so you can still see what was reported.
+- **Reporting:** any message or picture (friend chats too, not just groups) can be reported from its `⋯` menu. Reports
+  show in the dev panel under Group chats → Reports, with the picture.
+- **Voice and video calls:** the phone and camera buttons at the top of a chat call that friend or the whole group
+  (up to 8 people). People get a ringing pop-up for 40 seconds; group calls then show a green **Join call** button.
+  Calls can be made small to keep using the site, and have mute, camera and screen sharing. The video goes straight
+  between the people in the call; the Worker only connects them (`worker/src/calls.js`, a Durable Object per call).
+  On strict networks (some school wifi) a call can fail to connect. To fix that, make a free TURN key in Cloudflare
+  (**Realtime → TURN → Create**) and add it with `npx wrangler secret put TURN_KEY_ID` and
+  `npx wrangler secret put TURN_KEY_API_TOKEN` in the `worker` folder. The free plan covers 1,000 GB a month.
+
 The new database tables and columns are created by the Worker itself the first time they're needed,
 so nothing has to be run by hand after pushing.
 
@@ -205,6 +222,25 @@ The Draw tab has three multiplayer tabs. Someone presses **Make a room** and sen
 - **Sniff It Out:** take turns drawing a secret word while everyone else guesses in the chat. Faster guesses score more, and letter hints appear as time runs low.
 
 Rooms run in the Cloudflare Worker (`worker/src/rooms.js`, a Durable Object per room code) and only live in memory, so a room disappears a minute or two after everyone leaves.
+
+- **Corkboard** (also on the Draw tab, no code needed): one big 200 by 200 pixel board shared by everyone on WineDog.
+  Pick a pin color, tap a spot, and pin it. Everyone gets one pin a minute; admins have no wait, so they can cover up
+  anything bad. Tapping a spot shows who pinned it. The board is saved for good in its own Durable Object (`worker/src/wall.js`).
+
+## Zoomies (typing race)
+
+**Zoomies** is in the Games list. Someone makes a race room and sends the 5-letter code; everyone types the same
+passage and their dog runs across the track as they go. Each word has to be typed exactly before space moves on,
+so a typo stops your dog until you fix it. The host picks Short, Medium or Long and can start again straight away.
+It works alone too, for practice. Wins in a room are counted, and your best speed is kept on your device.
+Races use the same live rooms as the Draw tab (`worker/src/rooms.js`, room type `race`); the page is `Games/Zoomies/index.html`.
+## Weather, Radio and Music
+
+These tabs are in `assets/weather.js`, `assets/radio.js` and `assets/music.js` (shared bits in `assets/media-common.js`, styles in `assets/media-tabs.css`). They use free services with no keys:
+
+- **Weather:** forecasts from Open-Meteo, rain radar from RainViewer (its free tiles stop at zoom 7, so close-up radar looks blocky), map tiles from CARTO/OpenStreetMap. The map library (Leaflet) loads from cdn.jsdelivr.net, which `sw.js` already sends through the Worker on school wifi.
+- **Radio:** stations from the Radio Browser directory. Only https streams are listed, because browsers block http audio on an https site.
+- **Music:** song search and 30-second previews from Apple's iTunes Search API. Full songs play through YouTube's own embedded player; the Worker's `/api/music/yt` (in `worker/src/media.js`) finds the song's video. Some music videos don't allow embedding, so the tab tries the next match and then falls back to the preview.
 
 ## Changing things
 

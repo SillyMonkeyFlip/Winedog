@@ -34,6 +34,7 @@ const NEW_GROUPS_PER_DAY = 10;
 const MSG_MAX = 1000;
 const MSG_PER_MINUTE = 20;
 const PAGE = 100;
+const CHAT_TTL = 24 * 3600;     // messages disappear after a day (see social.js)
 
 export const GROUP_SCHEMA = [
   `CREATE TABLE IF NOT EXISTS chat_groups (
@@ -156,9 +157,10 @@ async function fixOwner(env, g, h) {
 
 function deleteGroupRows(env, id) {
   return env.DB.batch([
+    env.DB.prepare("DELETE FROM chat_images WHERE key IN (SELECT image FROM group_messages WHERE group_id = ? AND image != '')").bind(id),
     env.DB.prepare('DELETE FROM group_messages WHERE group_id = ?').bind(id),
     env.DB.prepare('DELETE FROM group_members WHERE group_id = ?').bind(id),
-    env.DB.prepare('DELETE FROM group_reports WHERE group_id = ?').bind(id),
+    env.DB.prepare('DELETE FROM group_reports WHERE group_id = ? AND dm = 0').bind(id),
     env.DB.prepare("DELETE FROM notifications WHERE kind = 'chat' AND link = ?").bind('#chat/g' + id),
     env.DB.prepare('DELETE FROM chat_groups WHERE id = ?').bind(id),
   ]);
@@ -168,8 +170,8 @@ function deleteGroupRows(env, id) {
 export async function groupUnread(env, accountId) {
   const r = await env.DB.prepare(
     `SELECT COUNT(*) AS n FROM group_members m JOIN group_messages g ON g.group_id = m.group_id
-      WHERE m.account_id = ?1 AND g.id > m.last_read_id AND g.from_id != ?1 AND g.system = 0 AND g.deleted_by IS NULL`
-  ).bind(accountId).first();
+      WHERE m.account_id = ?1 AND g.id > m.last_read_id AND g.from_id != ?1 AND g.system = 0 AND g.deleted_by IS NULL AND g.created_at > ?2`
+  ).bind(accountId, Math.floor(Date.now() / 1000) - CHAT_TTL).first();
   return r?.n || 0;
 }
 
@@ -191,6 +193,7 @@ function msgOut(r, me) {
     mine: r.from_id === me,
     system: !!r.system,
     body: deleted ? '' : r.body,
+    image: deleted ? '' : (r.image || ''),
     deleted: deleted ? r.deleted_by : null,
     at: r.created_at,
   };
@@ -259,7 +262,10 @@ export async function groupRoute(request, env, path, m, h) {
     const msg = await env.DB.prepare('SELECT * FROM group_messages WHERE id = ? AND group_id = ?').bind(Number(q.mid), group.id).first();
     if (!msg || msg.system) throw new HttpError(404, 'Message not found.');
     if (msg.from_id !== me && group.owner_id !== me) throw new HttpError(403, 'You can only delete your own messages.');
-    await env.DB.prepare('UPDATE group_messages SET deleted_by = ? WHERE id = ? AND deleted_by IS NULL').bind(msg.from_id === me ? 'self' : 'owner', msg.id).run();
+    await env.DB.batch([
+      h.dropImageSql(env, 'group_messages', msg.id, true),
+      env.DB.prepare("UPDATE group_messages SET deleted_by = ? WHERE id = ? AND deleted_by IS NULL").bind(msg.from_id === me ? 'self' : 'owner', msg.id),
+    ]);
     return json({ ok: true });
   }
   if (m === 'POST' && (q = match(path, '/api/groups/:id/messages/:mid/report'))) {
@@ -268,7 +274,7 @@ export async function groupRoute(request, env, path, m, h) {
     if (!msg || msg.system) throw new HttpError(404, 'Message not found.');
     if (msg.from_id === me) throw new HttpError(400, "You can't report your own message.");
     const body = await h.readJson(request);
-    const dup = await env.DB.prepare('SELECT id FROM group_reports WHERE message_id = ? AND reporter_id = ?').bind(msg.id, me).first();
+    const dup = await env.DB.prepare('SELECT id FROM group_reports WHERE dm = 0 AND message_id = ? AND reporter_id = ?').bind(msg.id, me).first();
     if (!dup) {
       const today = await env.DB.prepare('SELECT COUNT(*) AS n FROM group_reports WHERE reporter_id = ? AND created_at > ?').bind(me, h.nowSec() - 86400).first();
       if (today.n >= 30) throw new HttpError(429, "You've sent a lot of reports today. The admins will look at them.");
@@ -284,18 +290,18 @@ async function listGroups(env, me, h) {
   const { results } = await env.DB.prepare(
     `SELECT g.id, g.name, g.owner_id, g.last_msg_at,
             (SELECT COUNT(*) FROM group_members x WHERE x.group_id = g.id) AS member_count,
-            (SELECT COUNT(*) FROM group_messages mm WHERE mm.group_id = g.id AND mm.id > m.last_read_id AND mm.from_id != ?1 AND mm.system = 0 AND mm.deleted_by IS NULL) AS unread,
-            (SELECT mm.id FROM group_messages mm WHERE mm.group_id = g.id AND mm.deleted_by IS NULL ORDER BY mm.id DESC LIMIT 1) AS last_id
+            (SELECT COUNT(*) FROM group_messages mm WHERE mm.group_id = g.id AND mm.id > m.last_read_id AND mm.from_id != ?1 AND mm.system = 0 AND mm.deleted_by IS NULL AND mm.created_at > ?2) AS unread,
+            (SELECT mm.id FROM group_messages mm WHERE mm.group_id = g.id AND mm.deleted_by IS NULL AND mm.created_at > ?2 ORDER BY mm.id DESC LIMIT 1) AS last_id
        FROM group_members m JOIN chat_groups g ON g.id = m.group_id
       WHERE m.account_id = ?1
       ORDER BY g.last_msg_at DESC`
-  ).bind(me).all();
+  ).bind(me, h.chatCutoff(h.nowSec())).all();
   // Last message preview and a few faces for the group picture.
   const lastIds = results.map((r) => r.last_id).filter(Boolean);
   const last = new Map();
   if (lastIds.length) {
     const { results: lm } = await env.DB.prepare(
-      `SELECT g.id, g.body, g.system, g.from_id, a.name, a.display_name FROM group_messages g LEFT JOIN accounts a ON a.id = g.from_id
+      `SELECT g.id, g.body, g.image, g.system, g.from_id, a.name, a.display_name FROM group_messages g LEFT JOIN accounts a ON a.id = g.from_id
         WHERE g.id IN (${lastIds.map(() => '?').join(',')})`
     ).bind(...lastIds).all();
     for (const r of lm) last.set(r.id, r);
@@ -325,7 +331,7 @@ async function listGroups(env, me, h) {
       unread: r.unread,
       lastAt: r.last_msg_at,
       faces: faces.get(r.id) || [],
-      last: l ? { body: l.body.slice(0, 80), system: !!l.system, mine: l.from_id === me, from: l.system ? '' : h.cardName({ id: l.from_id, name: l.name, display_name: l.display_name }) } : null,
+      last: l ? { body: l.body.slice(0, 80) || (l.image ? '📷 Picture' : ''), system: !!l.system, mine: l.from_id === me, from: l.system ? '' : h.cardName({ id: l.from_id, name: l.name, display_name: l.display_name }) } : null,
     };
   });
 }
@@ -385,9 +391,10 @@ async function readMessages(env, me, groupId, url, h) {
   const { group, member } = await requireMember(env, groupId, me, h.HttpError);
   const after = Number(url.searchParams.get('after')) || 0;
   const before = Number(url.searchParams.get('before')) || 0;
+  const cutoff = h.chatCutoff(h.nowSec()); // messages disappear after a day
   const { results } = before
-    ? await env.DB.prepare('SELECT * FROM group_messages WHERE group_id = ? AND id < ? ORDER BY id DESC LIMIT ?').bind(group.id, before, PAGE).all()
-    : await env.DB.prepare('SELECT * FROM group_messages WHERE group_id = ? AND id > ? ORDER BY id DESC LIMIT ?').bind(group.id, after, PAGE).all();
+    ? await env.DB.prepare('SELECT * FROM group_messages WHERE group_id = ? AND id < ? AND created_at > ? ORDER BY id DESC LIMIT ?').bind(group.id, before, cutoff, PAGE).all()
+    : await env.DB.prepare('SELECT * FROM group_messages WHERE group_id = ? AND id > ? AND created_at > ? ORDER BY id DESC LIMIT ?').bind(group.id, after, cutoff, PAGE).all();
   results.reverse();
   // Deleted messages seen earlier: let the page hide them.
   const { results: gone } = after
@@ -423,13 +430,14 @@ async function sendMessage(request, env, account, groupId, h) {
   const { group } = await requireMember(env, groupId, account.id, HttpError);
   const body = await h.readJson(request);
   const text = cleanBody(body.body, MSG_MAX);
-  if (!text) throw new HttpError(400, 'Type a message.');
+  if (!text && !body.image) throw new HttpError(400, 'Type a message.');
   const now = h.nowSec();
   const muted = mutedText(account.chat_muted_until, now);
   if (muted) throw new HttpError(403, muted);
   const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM group_messages WHERE from_id = ? AND created_at > ?').bind(account.id, now - 60).first();
   if (recent.n >= MSG_PER_MINUTE) throw new HttpError(429, 'Slow down a little, then try again.');
-  const r = await env.DB.prepare('INSERT INTO group_messages (group_id, from_id, body, created_at) VALUES (?, ?, ?, ?)').bind(group.id, account.id, text, now).run();
+  const image = body.image ? await h.storeImage(env, account, body.image) : '';
+  const r = await env.DB.prepare('INSERT INTO group_messages (group_id, from_id, body, image, created_at) VALUES (?, ?, ?, ?, ?)').bind(group.id, account.id, text, image, now).run();
   const id = r.meta.last_row_id;
   const link = '#chat/g' + group.id;
   // One alert per group until it's read, kept up to date with the newest message.
@@ -443,9 +451,9 @@ async function sendMessage(request, env, account, groupId, h) {
     env.DB.prepare(
       `INSERT INTO notifications (account_id, kind, title, body, link, pinned, created_at)
        SELECT account_id, 'chat', ?1, ?2, ?3, 0, ?4 FROM group_members WHERE group_id = ?5 AND account_id != ?6`
-    ).bind(`${h.cardName(account)} in ${group.name}`.slice(0, 120), text.slice(0, 140), link, now, group.id, account.id),
+    ).bind(`${h.cardName(account)} in ${group.name}`.slice(0, 120), text.slice(0, 140) || '📷 Picture', link, now, group.id, account.id),
   ]);
-  return json({ ok: true, message: msgOut({ id, from_id: account.id, body: text, system: 0, created_at: now, deleted_by: null }, account.id) });
+  return json({ ok: true, message: msgOut({ id, from_id: account.id, body: text, image, system: 0, created_at: now, deleted_by: null }, account.id) });
 }
 
 // ---------------------------------------------------------------- admin routes
@@ -458,19 +466,22 @@ export async function adminGroupRoute(request, env, path, m, h) {
       `SELECT g.id, g.name, g.owner_id, g.created_at, g.last_msg_at, o.name AS owner_name, o.display_name AS owner_display, o.email AS owner_email,
               (SELECT COUNT(*) FROM group_members x WHERE x.group_id = g.id) AS member_count,
               (SELECT COUNT(*) FROM group_messages x WHERE x.group_id = g.id AND x.system = 0) AS message_count,
-              (SELECT COUNT(*) FROM group_reports x WHERE x.group_id = g.id AND x.resolved_at IS NULL) AS open_reports
+              (SELECT COUNT(*) FROM group_reports x WHERE x.group_id = g.id AND x.dm = 0 AND x.resolved_at IS NULL) AS open_reports
          FROM chat_groups g LEFT JOIN accounts o ON o.id = g.owner_id
         ORDER BY open_reports > 0 DESC, g.last_msg_at DESC LIMIT 300`
     ).all();
     const { results: reports } = await env.DB.prepare(
-      `SELECT r.id, r.message_id, r.group_id, r.reason, r.created_at, g.name AS group_name,
-              msg.body, msg.from_id, msg.deleted_by, msg.created_at AS msg_at,
+      `SELECT r.id, r.message_id, r.group_id, r.reason, r.created_at, r.dm, g.name AS group_name,
+              COALESCE(msg.body, dmm.body) AS body, COALESCE(msg.image, dmm.image) AS image,
+              COALESCE(msg.from_id, dmm.from_id) AS from_id, COALESCE(msg.deleted_by, dmm.deleted_by) AS deleted_by,
+              COALESCE(msg.created_at, dmm.created_at) AS msg_at, dmm.to_id,
               s.name AS from_name, s.display_name AS from_display, s.email AS from_email, s.chat_muted_until AS from_muted,
               p.name AS by_name, p.display_name AS by_display
          FROM group_reports r
-         LEFT JOIN chat_groups g ON g.id = r.group_id
-         LEFT JOIN group_messages msg ON msg.id = r.message_id
-         LEFT JOIN accounts s ON s.id = msg.from_id
+         LEFT JOIN chat_groups g ON g.id = r.group_id AND r.dm = 0
+         LEFT JOIN group_messages msg ON msg.id = r.message_id AND r.dm = 0
+         LEFT JOIN messages dmm ON dmm.id = r.message_id AND r.dm = 1
+         LEFT JOIN accounts s ON s.id = COALESCE(msg.from_id, dmm.from_id)
          LEFT JOIN accounts p ON p.id = r.reporter_id
         WHERE r.resolved_at IS NULL ORDER BY r.id DESC LIMIT 200`
     ).all();
@@ -481,7 +492,7 @@ export async function adminGroupRoute(request, env, path, m, h) {
     if (m === 'GET') {
       const { results } = await env.DB.prepare(
         `SELECT msg.*, a.name AS from_name, a.display_name AS from_display, a.email AS from_email,
-                (SELECT COUNT(*) FROM group_reports r WHERE r.message_id = msg.id AND r.resolved_at IS NULL) AS reports
+                (SELECT COUNT(*) FROM group_reports r WHERE r.message_id = msg.id AND r.dm = 0 AND r.resolved_at IS NULL) AS reports
            FROM group_messages msg LEFT JOIN accounts a ON a.id = msg.from_id
           WHERE msg.group_id = ? ORDER BY msg.id DESC LIMIT 300`
       ).bind(g.id).all();
@@ -514,8 +525,9 @@ export async function adminGroupRoute(request, env, path, m, h) {
   if (m === 'DELETE' && (q = match(path, '/api/admin/group-messages/:mid'))) {
     const now = h.nowSec();
     await env.DB.batch([
-      env.DB.prepare("UPDATE group_messages SET deleted_by = 'admin' WHERE id = ?").bind(Number(q.mid)),
-      env.DB.prepare('UPDATE group_reports SET resolved_at = ? WHERE message_id = ? AND resolved_at IS NULL').bind(now, Number(q.mid)),
+      h.dropImageSql(env, 'group_messages', q.mid),
+      env.DB.prepare("UPDATE group_messages SET deleted_by = 'admin', image = '' WHERE id = ?").bind(Number(q.mid)),
+      env.DB.prepare('UPDATE group_reports SET resolved_at = ? WHERE message_id = ? AND dm = 0 AND resolved_at IS NULL').bind(now, Number(q.mid)),
     ]);
     return json({ ok: true });
   }

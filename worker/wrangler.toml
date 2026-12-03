@@ -32,6 +32,24 @@ class_name = "Room"
 tag = "rooms-v1"
 new_sqlite_classes = ["Room"]
 
+# Corkboard: the one shared pixel board (Draw tab). One Durable Object named "main", see src/wall.js.
+[[durable_objects.bindings]]
+name = "WALL"
+class_name = "Wall"
+
+[[migrations]]
+tag = "wall-v1"
+new_sqlite_classes = ["Wall"]
+
+# Voice and video calls: one Durable Object per call passes connection details between people. See src/calls.js.
+[[durable_objects.bindings]]
+name = "CALLS"
+class_name = "CallRoom"
+
+[[migrations]]
+tag = "calls-v1"
+new_sqlite_classes = ["CallRoom"]
+
 # Special-only game files (Changed). Sent only to Special and Admin accounts, see src/special-games.js.
 [[kv_namespaces]]
 binding = "GAMEFILES"
