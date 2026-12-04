@@ -179,7 +179,7 @@
       ...row('Dog chat', el('div', {},
         el('label', { class: 'check', style: 'margin:0' },
           el('input', { type: 'checkbox', checked: !!a.dog_chat, onchange: (e) => setDogChat(a, e.target.checked) }),
-          ' Can talk to the WineDog chat bot (Ask WineDog tab)'),
+          ' Can talk to the WineDog chat bot (the round dog button in the corner)'),
         dogUsageLine())),
       ...row('Last login', a.last_login_at ? full(a.last_login_at) : 'Never'),
       ...row('Code last emailed', a.code_sent_at ? full(a.code_sent_at) : 'Never'),

@@ -262,11 +262,15 @@ The **Tools** tab (code in `assets/tools.js`, Worker side in `worker/src/tools.j
 
 ## Ask WineDog (dog chat bot)
 
-The **Dog** tab is a chat with WineDog, a cute brown cartoon dog. The page is `assets/dogchat.js`; the Worker side is `worker/src/dog.js`.
+The round dog button in the bottom-right corner of the signed-in site opens a chat with WineDog. The dog is drawn with the
+WineDog buddy sprites (the pixel dachshund from `worker/src/buddy-sprite.js`, sent by the Worker to signed-in people and kept in
+the browser). The button and chat hide while a game or Draw is open, and move up out of the way of the bottom menu on phones,
+a small call window, the chat box and the radio bar. The page is `assets/dogchat.js`; the Worker side is `worker/src/dog.js`.
 
-- **Who can use it:** in `/dev`, open someone's account and tick **Dog chat**. Everyone else sees the tab with the dog fast asleep.
-- **What the dog does:** sips its glass of "wine" (grape juice!) while waiting, tilts its head with a thought bubble while
-  thinking, moves its mouth while the answer types out, and sleeps (nightcap and Zzz) when someone can't chat. Tap it for hearts.
+- **Who can use it:** in `/dev`, open someone's account and tick **Dog chat**. Everyone else sees the button with the dog fast asleep.
+- **What the dog does:** sits and blinks while waiting, and every few seconds sips its glass of "wine" (grape juice!); bobs its head
+  with a thought bubble while thinking; pants happily with its tongue out while the answer types out; and lies down asleep (Zzz)
+  when someone can't chat. Tap it for hearts. Press Esc or the X to close the chat.
 - **Free, never billed:** it uses Cloudflare Workers AI (the `[ai]` binding in `wrangler.toml`, model Llama 3.1 8B). Cloudflare gives
   10,000 free AI units ("neurons") a day. The Worker keeps its own count and puts the dog to sleep for the whole site at 7,000
   (about 2,000 messages), and each person gets 40 messages a day. Both reset at midnight UTC. On the free Workers plan Cloudflare
