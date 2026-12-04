@@ -222,7 +222,11 @@
     if (m.deleted) bubble.textContent = deletedText(m.deleted);
     else {
       if (m.image) bubble.append(picNode(m.image));
-      if (m.body) bubble.append(el('span', { class: 'bubble-text', textContent: m.body }));
+      // A game invite: show a Join card instead of the raw link.
+      const inv = m.body && window.WDInvite?.parse(m.body);
+      const text = inv ? m.body.replace(inv.url, '').trim() : m.body;
+      if (text) bubble.append(el('span', { class: 'bubble-text', textContent: text }));
+      if (inv) { bubble.classList.add('has-invite'); bubble.append(window.WDInvite.card(inv, m.mine)); }
     }
     row.append(bubble);
     if (!m.deleted) row.append(iconBtn('dots', 'More', (e) => msgMenu(e, m, box), 'msg-more'));

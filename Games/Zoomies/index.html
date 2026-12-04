@@ -231,8 +231,12 @@
     const chip = el('button', { type: 'button', class: 'chip', title: 'Copy the room code', onclick: () => navigator.clipboard?.writeText(room.code).then(() => toast(`Copied ${room.code}. Send it to your friends!`), () => toast('Room code: ' + room.code)) },
       el('small', { text: 'Room' }), el('b', { text: room.code }));
     const leave = el('button', { type: 'button', text: 'Leave', onclick: () => { remember(null); showGate(); } });
+    // Inside WineDog: send friends a link straight into this room (assets/invite.js on the main page).
+    let inviter = null;
+    try { inviter = window.parent !== window && window.parent.WDInvite; } catch {}
+    const invite = inviter ? el('button', { type: 'button', class: 'primary', text: 'Invite friends', onclick: () => inviter.open({ kind: 'race', code: room.code }) }) : null;
     app.replaceChildren(el('div', { class: 'room' },
-      el('div', { class: 'top' }, el('span', { class: 'logo', text: 'Zoomies' }), chip, ui.status, el('span', { class: 'grow' }), ui.wins, leave),
+      el('div', { class: 'top' }, el('span', { class: 'logo', text: 'Zoomies' }), chip, ui.status, el('span', { class: 'grow' }), ui.wins, invite, leave),
       ui.track,
       el('div', { class: 'body' }, ui.main, el('div', { class: 'side' }, ui.people, chatBox))));
     chat.forEach(addChat);
@@ -319,7 +323,7 @@
     const n = players.filter((p) => p.online).length;
     ui.main.replaceChildren(el('div', { class: 'card lobby' },
       el('h2', { text: 'Waiting at the starting line' }),
-      el('p', { class: 'muted', text: `Send your friends the code ${room.code}. ${n === 1 ? 'Just you so far, which is fine for practice.' : `${n} racers are here.`}` }),
+      el('p', { class: 'muted', text: `Invite friends, or send them the code ${room.code}. ${n === 1 ? 'Just you so far, which is fine for practice.' : `${n} racers are here.`}` }),
       el('p', { class: 'muted', text: 'Passage length' }), lengthPicker(!isHost),
       isHost ? el('button', { type: 'button', class: 'primary big', text: n === 1 ? 'Start a practice run' : 'Start the race', onclick: () => room.send({ t: 'start', opts: g.opts }) })
         : el('p', { class: 'muted', text: 'Waiting for the host to start…' })));

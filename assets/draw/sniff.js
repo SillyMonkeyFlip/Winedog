@@ -170,7 +170,7 @@
 
   L.keys(() => board, () => active && !!board && !pane.hidden);
 
-  S.show = (p) => { pane = p; active = true; if (!gate) showGate(); };
+  S.show = (p) => { pane = p; active = true; if (!gate || L.wanted('sniff', room)) showGate(); };
   S.hide = () => { active = false; };
   S._room = () => room;
   S._board = () => board;

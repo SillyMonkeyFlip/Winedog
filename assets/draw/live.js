@@ -412,6 +412,17 @@
   function recall(kind) { try { return sessionStorage.getItem('wd_room_' + kind); } catch { return null; } }
   L.forget = forget;
 
+  // An invite link asked for this room (see assets/invite.js). Answers true when the tab should
+  // leave the room it's in (if any) and show the gate again, which then joins the invited room.
+  L.wanted = (kind, room) => {
+    const want = W.wantRoom?.[kind];
+    if (!want) return false;
+    delete W.wantRoom[kind];
+    if (room && room.code === want) return false;
+    room?.close();
+    return true;
+  };
+
   // Room header: title, code chip (click to copy), people, leave.
   L.header = (room, title, onLeave) => {
     const people = el('div', { class: 'lv-people' });
@@ -420,7 +431,9 @@
       navigator.clipboard?.writeText(room.code).then(() => toast(`Copied ${room.code}. Send it to your friends!`), () => toast('Room code: ' + room.code));
     } }, el('small', { text: 'Room' }), el('b', { text: room.code }), icon('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>'));
     const leave = el('button', { type: 'button', class: 'small', text: 'Leave', onclick: () => { forget(room.kind); room.close(); onLeave(); } });
-    const head = el('div', { class: 'sc-top lv-top' }, el('h2', { text: title }), chip, status, people, el('span', { class: 'lv-grow' }), leave);
+    const invite = window.WDInvite && el('button', { type: 'button', class: 'small primary lv-invite', title: 'Send friends a link into this room', text: 'Invite friends',
+      onclick: () => window.WDInvite.open({ kind: room.kind, code: room.code }) });
+    const head = el('div', { class: 'sc-top lv-top' }, el('h2', { text: title }), chip, status, people, el('span', { class: 'lv-grow' }), invite, leave);
     const draw = () => {
       people.replaceChildren(...room.players.filter((p) => p.online).map((p) => {
         const a = L.avatar(p, 26);

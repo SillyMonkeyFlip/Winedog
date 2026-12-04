@@ -67,7 +67,7 @@
   T.show = (p) => {
     pane = p;
     active = true;
-    if (!gate) showGate();
+    if (!gate || L.wanted('canvas', room)) showGate();
   };
   T.hide = () => { active = false; };
   T._room = () => room;

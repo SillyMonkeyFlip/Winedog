@@ -361,6 +361,15 @@
   async function route() {
     if (!started) return;
     const h = decodeURIComponent(location.hash.slice(1));
+    // Invite link: #join/<kind>/<CODE>. Remember the room, then go to the game that hosts it.
+    if (h.startsWith('join/') && window.WDInvite) {
+      const [, kind, code] = h.split('/');
+      const dest = window.WDInvite.arrive(kind, code);
+      // Already playing that game: reload it so it joins the new room.
+      if (current && dest === '#play/' + enc(current.path)) $('game-frame').src = gameUrl(current);
+      location.replace(dest);
+      return;
+    }
     if (h.startsWith('play/')) {
       await loadGames();
       const g = byPath.get(h.slice(5));
@@ -471,6 +480,14 @@
     toast(isMuted() ? 'Sound off' : 'Sound on');
   });
 
+  // Invite friends to the game that's open. In Zoomies, invite them into your race room.
+  $('btn-invite')?.addEventListener('click', () => {
+    if (!current || !window.WDInvite) return;
+    let race = null;
+    if (current.path === 'Zoomies') { try { race = sessionStorage.getItem('wd_room_race'); } catch {} }
+    window.WDInvite.open(race ? { kind: 'race', code: race } : { game: current.path, name: current.name });
+  });
+
   $('btn-popout').addEventListener('click', popOut);
   $('btn-fullscreen').addEventListener('click', fullscreen);
 
@@ -490,6 +507,11 @@
   // ---------------------------------------------------------------- public
 
   window.WineDogGames = {
+    // Name and icon of a game by its path, once the list has loaded (used by chat invites).
+    info(path) {
+      const g = byPath.get(path);
+      return g ? { name: g.name, icon: iconUrl(g) } : null;
+    },
     start() {
       started = true;
       window.__wdMuted = isMuted();

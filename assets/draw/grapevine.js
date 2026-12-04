@@ -300,7 +300,7 @@
 
   L.keys(() => board, () => active && !!board && !pane.hidden);
 
-  G.show = (p) => { pane = p; active = true; if (!gate) showGate(); };
+  G.show = (p) => { pane = p; active = true; if (!gate || L.wanted('grapevine', room)) showGate(); };
   G.hide = () => { active = false; };
   G._room = () => room;
   G._board = () => board;

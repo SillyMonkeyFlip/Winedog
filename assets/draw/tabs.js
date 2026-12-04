@@ -74,7 +74,10 @@
   W.show = () => {
     ensureShell();
     visibleNow = true;
-    W.openTab(current?.id || saved);
+    // An invite link (assets/invite.js) can ask for a particular tab.
+    const want = W.wantTab;
+    W.wantTab = null;
+    W.openTab(want || current?.id || saved);
   };
   W.hide = () => {
     if (!visibleNow) return;
