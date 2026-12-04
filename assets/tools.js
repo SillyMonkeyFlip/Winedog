@@ -1,4 +1,4 @@
-// Tools tab: network speed test, website screenshots and a screen recorder.
+// Tools tab: network speed test, website screenshots, a screen recorder and an HTML viewer.
 // Adds its own menu tab and page, so 1/index.html only needs the <script> tag.
 // The Worker side is worker/src/tools.js.
 (() => {
@@ -107,6 +107,36 @@
   @keyframes wdt-blink { 50% { opacity: .2; } }
   .wdt-spin { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--text); border-radius: 50%; animation: wdt-rot .8s linear infinite; vertical-align: -2px; margin-right: 6px; }
   @keyframes wdt-rot { to { transform: rotate(360deg); } }
+  .wdt-wrap.wdt-wide { max-width: 1500px; }
+  .wdv-drop { margin-top: 14px; border: 2px dashed var(--line); border-radius: 12px; padding: 22px 12px; text-align: center; color: var(--muted); font-size: 13.5px; transition: border-color .15s, background .15s; }
+  .wdv-drop.over { border-color: var(--accent); background: var(--bg); color: var(--text); }
+  .wdv-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .wdv-bar .check { margin: 0 0 0 6px; }
+  .wdv-pick { max-width: 320px; width: auto; padding: 6px 10px; font-size: 13px; }
+  .wdv-pick.ask { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .wdv-grid { display: grid; grid-template-columns: 200px minmax(0, 1fr) minmax(0, 1.25fr); gap: 10px; height: 72vh; min-height: 420px; }
+  .wdv-side, .wdv-code, .wdv-frame-box { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; min-height: 0; }
+  .wdv-side { overflow: auto; background: var(--panel); padding: 6px; }
+  .wdv-list-head { font-size: 12px; color: var(--muted); padding: 4px 6px 8px; word-break: break-all; }
+  .wdv-file { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 6px; padding: 5px 7px; font-size: 12.5px; color: var(--text); cursor: pointer; font-family: ui-monospace, Consolas, monospace; }
+  .wdv-file span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+  .wdv-file:hover { background: var(--bg); }
+  .wdv-file.on { background: var(--bg); outline: 1px solid var(--line); }
+  .wdv-file.entry { font-weight: 700; }
+  .wdv-file.entry::before { content: '\\25B6  '; float: left; margin-right: 4px; color: var(--accent); }
+  .wdv-file.bin { color: var(--muted); }
+  .wdv-code { display: flex; flex-direction: column; background: var(--panel); }
+  .wdv-edit-name { font-size: 12px; color: var(--muted); padding: 6px 10px; border-bottom: 1px solid var(--line); font-family: ui-monospace, Consolas, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wdv-editor { flex: 1; width: 100%; min-height: 0; border: 0; border-radius: 0; resize: none; margin: 0; padding: 10px; font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; tab-size: 2; background: transparent; color: var(--text); white-space: pre; }
+  .wdv-editor:focus { outline: none; }
+  .wdv-frame-box { background: #fff; }
+  .wdv-frame { width: 100%; height: 100%; border: 0; display: block; background: #fff; }
+  @media (max-width: 1000px) {
+    .wdv-grid { grid-template-columns: 1fr; height: auto; }
+    .wdv-side { max-height: 160px; }
+    .wdv-code { height: 260px; }
+    .wdv-frame-box { height: 70vh; }
+  }
   @media (max-width: 640px) {
     .wdt-gauges { grid-template-columns: 1fr 1fr; }
     .wdt-gauge.big .v { font-size: 34px; }
@@ -124,11 +154,12 @@
   let pane = store.get('wd_tools_pane', 'speed');
   wrap.append(
     h('h1', { text: 'Tools' }),
-    h('p', { class: 'muted settings-note', text: 'Test your internet speed, take screenshots of websites, and record your screen.' }),
-    h('div', { class: 'wdt-tabs' }, seg([['speed', 'Speed test'], ['shot', 'Screenshot'], ['rec', 'Screen recorder']], pane, (v) => { pane = v; store.set('wd_tools_pane', v); showPane(); })),
+    h('p', { class: 'muted settings-note', text: 'Test your internet speed, take screenshots of websites, record your screen, and try out web pages.' }),
+    h('div', { class: 'wdt-tabs' }, seg([['speed', 'Speed test'], ['shot', 'Screenshot'], ['rec', 'Screen recorder'], ['html', 'HTML viewer']], pane, (v) => { pane = v; store.set('wd_tools_pane', v); showPane(); })),
   );
   function showPane() {
     for (const [k, el] of Object.entries(panes)) el.hidden = k !== pane;
+    wrap.classList.toggle('wdt-wide', pane === 'html');
   }
 
   // ================================================================ speed test
@@ -728,10 +759,342 @@
     return { root, showResult };
   })();
 
+  // ================================================================ HTML viewer
+  // Opens a single HTML file, a zip or a whole folder and shows it in a frame.
+  // The files go into Cache Storage ('wd-htmlview') under /htmlview/<id>/..., and sw.js
+  // answers those addresses from the cache, so relative links like css/style.css,
+  // ../img/a.png and fetch('data.json') work the same as on a real web server.
+
+  const viewer = (() => {
+    const CACHE = 'wd-htmlview';
+    const TYPES = {
+      html: 'text/html', htm: 'text/html', css: 'text/css', js: 'text/javascript', mjs: 'text/javascript',
+      json: 'application/json', map: 'application/json', txt: 'text/plain', md: 'text/plain', csv: 'text/csv',
+      xml: 'application/xml', svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg',
+      gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', ico: 'image/x-icon', bmp: 'image/bmp',
+      mp3: 'audio/mpeg', ogg: 'audio/ogg', wav: 'audio/wav', m4a: 'audio/mp4', mp4: 'video/mp4', webm: 'video/webm',
+      woff: 'font/woff', woff2: 'font/woff2', ttf: 'font/ttf', otf: 'font/otf', wasm: 'application/wasm',
+      pdf: 'application/pdf', glb: 'model/gltf-binary', gltf: 'model/gltf+json',
+    };
+    const TEXT = /\.(html?|css|m?js|json|txt|md|csv|xml|svg)$/i;
+    const ext = (p) => (p.match(/\.([^./]+)$/)?.[1] || '').toLowerCase();
+    const isHtml = (p) => /\.html?$/i.test(p);
+    const STARTER = '<!DOCTYPE html>\n<html>\n<head>\n  <style>\n    body { font-family: sans-serif; padding: 20px; }\n  </style>\n</head>\n<body>\n  <h1>Hello!</h1>\n  <p>Type HTML here and it shows up on the right.</p>\n</body>\n</html>\n';
+
+    let files = new Map(); // path -> Blob
+    let entry = '';        // the HTML file shown in the frame
+    let editing = '';      // the text file in the editor
+    let sid = '';          // changes on every upload so old frames never mix with new files
+    let label = '';
+
+    const root = h('div');
+    const zipIn = h('input', { type: 'file', accept: '.zip,application/zip', hidden: true });
+    const dirIn = h('input', { type: 'file', hidden: true, webkitdirectory: true, multiple: true });
+    const fileIn = h('input', { type: 'file', multiple: true, hidden: true });
+    const zipBtn = h('button', { type: 'button', class: 'small', text: 'Open zip', onclick: () => zipIn.click() });
+    const dirBtn = h('button', { type: 'button', class: 'small', text: 'Open folder', onclick: () => dirIn.click() });
+    const fileBtn = h('button', { type: 'button', class: 'small', text: 'Open files', onclick: () => fileIn.click() });
+    const newBtn = h('button', { type: 'button', class: 'small', text: 'Start blank', onclick: () => blank() });
+    const status = h('p', { class: 'wdt-status' });
+
+    const pick = h('select', { class: 'wdv-pick', title: 'Page to show' });
+    const reloadBtn = h('button', { type: 'button', class: 'small', text: 'Reload', onclick: () => show() });
+    const tabBtn = h('button', { type: 'button', class: 'small', text: 'Open in new tab', onclick: () => openTab() });
+    const fullBtn = h('button', { type: 'button', class: 'small', text: 'Full screen', onclick: () => frameBox.requestFullscreen?.() });
+    const liveChk = h('input', { type: 'checkbox', checked: store.get('wd_htmlview_live', true) });
+    liveChk.addEventListener('change', () => store.set('wd_htmlview_live', liveChk.checked));
+
+    const list = h('div', { class: 'wdv-list' });
+    const editName = h('div', { class: 'wdv-edit-name' });
+    const editor = h('textarea', { class: 'wdv-editor', spellcheck: false, autocomplete: 'off', wrap: 'off' });
+    const frame = h('iframe', { class: 'wdv-frame', title: 'HTML viewer', allow: 'fullscreen; autoplay; clipboard-read; clipboard-write; gamepad; microphone; camera' });
+    const frameBox = h('div', { class: 'wdv-frame-box' }, frame);
+    const drop = h('div', { class: 'wdv-drop', text: 'Drop a zip, a folder or files here' });
+
+    const work = h('div', { class: 'wdv-work', hidden: true },
+      h('div', { class: 'wdv-bar' }, h('span', { class: 'muted small', text: 'Show' }), pick, reloadBtn, tabBtn, fullBtn,
+        h('label', { class: 'check', title: 'Update the page while you type' }, liveChk, ' Live')),
+      h('div', { class: 'wdv-grid' },
+        h('div', { class: 'wdv-side' }, list),
+        h('div', { class: 'wdv-code' }, editName, editor),
+        frameBox,
+      ),
+    );
+
+    root.append(
+      h('section', { class: 'panel' },
+        h('h2', { text: 'HTML viewer' }),
+        h('p', { class: 'muted small', text: 'Test a web page with all of its files. Open a zip, a whole folder, or a few files, or drop them on this box. CSS, scripts, pictures and other files load from your upload, so links like css/style.css work. Nothing is uploaded to the internet: it all stays in this browser. Pages you open here run inside WineDog, so only open files you trust.' }),
+        h('div', { class: 'row wrap-row' }, zipBtn, dirBtn, fileBtn, newBtn),
+        drop, status, zipIn, dirIn, fileIn,
+      ),
+      work,
+    );
+
+    // ---- loading
+
+    zipIn.addEventListener('change', async () => {
+      const f = zipIn.files[0];
+      zipIn.value = '';
+      if (f) await load(async () => ({ name: f.name, files: await unzip(f) }));
+    });
+    dirIn.addEventListener('change', async () => {
+      const list = [...dirIn.files];
+      dirIn.value = '';
+      if (list.length) await load(async () => ({ name: list[0].webkitRelativePath.split('/')[0] || 'Folder', files: list.map((f) => [f.webkitRelativePath || f.name, f]) }));
+    });
+    fileIn.addEventListener('change', async () => {
+      const list = [...fileIn.files];
+      fileIn.value = '';
+      if (list.length) await load(async () => fromLoose(list));
+    });
+
+    // One zip dropped: unzip it. Anything else: keep the folder layout.
+    async function fromLoose(list) {
+      if (list.length === 1 && /\.zip$/i.test(list[0].name)) return { name: list[0].name, files: await unzip(list[0]) };
+      return { name: list.length === 1 ? list[0].name : list.length + ' files', files: list.map((f) => [f.name, f]) };
+    }
+
+    for (const ev of ['dragenter', 'dragover']) drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); });
+    for (const ev of ['dragleave', 'drop']) drop.addEventListener(ev, () => drop.classList.remove('over'));
+    drop.addEventListener('drop', (e) => {
+      e.preventDefault();
+      const entries = [...(e.dataTransfer.items || [])].map((i) => i.webkitGetAsEntry?.()).filter(Boolean);
+      const loose = [...e.dataTransfer.files];
+      load(async () => {
+        if (!entries.length) return fromLoose(loose);
+        if (entries.length === 1 && entries[0].isFile) return fromLoose(loose);
+        const out = [];
+        for (const en of entries) await walk(en, '', out);
+        const name = entries.length === 1 ? entries[0].name : out.length + ' files';
+        return { name, files: out };
+      });
+    });
+
+    async function walk(en, prefix, out) {
+      if (en.isFile) {
+        const f = await new Promise((res, rej) => en.file(res, rej));
+        out.push([prefix + en.name, f]);
+        return;
+      }
+      const reader = en.createReader();
+      for (;;) {
+        const batch = await new Promise((res, rej) => reader.readEntries(res, rej));
+        if (!batch.length) break;
+        for (const c of batch) await walk(c, prefix + en.name + '/', out);
+      }
+    }
+
+    async function load(get) {
+      status.replaceChildren(h('span', { class: 'wdt-spin' }), 'Opening…');
+      try {
+        if (!(await swOk())) throw new Error('This browser blocked the helper WineDog needs to show pages with extra files. Try reloading WineDog, or use Chrome, Edge or Firefox.');
+        const { name, files: raw } = await get();
+        let list = raw
+          .map(([p, b]) => [String(p).replace(/\\/g, '/').replace(/^\.?\/+/, ''), b])
+          .filter(([p]) => p && !p.endsWith('/') && !/(^|\/)(__MACOSX|\.git)\//.test(p) && !/(^|\/)(\.DS_Store|Thumbs\.db|desktop\.ini)$/i.test(p));
+        if (!list.length) throw new Error('There were no files in there.');
+        // A zip of a folder puts everything in one top folder. Drop it, so "/style.css" points at the right place.
+        for (;;) {
+          const top = list[0][0].split('/')[0];
+          if (!list.every(([p]) => p.startsWith(top + '/'))) break;
+          list = list.map(([p, b]) => [p.slice(top.length + 1), b]);
+        }
+        files = new Map(list);
+        label = name;
+        await publish();
+        const htmls = [...files.keys()].filter(isHtml);
+        const idx = htmls.filter((p) => /(^|\/)index\.html?$/i.test(p)).sort((a, b) => a.split('/').length - b.split('/').length || a.length - b.length)[0];
+        entry = idx || htmls.sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b))[0] || '';
+        const total = [...files.values()].reduce((n, b) => n + b.size, 0);
+        status.textContent = `${name}: ${files.size} file${files.size === 1 ? '' : 's'}, ${sizeText(total)}.` +
+          (!htmls.length ? ' There is no HTML file in it, so there is nothing to show.' : !idx && htmls.length > 1 ? ' There is no index.html, so pick the page to show.' : '');
+        pick.classList.toggle('ask', !idx && htmls.length > 1);
+        work.hidden = false;
+        renderList();
+        if (entry) await openEditor(entry);
+        else { editing = ''; editName.textContent = ''; editor.value = ''; }
+        show();
+      } catch (err) {
+        status.textContent = err.message || String(err);
+      }
+    }
+
+    function blank() {
+      load(async () => ({ name: 'Blank page', files: [['index.html', new Blob([STARTER], { type: 'text/html' })]] }));
+    }
+
+    // ---- zip reader (stored and deflated files, zip64 too). Uses the browser's own DecompressionStream.
+
+    async function unzip(file) {
+      if (typeof DecompressionStream === 'undefined') throw new Error('This browser is too old to open zip files. Use Open folder instead.');
+      const buf = new Uint8Array(await file.arrayBuffer());
+      const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+      const u16 = (o) => dv.getUint16(o, true), u32 = (o) => dv.getUint32(o, true), u64 = (o) => Number(dv.getBigUint64(o, true));
+      let eocd = -1;
+      for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) if (u32(i) === 0x06054b50) { eocd = i; break; }
+      if (eocd < 0) throw new Error(file.name + ' is not a zip file, or it is damaged.');
+      let count = u16(eocd + 10), off = u32(eocd + 16);
+      if ((count === 0xffff || off === 0xffffffff) && eocd >= 20 && u32(eocd - 20) === 0x07064b50) {
+        const z = u64(eocd - 20 + 8);
+        count = u64(z + 32); off = u64(z + 48);
+      }
+      const utf8 = new TextDecoder();
+      const out = [];
+      for (let n = 0; n < count; n++) {
+        if (off + 46 > buf.length || u32(off) !== 0x02014b50) throw new Error(file.name + ' is damaged.');
+        const flags = u16(off + 8), method = u16(off + 10);
+        let csize = u32(off + 20), usize = u32(off + 24), local = u32(off + 42);
+        const nlen = u16(off + 28), xlen = u16(off + 30), clen = u16(off + 32);
+        const name = utf8.decode(buf.subarray(off + 46, off + 46 + nlen));
+        for (let x = off + 46 + nlen; x + 4 <= off + 46 + nlen + xlen;) {
+          const id = u16(x), len = u16(x + 2);
+          if (id === 1) {
+            let q = x + 4;
+            if (usize === 0xffffffff) { usize = u64(q); q += 8; }
+            if (csize === 0xffffffff) { csize = u64(q); q += 8; }
+            if (local === 0xffffffff) { local = u64(q); }
+          }
+          x += 4 + len;
+        }
+        off += 46 + nlen + xlen + clen;
+        if (name.endsWith('/')) continue;
+        if (flags & 1) throw new Error(file.name + ' has a password. Unzip it first and use Open folder.');
+        const start = local + 30 + u16(local + 26) + u16(local + 28);
+        const data = buf.subarray(start, start + csize);
+        let blob;
+        if (method === 0) blob = new Blob([data]);
+        else if (method === 8) blob = await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
+        else throw new Error(name + ' in ' + file.name + ' uses a kind of compression the browser can’t open. Unzip it first and use Open folder.');
+        out.push([name, blob]);
+      }
+      return out;
+    }
+
+    // ---- service worker + cache
+
+    async function swOk() {
+      if (!('serviceWorker' in navigator) || !('caches' in window)) return false;
+      try {
+        if (!navigator.serviceWorker.controller) {
+          await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+          await Promise.race([navigator.serviceWorker.ready, new Promise((r) => setTimeout(r, 4000))]);
+          if (!navigator.serviceWorker.controller) {
+            await new Promise((r) => {
+              navigator.serviceWorker.addEventListener('controllerchange', r, { once: true });
+              setTimeout(r, 3000);
+            });
+          }
+        }
+        // Ask the worker if it knows about /htmlview/ (an old cached sw.js would not).
+        const res = await fetch('/htmlview/ping', { cache: 'no-store' });
+        if (res.headers.get('x-wd-htmlview') === '1') return true;
+        const reg = await navigator.serviceWorker.getRegistration('/');
+        await reg?.update();
+        await new Promise((r) => setTimeout(r, 1500));
+        const again = await fetch('/htmlview/ping', { cache: 'no-store' });
+        return again.headers.get('x-wd-htmlview') === '1';
+      } catch { return false; }
+    }
+
+    // Same spelling the browser uses when a page asks for the file (only %, # and ? need escaping first).
+    const urlFor = (p) => new URL('/htmlview/' + sid + '/' + p.replace(/[%#?]/g, encodeURIComponent), location.origin).href;
+
+    function typed(p, blob) {
+      const t = TYPES[ext(p)] || blob.type || 'application/octet-stream';
+      return t.startsWith('text/') || t === 'application/json' || t === 'image/svg+xml' ? t + '; charset=utf-8' : t;
+    }
+
+    async function publish() {
+      await caches.delete(CACHE);
+      sid = Math.random().toString(36).slice(2, 10);
+      const cache = await caches.open(CACHE);
+      await Promise.all([...files].map(([p, b]) => putFile(cache, p, b)));
+    }
+
+    function putFile(cache, p, b) {
+      return cache.put(urlFor(p), new Response(b, { headers: { 'Content-Type': typed(p, b), 'Content-Length': String(b.size), 'Cache-Control': 'no-store' } }));
+    }
+
+    // ---- file list, editor, frame
+
+    function renderList() {
+      const paths = [...files.keys()].sort((a, b) => {
+        const da = a.includes('/'), db = b.includes('/');
+        return a.split('/').slice(0, -1).join('/').localeCompare(b.split('/').slice(0, -1).join('/')) || (da === db ? 0 : da ? 1 : -1) || a.localeCompare(b);
+      });
+      list.replaceChildren(h('div', { class: 'wdv-list-head', text: label }), ...paths.map((p) => {
+        const canEdit = TEXT.test(p) && files.get(p).size < 2e6;
+        const b = h('button', { type: 'button', class: 'wdv-file' + (p === editing ? ' on' : '') + (p === entry ? ' entry' : '') + (canEdit ? '' : ' bin'), title: p + ' (' + sizeText(files.get(p).size) + ')' },
+          h('span', { text: p }));
+        b.addEventListener('click', async () => {
+          if (isHtml(p) && p !== entry) { entry = p; pick.value = p; pick.classList.remove('ask'); show(); }
+          if (canEdit) await openEditor(p);
+          renderList();
+        });
+        return b;
+      }));
+      const htmls = paths.filter(isHtml);
+      pick.replaceChildren(...htmls.map((p) => h('option', { value: p, text: p })));
+      pick.value = entry;
+      pick.disabled = !htmls.length;
+    }
+
+    pick.addEventListener('change', async () => {
+      entry = pick.value;
+      pick.classList.remove('ask');
+      if (TEXT.test(entry)) await openEditor(entry);
+      renderList();
+      show();
+    });
+
+    async function openEditor(p) {
+      editing = p;
+      editName.textContent = p;
+      editor.value = await files.get(p).text();
+      editor.scrollTop = 0;
+    }
+
+    let saveTimer = null;
+    editor.addEventListener('input', () => {
+      if (!editing) return;
+      files.set(editing, new Blob([editor.value], { type: TYPES[ext(editing)] || 'text/plain' }));
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(async () => {
+        const cache = await caches.open(CACHE);
+        await putFile(cache, editing, files.get(editing));
+        if (liveChk.checked) show(true);
+      }, 450);
+    });
+    // Tab key types two spaces instead of leaving the editor.
+    editor.addEventListener('keydown', (e) => {
+      if (e.key !== 'Tab' || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+      e.preventDefault();
+      document.execCommand?.('insertText', false, '  ') || editor.setRangeText('  ', editor.selectionStart, editor.selectionEnd, 'end');
+    });
+
+    function show(keepScroll) {
+      if (!entry) { frame.removeAttribute('src'); return; }
+      let y = 0;
+      if (keepScroll) { try { y = frame.contentWindow.scrollY; } catch {} }
+      frame.onload = y ? () => { try { frame.contentWindow.scrollTo(0, y); } catch {} } : null;
+      // A new ?v= makes the browser load it again even if only an included file changed.
+      frame.src = urlFor(entry) + '?v=' + Date.now().toString(36);
+    }
+
+    function openTab() {
+      if (!entry) return;
+      window.open(urlFor(entry), '_blank', 'noopener');
+    }
+
+    return { root };
+  })();
+
   panes.speed = speed.root;
   panes.shot = shots.root;
   panes.rec = recorder.root;
-  wrap.append(speed.root, shots.root, recorder.root);
+  panes.html = viewer.root;
+  wrap.append(speed.root, shots.root, recorder.root, viewer.root);
   showPane();
 
   // ---------------------------------------------------------------- menu tab and routing

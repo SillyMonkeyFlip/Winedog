@@ -2,6 +2,7 @@
 // Adds a small helper script (assets/game-hook.js) to every game page under /Games/
 // so the Mute button can silence the game's sound.
 // It also makes /blender/ cross-origin isolated (see isolated() below).
+// It also serves /htmlview/... from Cache Storage for the HTML viewer in the Tools tab (see htmlView() below).
 
 // It also sends game files that live on other sites (mostly cdn.jsdelivr.net) through the
 // WineDog Cloudflare Worker, because public and school wifi often blocks those sites.
@@ -50,10 +51,53 @@ async function isolated(req) {
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
 }
 
+// HTML viewer (Tools tab). assets/tools.js puts the files someone opened into the 'wd-htmlview'
+// cache at /htmlview/<id>/<path>. Answer those from the cache, so relative links in the page work.
+// Pages shown there that ask for "/something" (starting from the site root) get the file from
+// their own upload first, and only fall back to the real WineDog file if the upload has none.
+const VIEW_CACHE = 'wd-htmlview';
+const VIEW_RE = /^\/htmlview\/([a-z0-9]+)\//;
+
+async function htmlView(url) {
+  if (url.pathname === '/htmlview/ping') return new Response('ok', { headers: { 'x-wd-htmlview': '1', 'Cache-Control': 'no-store' } });
+  const cache = await caches.open(VIEW_CACHE);
+  let hit = await cache.match(url.origin + url.pathname);
+  if (!hit && url.pathname.endsWith('/')) hit = await cache.match(url.origin + url.pathname + 'index.html');
+  if (!hit) hit = await cache.match(url.origin + url.pathname + '/index.html');
+  if (hit) return hit;
+  let path = url.pathname.replace(VIEW_RE, '');
+  try { path = decodeURIComponent(path); } catch {}
+  return new Response(`"${path}" is not in the files you opened.`, { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+}
+
+// Which upload a request came from, going by the page (or stylesheet) that asked for it.
+function viewIdOf(req) {
+  try {
+    const ref = new URL(req.referrer);
+    if (ref.origin !== self.location.origin) return '';
+    return ref.pathname.match(VIEW_RE)?.[1] || '';
+  } catch { return ''; }
+}
+
+async function fromUpload(req, url, id) {
+  const cache = await caches.open(VIEW_CACHE);
+  const hit = await cache.match(`${url.origin}/htmlview/${id}${url.pathname}`);
+  return hit || fetch(req);
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  if (url.origin === self.location.origin && url.pathname.startsWith('/htmlview/')) {
+    event.respondWith(htmlView(url));
+    return;
+  }
+  const viewId = url.origin === self.location.origin && req.referrer ? viewIdOf(req) : '';
+  if (viewId) {
+    event.respondWith(fromUpload(req, url, viewId));
+    return;
+  }
   if (url.origin === self.location.origin && (url.pathname.startsWith('/blender/') || url.pathname === '/blender')) {
     event.respondWith(isolated(req));
     return;
