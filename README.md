@@ -260,6 +260,21 @@ The **Tools** tab (code in `assets/tools.js`, Worker side in `worker/src/tools.j
   it; with **Live** on the page reloads as you type. The files are put in the browser's Cache Storage (`wd-htmlview`) and
   `sw.js` serves them at `/htmlview/<id>/...`; nothing is uploaded. Zips are read in the browser with `DecompressionStream`.
 
+## Ask WineDog (dog chat bot)
+
+The **Dog** tab is a chat with WineDog, a cute brown cartoon dog. The page is `assets/dogchat.js`; the Worker side is `worker/src/dog.js`.
+
+- **Who can use it:** in `/dev`, open someone's account and tick **Dog chat**. Everyone else sees the tab with the dog fast asleep.
+- **What the dog does:** sips its glass of "wine" (grape juice!) while waiting, tilts its head with a thought bubble while
+  thinking, moves its mouth while the answer types out, and sleeps (nightcap and Zzz) when someone can't chat. Tap it for hearts.
+- **Free, never billed:** it uses Cloudflare Workers AI (the `[ai]` binding in `wrangler.toml`, model Llama 3.1 8B). Cloudflare gives
+  10,000 free AI units ("neurons") a day. The Worker keeps its own count and puts the dog to sleep for the whole site at 7,000
+  (about 2,000 messages), and each person gets 40 messages a day. Both reset at midnight UTC. On the free Workers plan Cloudflare
+  also just stops past the free amount. Change the limits at the top of `worker/src/dog.js` (keep the site limit under 10,000).
+  The dev panel shows today's use under the Dog chat switch.
+- **Kid-safe:** the dog is told to keep everything right for a young audience, refuse adult topics, never ask for personal details,
+  and send anyone who sounds sad or in danger to a trusted adult. Chats are kept only on the person's device.
+
 ## Changing things
 
 - **Landing page image:** save your photo as `image.jpg` (next to `index.html`), then commit and push.

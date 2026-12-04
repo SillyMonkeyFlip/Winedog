@@ -116,6 +116,7 @@
         a.disabled ? el('span', { class: 'tag off', textContent: 'Disabled', style: 'margin-left:6px' }) : null,
         a.buddy ? el('span', { class: 'tag special', textContent: 'Buddies', style: 'margin-left:6px' }) : null,
         a.special_games ? el('span', { class: 'tag special', textContent: 'Special games', style: 'margin-left:6px' }) : null,
+        a.dog_chat ? el('span', { class: 'tag special', textContent: 'Dog chat', style: 'margin-left:6px' }) : null,
       );
       rows.append(el('tr', {},
         el('td', {}, el('button', { class: 'name-link', textContent: displayName(a), onclick: () => openDetails(a) })),
@@ -175,6 +176,11 @@
       ...row('Special games', el('label', { class: 'check', style: 'margin:0' },
         el('input', { type: 'checkbox', checked: !!a.special_games, onchange: (e) => setSpecialGames(a, e.target.checked) }),
         ' Can see and play Special games (Changed and others)')),
+      ...row('Dog chat', el('div', {},
+        el('label', { class: 'check', style: 'margin:0' },
+          el('input', { type: 'checkbox', checked: !!a.dog_chat, onchange: (e) => setDogChat(a, e.target.checked) }),
+          ' Can talk to the WineDog chat bot (Ask WineDog tab)'),
+        dogUsageLine())),
       ...row('Last login', a.last_login_at ? full(a.last_login_at) : 'Never'),
       ...row('Code last emailed', a.code_sent_at ? full(a.code_sent_at) : 'Never'),
       ...row('Sessions', el('button', { class: 'small', textContent: String(a.session_count), onclick: () => openSessions(a) })),
@@ -412,6 +418,25 @@
       toast(on ? 'Special games turned on for this account. They see them next time the page loads.' : 'Special games turned off for this account');
       load();
     } catch (e) { toast(e.message); }
+  }
+
+  // Dog chat bot access (Ask WineDog tab). Without it, the dog just sleeps. Checked by the Worker.
+  async function setDogChat(a, on) {
+    try {
+      await api(`/api/admin/accounts/${a.id}`, { method: 'PATCH', body: JSON.stringify({ dogChat: on }) });
+      toast(on ? 'Dog chat turned on for this account. The dog wakes up for them next time they open the tab.' : 'Dog chat turned off for this account');
+      load();
+    } catch (e) { toast(e.message); }
+  }
+
+  // "Today: 12 messages, 140 of 7,000 free units used" under the Dog chat switch.
+  function dogUsageLine() {
+    const line = el('div', { class: 'muted small', textContent: 'Checking today\'s use…' });
+    api('/api/admin/dog').then((u) => {
+      line.textContent = `Whole site today: ${u.messages} message${u.messages === 1 ? '' : 's'}, ${u.neurons.toLocaleString()} of ${u.cap.toLocaleString()} free AI units used `
+        + `(stops for the day at the limit, never costs money). Each person gets ${u.perPerson} messages a day.`;
+    }).catch(() => { line.textContent = ''; });
+    return line;
   }
 
   async function toggle(a) {

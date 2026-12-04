@@ -9,6 +9,7 @@ import { wallSocket } from './wall.js';
 import { specialGameRoute, publicGameFileRoute } from './special-games.js';
 import { mediaRoute } from './media.js';
 import { toolsRoute } from './tools.js';
+import { dogRoute, adminDogUsage, DOG_SCHEMA, DOG_COLUMNS } from './dog.js';
 
 export { Room } from './rooms.js';
 export { Wall } from './wall.js';
@@ -206,6 +207,12 @@ async function route(request, env, ctx) {
   // Tools tab: speed test and website screenshots. See tools.js.
   if (path.startsWith('/api/tools/')) return toolsRoute(request, env, path, m, { requireUser, HttpError });
 
+  // Dog chat bot (Ask WineDog tab): only accounts with the Dog chat switch on in /dev. See dog.js.
+  if (path === '/api/dog' || path.startsWith('/api/dog/')) {
+    await ensureSchema(env);
+    return dogRoute(request, env, path, m, { requireUser, readJson, json, HttpError });
+  }
+
   // Draw tab live rooms (Shared Canvas, Grapevine, Sniff It Out)
   if (path === '/api/rooms' || path.startsWith('/api/rooms/')) {
     return roomsRoute(request, env, path, m, { requireUser, readJson, json, HttpError });
@@ -232,6 +239,7 @@ async function route(request, env, ctx) {
       const res = await adminSocialRoute(request, env, path, m, socialHelpers);
       if (res) return res;
     }
+    if (m === 'GET' && path === '/api/admin/dog') { await ensureSchema(env); return adminDogUsage(env, { json }); }
     if (m === 'GET' && path === '/api/admin/accounts') return listAccounts(env);
     if (m === 'POST' && path === '/api/admin/accounts') return createAccount(request, env);
     if (m === 'GET' && path === '/api/admin/random-code') return json({ code: await uniqueRandomCode(env) });
@@ -336,7 +344,7 @@ async function requireUser(request, env) {
 }
 
 function publicAccount(a) {
-  return { email: a.email, name: a.name, displayName: a.display_name || '', role: roleOf(a), buddy: !!a.buddy, specialGames: !!a.special_games };
+  return { email: a.email, name: a.name, displayName: a.display_name || '', role: roleOf(a), buddy: !!a.buddy, specialGames: !!a.special_games, dogChat: !!a.dog_chat };
 }
 
 function roleOf(a) {
@@ -646,6 +654,7 @@ async function updateAccount(request, env, id) {
   }
   if (body.buddy !== undefined) { sets.push('buddy = ?'); vals.push(body.buddy ? 1 : 0); }
   if (body.specialGames !== undefined) { sets.push('special_games = ?'); vals.push(body.specialGames ? 1 : 0); }
+  if (body.dogChat !== undefined) { sets.push('dog_chat = ?'); vals.push(body.dogChat ? 1 : 0); }
   if (body.disabled !== undefined) {
     sets.push('disabled = ?'); vals.push(body.disabled ? 1 : 0);
     if (body.disabled) logoutAll = true;
@@ -773,6 +782,7 @@ const SCHEMA = [
   ...GROUP_SCHEMA,
   ...SOCIAL_SCHEMA,
   ...CALL_SCHEMA,
+  ...DOG_SCHEMA,
 ];
 // New columns on existing tables. SQLite has no "ADD COLUMN IF NOT EXISTS", so a
 // "duplicate column" error just means it was already added.
@@ -793,6 +803,7 @@ const COLUMNS = [
   'ALTER TABLE accounts ADD COLUMN special_games INTEGER NOT NULL DEFAULT 0',
   ...GROUP_COLUMNS,
   ...SOCIAL_COLUMNS,
+  ...DOG_COLUMNS,
 ];
 let schemaReady = null;
 function ensureSchema(env) {
