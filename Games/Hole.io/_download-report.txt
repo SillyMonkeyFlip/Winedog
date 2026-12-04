@@ -1,0 +1,18 @@
+This folder was saved by Game Site Downloader from:
+https://holeio.com/
+
+index.html is the game's page. Files from the same site that were outside the
+game's folder are in _root/, and files from other sites (CDNs, fonts) are in
+_ext/<site name>/. Links in the HTML and CSS were changed to point at these
+copies. The .nojekyll file tells GitHub Pages to serve folders that start with _.
+
+To host it: put everything in this folder at the top of a GitHub repo and turn
+on Settings > Pages (branch: main, folder: / (root)).
+Only host games you made or have permission to copy and share.
+
+Saved Fri Dec 04 2026 00:04:43 GMT-0500 (Eastern Standard Time)
+Files: 50 (20.4 MB)
+
+Files that couldn't be downloaded:
+https://holeio.com/TemplateData/roadbg64.jpg  (not found)
+https://holeio.com/undefined  (not found)

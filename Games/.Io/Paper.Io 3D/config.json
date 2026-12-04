@@ -1,0 +1,49 @@
+{
+  "version": 100,
+  "modelsByName":{
+    "cube":{"model":"0-cube"},
+    "cruash":{"model":"1-cruash"},
+    "duck":{"model":"3-duck-eq"},
+    "star":{"model":"6-star-eq"},
+    "cupcake":{"model":"7-cupcake-eq"},
+    "heart":{"model":"8-heart-eq"},
+    "lightbulb":{"model":"12-lightbulb-eq"}
+    }
+  ,
+  "models": [
+    {
+      "label": "cube",
+      "fname": "0-cube"
+    },
+    {
+      "label": "cruash",
+      "fname": "1-cruash"
+    },
+    {
+      "label": "duck",
+      "fname": "3-duck-eq"
+    },
+    {
+      "label": "star",
+      "fname": "6-star-eq"
+    },
+    {
+      "label": "cupcake",
+      "fname": "7-cupcake-eq"
+    },
+    {
+      "label": "heart",
+      "fname": "8-heart-eq"
+    },
+    {
+      "label": "lightbulb",
+      "fname": "12-lightbulb-eq"
+    }
+  ],
+  "startModel": "cube",
+  "areaScaleDef": 2.25,
+  "areaScale": 2.0,
+  "camDistance": 35,
+  "camDistancePc": 24,
+  "moveSpeed": 0.8
+}

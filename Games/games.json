@@ -1,6 +1,12 @@
 {
     "folders":  [
                     {
+                        "name":  ".Io",
+                        "path":  ".Io",
+                        "icon":  "icon192.png",
+                        "iconAuto":  true
+                    },
+                    {
                         "name":  "Baldis Basics + Mods",
                         "path":  "Baldis Basics + Mods",
                         "icon":  "images(8).png",
@@ -144,15 +150,17 @@
                   },
                   {
                       "name":  "Baseball Bros",
-                      "path":  "Baseball Bros",
+                      "path":  ".Io/Baseball Bros",
                       "icon":  "images.png",
-                      "iconAuto":  true
+                      "iconAuto":  true,
+                      "folder":  ".Io"
                   },
                   {
                       "name":  "Basket Bros",
-                      "path":  "basketbros-io",
+                      "path":  ".Io/basketbros-io",
                       "icon":  "thumb.jpg",
-                      "iconAuto":  true
+                      "iconAuto":  true,
+                      "folder":  ".Io"
                   },
                   {
                       "name":  "Bloxorz",
@@ -347,6 +355,13 @@
                       "folder":  "Five nights at freddys"
                   },
                   {
+                      "name":  "FNF Codename Engine (Mods)",
+                      "path":  "Friday Night Funkin/Codename Engine",
+                      "icon":  "cover.png",
+                      "iconAuto":  false,
+                      "folder":  "Friday Night Funkin"
+                  },
+                  {
                       "name":  "FNF DDLC Takerover Plus!",
                       "path":  "Friday Night Funkin/FNF DDLC Takerover Plus!",
                       "icon":  "69548c004e7b2.png",
@@ -407,12 +422,6 @@
                       "path":  "Friday Night Funkin/FNF Vs Whitty",
                       "icon":  "images(4).png",
                       "iconAuto":  true,
-                      "folder":  "Friday Night Funkin"
-                  },
-                  {
-                      "name":  "FNF Codename Engine (Mods)",
-                      "path":  "Friday Night Funkin/Codename Engine",
-                      "icon":  "cover.png",
                       "folder":  "Friday Night Funkin"
                   },
                   {
@@ -495,6 +504,12 @@
                       "name":  "Hextris",
                       "path":  "hextris",
                       "icon":  "favicon.ico",
+                      "iconAuto":  true
+                  },
+                  {
+                      "name":  "Hole.io",
+                      "path":  "Hole.io",
+                      "icon":  "images/hole-io.png",
                       "iconAuto":  true
                   },
                   {
@@ -734,10 +749,18 @@
                       "folder":  "Papas"
                   },
                   {
-                      "name":  "Paper.io 2",
-                      "path":  "paperio2",
+                      "name":  "Paper.Io 2",
+                      "path":  ".Io/Paper.Io 2",
                       "icon":  "images/icon512.png",
-                      "iconAuto":  true
+                      "iconAuto":  true,
+                      "folder":  ".Io"
+                  },
+                  {
+                      "name":  "Paper.Io 3D",
+                      "path":  ".Io/Paper.Io 3D",
+                      "icon":  "assets/images/logo.png",
+                      "iconAuto":  true,
+                      "folder":  ".Io"
                   },
                   {
                       "name":  "PVZ Gardenless",
@@ -797,9 +820,10 @@
                   },
                   {
                       "name":  "Soccer Bros",
-                      "path":  "Soccer Bros",
+                      "path":  ".Io/Soccer Bros",
                       "icon":  "images(6).png",
-                      "iconAuto":  true
+                      "iconAuto":  true,
+                      "folder":  ".Io"
                   },
                   {
                       "name":  "Space Waves",
