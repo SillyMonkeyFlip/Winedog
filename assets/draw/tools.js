@@ -10,7 +10,7 @@
     size: 12, hardness: 80, opacity: 100, aa: true, pressure: true, tolerance: 30, flood: 'contiguous', sample: 'layer',
     selMode: 'replace', gradType: 'linear', gradMode: 'color', lineWidth: 4, arrow: 'none', dash: 'solid', shape: 'rect',
     shapeFill: 'outline', font: 'Arial, sans-serif', fontSize: 48, bold: false, italic: false, underline: false, align: 'left',
-    pickSize: '1', pickAfter: 'stay',
+    pickSize: '1', pickAfter: 'stay', sym: 'off', strength: 50, liqMode: 'push',
   };
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(OPT_KEY)) || {}; } catch {}
@@ -116,11 +116,58 @@
     st.carry = t - dist;
   }
 
+  // ---------------------------------------------------------------- symmetry (mirror drawing)
+  // Every point is copied across the middle of the canvas: left/right, top/bottom, both, or spun around like a kaleidoscope.
+  W.SYMMETRY = [['off', 'Off'], ['x', 'Left | right'], ['y', 'Top | bottom'], ['xy', '4-way'], ['r6', '6 spokes'], ['r8', '8 spokes']];
+  W.symPoints = (p) => {
+    const m = W.opts.sym;
+    if (!m || m === 'off') return [p];
+    const cx = doc.w / 2, cy = doc.h / 2, at = (x, y) => ({ ...p, x, y });
+    if (m === 'x') return [p, at(2 * cx - p.x, p.y)];
+    if (m === 'y') return [p, at(p.x, 2 * cy - p.y)];
+    if (m === 'xy') return [p, at(2 * cx - p.x, p.y), at(p.x, 2 * cy - p.y), at(2 * cx - p.x, 2 * cy - p.y)];
+    const n = Number(m.slice(1)) || 6, out = [p], dx = p.x - cx, dy = p.y - cy;
+    for (let k = 1; k < n; k++) {
+      const a = (k * Math.PI * 2) / n, c = Math.cos(a), s = Math.sin(a);
+      out.push(at(cx + dx * c - dy * s, cy + dx * s + dy * c));
+    }
+    return out;
+  };
+  // Dashed guide lines showing where the mirror lines are.
+  W.drawSymGuides = (ctx) => {
+    const m = W.opts.sym;
+    if (!m || m === 'off') return;
+    const cx = doc.w / 2, cy = doc.h / 2, R = Math.hypot(doc.w, doc.h) / 2;
+    const lines = [];
+    if (m === 'x' || m === 'xy') lines.push([cx, 0, cx, doc.h]);
+    if (m === 'y' || m === 'xy') lines.push([0, cy, doc.w, cy]);
+    if (m[0] === 'r') {
+      const n = Number(m.slice(1)) || 6;
+      for (let k = 0; k < n; k++) { const a = -Math.PI / 2 + (k * Math.PI * 2) / n; lines.push([cx, cy, cx + Math.cos(a) * R, cy + Math.sin(a) * R]); }
+    }
+    const v = W.view;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(v.x, v.y, doc.w * v.zoom, doc.h * v.zoom);
+    ctx.clip();
+    ctx.beginPath();
+    for (const [a, b, c, d] of lines) { const p = W.toScreen(a, b), q = W.toScreen(c, d); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); }
+    ctx.lineWidth = 1;
+    ctx.setLineDash([6, 5]);
+    ctx.strokeStyle = 'rgba(0,0,0,.45)';
+    ctx.stroke();
+    ctx.lineDashOffset = 5;
+    ctx.strokeStyle = 'rgba(255,120,200,.9)';
+    ctx.stroke();
+    ctx.restore();
+  };
+
   // ---------------------------------------------------------------- shared brush tool
   function brushTool(def) {
     return add({
       brushCursor: true,
-      options: ['size', 'hardness', 'opacity', 'aa', 'pressure'],
+      options: ['size', 'hardness', 'opacity', 'aa', 'pressure', 'sym'],
+      overlay: W.drawSymGuides,
       ...def,
       down(p) {
         const col = pick(p);
@@ -134,8 +181,8 @@
         W.render();
       },
       dabAt(p) {
-        const o = W.opts;
-        dab(this.s.canvas.getContext('2d'), this.s, p.x, p.y, sizeAt(p), o.hardness / 100, this.rgb, o.aa);
+        const o = W.opts, x = this.s.canvas.getContext('2d'), size = sizeAt(p);
+        for (const q of W.symPoints(p)) dab(x, this.s, q.x, q.y, size, o.hardness / 100, this.rgb, o.aa);
       },
       move(p) {
         if (!this.s) return;
@@ -151,7 +198,8 @@
   brushTool({ id: 'eraser', name: 'Eraser', key: 'E', icon: 'eraser', erase: true, tip: 'Erase to transparent.' });
 
   add({
-    id: 'pencil', name: 'Pencil', key: 'P', icon: 'pencil', options: [], tip: 'Draws single hard pixels. Right-click uses the secondary color.',
+    id: 'pencil', name: 'Pencil', key: 'P', icon: 'pencil', options: ['sym'], tip: 'Draws single hard pixels. Right-click uses the secondary color.',
+    overlay: W.drawSymGuides,
     down(p) {
       const col = pick(p);
       this.s = W.beginStroke({ opacity: col[3] });
@@ -162,7 +210,13 @@
       this.px(this.last.x, this.last.y);
       W.render();
     },
-    px(x, y) { this.x.fillRect(x, y, 1, 1); this.s.bbox = W.growBox(this.s.bbox, x, y, 1); },
+    px(x, y) {
+      for (const q of W.symPoints({ x: x + 0.5, y: y + 0.5 })) {
+        const qx = Math.floor(q.x), qy = Math.floor(q.y);
+        this.x.fillRect(qx, qy, 1, 1);
+        this.s.bbox = W.growBox(this.s.bbox, qx, qy, 1);
+      }
+    },
     move(p) {
       if (!this.s) return;
       let x0 = this.last.x, y0 = this.last.y;
@@ -282,6 +336,215 @@
       if (l) { this.ctx.clearRect(0, 0, doc.w, doc.h); this.ctx.drawImage(this.tok.copy, 0, 0); }
       this.tok = null;
       W.render();
+    },
+  });
+
+  // ---------------------------------------------------------------- push (smudge) and liquify
+  // Both change the layer's pixels in place, like Recolor, so undo records just the touched area.
+  // Soft round weights, 1 in the middle fading to 0 at the edge.
+  function weights(size, hard) {
+    const d = Math.max(2, Math.ceil(size)), r = size / 2, m = d / 2, h = Math.min(hard, 0.95), w = new Float32Array(d * d);
+    for (let y = 0; y < d; y++) for (let x = 0; x < d; x++) {
+      const t = Math.hypot(x + 0.5 - m, y + 0.5 - m) / r;
+      if (t >= 1) continue;
+      const f = t <= h ? 1 : 1 - (t - h) / (1 - h);
+      w[y * d + x] = f * f * (3 - 2 * f);
+    }
+    return { d, w };
+  }
+  function pixelTool(def) {
+    return add({
+      brushCursor: true,
+      ...def,
+      down(p) {
+        const l = W.activeLayer();
+        if (!l) return;
+        if (!l.visible) { W.toast('This layer is hidden. Show it first.'); return; }
+        this.tok = W.beginPixels(l);
+        this.ctx = l.canvas.getContext('2d', { willReadFrequently: true });
+        this.box = null;
+        this.st = { carry: 0 };
+        this.last = p;
+        this.start(p);
+        W.render();
+      },
+      move(p) {
+        if (!this.tok) return;
+        this.step(p);
+        this.last = p;
+        W.render();
+      },
+      up() {
+        if (!this.tok) return;
+        this.stop?.();
+        const tok = this.tok;
+        this.tok = null;
+        if (this.box) W.endPixels(def.name, tok, this.box);
+        W.render();
+      },
+      abort() {
+        if (!this.tok) return;
+        this.stop?.();
+        if (W.layerById(this.tok.id)) { this.ctx.clearRect(0, 0, doc.w, doc.h); this.ctx.drawImage(this.tok.copy, 0, 0); }
+        this.tok = null;
+        W.render();
+      },
+      deactivate() { if (this.tok) this.up(); },
+    });
+  }
+
+  // Push: drags the colors under the brush along, like a finger through wet paint.
+  pixelTool({
+    id: 'smudge', name: 'Push', key: 'U', icon: 'smudge', options: ['size', 'hardness', 'strength'],
+    tip: 'Drag to push and smear the colors along, like a finger in wet paint. Strength sets how far it smears.',
+    start(p) {
+      const k = weights(W.opts.size, W.opts.hardness / 100);
+      this.k = k;
+      this.carry = null;
+      this.at(p);
+    },
+    spacing() { return Math.max(1, W.opts.size * 0.04); },
+    step(p) { walk(this.st, this.last, p, () => this.spacing(), (q) => this.at(q)); },
+    at(p) {
+      const { d, w } = this.k, x0 = Math.round(p.x - d / 2), y0 = Math.round(p.y - d / 2);
+      const img = this.ctx.getImageData(x0, y0, d, d), px = img.data, bits = doc.selection?.bits;
+      // How much of the carried paint survives each dab. Dabs are spaced by brush size, so the smear length grows with the brush.
+      const keep = 0.3 + 0.6 * (W.opts.strength / 100);
+      if (!this.carry) {
+        // First touch: pick up the paint under the brush (stored premultiplied, so see-through areas smear right).
+        this.carry = new Float32Array(d * d * 4);
+        for (let i = 0; i < d * d; i++) {
+          const k = i * 4, a = px[k + 3] / 255;
+          this.carry[k] = px[k] * a; this.carry[k + 1] = px[k + 1] * a; this.carry[k + 2] = px[k + 2] * a; this.carry[k + 3] = px[k + 3];
+        }
+        return;
+      }
+      const c = this.carry;
+      let any = false;
+      for (let y = 0; y < d; y++) {
+        const gy = y0 + y;
+        if (gy < 0 || gy >= doc.h) continue;
+        for (let x = 0; x < d; x++) {
+          const gx = x0 + x, i = y * d + x, wt = w[i];
+          if (!wt || gx < 0 || gx >= doc.w) continue;
+          if (bits && !bits[gy * doc.w + gx]) continue;
+          const k = i * 4, la = px[k + 3] / 255;
+          const lr = px[k] * la, lg = px[k + 1] * la, lb = px[k + 2] * la, lA = px[k + 3];
+          const t = wt * keep;
+          const nr = lr + (c[k] - lr) * t, ng = lg + (c[k + 1] - lg) * t, nb = lb + (c[k + 2] - lb) * t, nA = lA + (c[k + 3] - lA) * t;
+          if (nA > 0.5) { const ia = 255 / nA; px[k] = nr * ia; px[k + 1] = ng * ia; px[k + 2] = nb * ia; } else { px[k] = px[k + 1] = px[k + 2] = 0; }
+          px[k + 3] = nA;
+          // The finger now holds the mixed color, so it keeps picking up what it passes and long strokes fade out.
+          c[k] = nr; c[k + 1] = ng; c[k + 2] = nb; c[k + 3] = nA;
+          any = true;
+        }
+      }
+      if (!any) return;
+      this.ctx.putImageData(img, x0, y0);
+      this.box = W.unionBox(this.box, W.clipRect({ x: x0, y: y0, w: d, h: d }));
+    },
+  });
+
+  // Liquify: bends the picture like it's made of putty. Push drags it, twirl spins it, pinch and bloat shrink or puff it up.
+  // Each stroke keeps a map of how far every pixel has moved and redraws from the untouched picture,
+  // so holding still on Twirl or Pinch keeps the picture sharp instead of blurring it again and again.
+  W.LIQUIFY = [['push', 'Push'], ['twirl', 'Twirl'], ['pinch', 'Pinch'], ['bloat', 'Bloat']];
+  pixelTool({
+    id: 'liquify', name: 'Liquify', key: 'Q', icon: 'liquify', options: ['size', 'strength', 'liqMode'],
+    tip: 'Push drags the picture around. Twirl, Pinch and Bloat work while you hold the mouse down. Right-click or Alt does the opposite.',
+    start(p) {
+      this.rev = p.button === 2 || p.alt;
+      this.orig = this.tok.copy.getContext('2d').getImageData(0, 0, doc.w, doc.h).data;
+      this.fx = new Float32Array(doc.w * doc.h);
+      this.fy = new Float32Array(doc.w * doc.h);
+      if (W.opts.liqMode === 'push') return;
+      this.warp(p, null);
+      let t0 = performance.now();
+      const tick = (now) => {
+        if (!this.tok) return;
+        const dt = Math.min(3, (now - t0) / 16.7);
+        t0 = now;
+        this.warp(this.last, null, dt);
+        W.render();
+        this.raf = requestAnimationFrame(tick);
+      };
+      this.raf = requestAnimationFrame(tick);
+    },
+    stop() { cancelAnimationFrame(this.raf); this.raf = 0; this.orig = this.fx = this.fy = null; },
+    step(p) {
+      if (W.opts.liqMode !== 'push') return;
+      let prev = this.last;
+      walk(this.st, this.last, p, () => Math.max(1, W.opts.size * 0.06), (q) => {
+        this.warp(q, { x: q.x - prev.x, y: q.y - prev.y });
+        prev = q;
+      });
+    },
+    warp(c, delta, dt = 1) {
+      const r = W.opts.size / 2, s = W.opts.strength / 100, mode = W.opts.liqMode;
+      if (mode === 'push' && (!delta || (!delta.x && !delta.y))) return;
+      const R = W.clipRect({ x: Math.floor(c.x - r), y: Math.floor(c.y - r), w: Math.ceil(r * 2) + 2, h: Math.ceil(r * 2) + 2 });
+      if (!R) return;
+      const w = doc.w, h = doc.h, fx = this.fx, fy = this.fy, src = this.orig;
+      const bits = doc.selection?.bits, rr = r * r, sgn = this.rev ? -1 : 1;
+      // Smooth (bilinear) read of the movement map at a point.
+      const lerpField = (x, y, out) => {
+        x = Math.min(w - 1, Math.max(0, x - 0.5)); y = Math.min(h - 1, Math.max(0, y - 0.5));
+        const x0 = Math.floor(x), y0 = Math.floor(y), x1 = Math.min(w - 1, x0 + 1), y1 = Math.min(h - 1, y0 + 1), tx = x - x0, ty = y - y0;
+        const a = y0 * w + x0, b = y0 * w + x1, cc = y1 * w + x0, d = y1 * w + x1;
+        out[0] = (fx[a] * (1 - tx) + fx[b] * tx) * (1 - ty) + (fx[cc] * (1 - tx) + fx[d] * tx) * ty;
+        out[1] = (fy[a] * (1 - tx) + fy[b] * tx) * (1 - ty) + (fy[cc] * (1 - tx) + fy[d] * tx) * ty;
+      };
+      // First work out the new movement for every pixel in the brush, then write it, so reads don't see half-updated values.
+      const nx = new Float32Array(R.w * R.h), ny = new Float32Array(R.w * R.h), hit = new Uint8Array(R.w * R.h), tmp = [0, 0];
+      let any = false;
+      for (let y = 0; y < R.h; y++) {
+        const gy = R.y + y, py = gy + 0.5 - c.y;
+        for (let x = 0; x < R.w; x++) {
+          const gx = R.x + x, px = gx + 0.5 - c.x, d2 = px * px + py * py;
+          if (d2 >= rr) continue;
+          if (bits && !bits[gy * w + gx]) continue;
+          let f = 1 - d2 / rr;
+          f = f * f;
+          let vx, vy;
+          if (mode === 'push') {
+            const k = f * (0.3 + 0.7 * s);
+            vx = -delta.x * k; vy = -delta.y * k;
+          } else if (mode === 'twirl') {
+            const a = -sgn * f * (0.01 + 0.07 * s) * dt, cs = Math.cos(a), sn = Math.sin(a);
+            vx = px * cs - py * sn - px; vy = px * sn + py * cs - py;
+          } else {
+            const grow = (mode === 'pinch' ? 1 : -1) * sgn * f * (0.004 + 0.03 * s) * dt;
+            vx = px * grow; vy = py * grow;
+          }
+          lerpField(gx + 0.5 + vx, gy + 0.5 + vy, tmp);
+          const i = y * R.w + x;
+          nx[i] = vx + tmp[0]; ny[i] = vy + tmp[1]; hit[i] = 1;
+          any = true;
+        }
+      }
+      if (!any) return;
+      const out = this.ctx.getImageData(R.x, R.y, R.w, R.h), o = out.data;
+      for (let y = 0; y < R.h; y++) for (let x = 0; x < R.w; x++) {
+        const i = y * R.w + x;
+        if (!hit[i]) continue;
+        const gx = R.x + x, gy = R.y + y, j = gy * w + gx;
+        fx[j] = nx[i]; fy[j] = ny[i];
+        // Read the untouched picture at the moved spot, premultiplied so see-through edges stay clean.
+        let sx = Math.min(w - 1, Math.max(0, gx + nx[i])), sy = Math.min(h - 1, Math.max(0, gy + ny[i]));
+        const x0 = Math.floor(sx), y0 = Math.floor(sy), x1 = Math.min(w - 1, x0 + 1), y1 = Math.min(h - 1, y0 + 1), tx = sx - x0, ty = sy - y0;
+        let R2 = 0, G = 0, B = 0, A = 0;
+        const acc = (ax, ay, wt) => {
+          if (!wt) return;
+          const k = (ay * w + ax) * 4, a = src[k + 3] * wt;
+          R2 += src[k] * a; G += src[k + 1] * a; B += src[k + 2] * a; A += a;
+        };
+        acc(x0, y0, (1 - tx) * (1 - ty)); acc(x1, y0, tx * (1 - ty)); acc(x0, y1, (1 - tx) * ty); acc(x1, y1, tx * ty);
+        const k = i * 4;
+        if (A > 0.01) { o[k] = R2 / A; o[k + 1] = G / A; o[k + 2] = B / A; } else { o[k] = o[k + 1] = o[k + 2] = 0; }
+        o[k + 3] = A;
+      }
+      this.ctx.putImageData(out, R.x, R.y);
+      this.box = W.unionBox(this.box, R);
     },
   });
 
@@ -1109,5 +1372,5 @@
     return textCommit.call(this);
   };
 
-  W.TOOL_ORDER = ['move', 'movesel', 'rectsel', 'ellsel', 'lasso', 'wand', 'zoom', 'hand', 'brush', 'pencil', 'eraser', 'fill', 'gradient', 'picker', 'clone', 'recolor', 'text', 'line', 'shapes'];
+  W.TOOL_ORDER = ['move', 'movesel', 'rectsel', 'ellsel', 'lasso', 'wand', 'zoom', 'hand', 'brush', 'pencil', 'eraser', 'fill', 'gradient', 'picker', 'clone', 'recolor', 'smudge', 'liquify', 'text', 'line', 'shapes'];
 })();

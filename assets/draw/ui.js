@@ -35,6 +35,8 @@
     picker: '<path d="m2.5 21.5 1.2-1.2h2.6l8.3-8.3M3.7 20.3v-2.6l8.3-8.3"/><path d="m14 6.5 3.6-3.6a2.2 2.2 0 0 1 3.1 3.1L17.1 9.6l.6.6a1.5 1.5 0 0 1-2.1 2.1l-5.4-5.4a1.5 1.5 0 0 1 2.1-2.1z"/>',
     clone: '<path d="M4.5 21h15M19 15.5H5a1.5 1.5 0 0 0-1.5 1.5v1.5h17V17a1.5 1.5 0 0 0-1.5-1.5zM14.2 15.5v-4a4.2 4.2 0 1 0-4.4 0v4"/>',
     recolor: '<circle cx="9" cy="9" r="5.5"/><circle cx="15" cy="15" r="5.5"/><path d="m18.5 4.5 1.5 1.5-1.5 1.5M5.5 16.5 4 18l1.5 1.5" stroke-width="1.4"/>',
+    smudge: '<path d="M9 21v-6.5L5.6 11a1.6 1.6 0 0 1 2.3-2.3L10 10.8V4.5a1.5 1.5 0 0 1 3 0V10l5 1.2a2 2 0 0 1 1.5 2.2L18.8 21"/><path d="M3 4.5c2 0 2 2 4 2" stroke-width="1.4"/>',
+    liquify: '<path d="M12 12.2a1.2 1.2 0 1 1 1.4-1.6 3.3 3.3 0 0 1-3.5 4.3 4.8 4.8 0 0 1-4.3-5.4 6.6 6.6 0 0 1 7.5-5.6 8.4 8.4 0 0 1 6.9 9.1 9.6 9.6 0 0 1-8.4 8.4"/>',
     text: '<path d="M5 6.5V4h14v2.5M12 4v16M8.5 20h7"/>',
     line: '<path d="M4.5 19.5c3-9 7-1 15-15"/><circle cx="4.5" cy="19.5" r="1.6" fill="currentColor"/><circle cx="19.5" cy="4.5" r="1.6" fill="currentColor"/>',
     shapes: '<rect x="3" y="10.5" width="10.5" height="10.5" rx="1.5"/><circle cx="16" cy="8" r="5"/>',
@@ -360,7 +362,7 @@
   }
   function shortcutsDialog() {
     const rows = [
-      ['Tools', 'V move pixels · M move selection · S select (press again to switch shape) · W magic wand · Z zoom · H pan · B brush · P pencil · E eraser · F fill · G gradient · I color picker · K clone · R recolor · T text · L line · O shapes'],
+      ['Tools', 'V move pixels · M move selection · S select (press again to switch shape) · W magic wand · Z zoom · H pan · B brush · P pencil · E eraser · F fill · G gradient · I color picker · K clone · R recolor · U push · Q liquify · T text · L line · O shapes'],
       ['Brush size', '[ and ] (hold Shift for bigger steps)'],
       ['Colors', 'X swaps primary and secondary · D resets to black and white'],
       ['Pan and zoom', 'Hold Space and drag, middle mouse, two fingers, Ctrl + scroll or pinch to zoom'],
@@ -596,6 +598,9 @@
     hardness: SIZE_OPT('Hardness', 'hardness', 0, 100, '%'),
     opacity: SIZE_OPT('Opacity', 'opacity', 1, 100, '%'),
     tolerance: SIZE_OPT('Tolerance', 'tolerance', 0, 100, '%'),
+    strength: SIZE_OPT('Strength', 'strength', 1, 100, '%'),
+    sym: { label: 'Symmetry', key: 'sym', type: 'select', options: () => W.SYMMETRY },
+    liqMode: { label: 'Mode', key: 'liqMode', type: 'seg', options: W.LIQUIFY },
     lineWidth: SIZE_OPT('Width', 'lineWidth', 1, 200, 'px', true),
     fontSize: SIZE_OPT('Size', 'fontSize', 4, 400, 'px', true),
     aa: { label: 'Smooth edges', key: 'aa', type: 'toggle' },
