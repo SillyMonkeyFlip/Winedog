@@ -203,6 +203,10 @@ section + section { margin-top: 30px; }
 /* ---------- player ---------- */
 .player { display: flex; flex-direction: column; height: 100vh; }
 .player[hidden] { display: none; }
+/* A game left open while another tab shows: kept loaded and the same size, just off screen. */
+.player.parked { position: fixed; left: -300vw; top: 0; visibility: hidden; pointer-events: none; }
+.rail .tab.has-game { position: relative; }
+.rail .tab.has-game::after { content: ''; position: absolute; top: 8px; right: 12px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--panel); }
 .player-bar { display: flex; align-items: center; gap: 4px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--panel); }
 .player-icon { width: 28px; height: 28px; border-radius: 7px; object-fit: cover; margin: 0 6px 0 4px; }
 .player-title { font-size: 15px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

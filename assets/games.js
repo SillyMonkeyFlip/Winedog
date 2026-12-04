@@ -17,6 +17,9 @@
   let openFolder = null;
   let current = null;
   let started = false;
+  // True while a game is open but another tab is showing. The game keeps its page
+  // (it is moved off screen, not closed), so going back to Games finds it as it was.
+  let parked = false;
   let loading = null;
 
   // ---------------------------------------------------------------- storage
@@ -171,7 +174,7 @@
 
   function tick() {
     const now = Date.now();
-    if (track.game && track.lastTick && document.visibilityState === 'visible') {
+    if (track.game && !parked && track.lastTick && document.visibilityState === 'visible') {
       track.unsent += Math.min(now - track.lastTick, 20000) / 1000;
     }
     track.lastTick = now;
@@ -220,10 +223,11 @@
   // ---------------------------------------------------------------- player
 
   function sendMute() {
-    const muted = isMuted();
+    // A game left open on another tab is kept quiet until you come back to it.
+    const muted = isMuted() || parked;
     window.__wdMuted = muted;
-    $('btn-mute').classList.toggle('on', muted);
-    $('btn-mute').title = muted ? 'Unmute' : 'Mute';
+    $('btn-mute').classList.toggle('on', isMuted());
+    $('btn-mute').title = isMuted() ? 'Unmute' : 'Mute';
     const frame = $('game-frame');
     try { frame.contentWindow?.postMessage({ __wdMute: muted }, location.origin); } catch {}
     // Fallback for pages the helper script didn't reach.
@@ -264,7 +268,42 @@
     startTracking(g);
   }
 
+  // Moves the open game off screen (same size, still loaded) when another tab is shown.
+  function park() {
+    if (!current || parked) return;
+    const v = $('view-player');
+    const r = v.getBoundingClientRect();
+    if (r.width && r.height) {
+      v.style.width = r.width + 'px';
+      v.style.height = r.height + 'px';
+    }
+    flushPlay();
+    parked = true;
+    v.classList.add('parked');
+    try { $('game-frame').blur(); } catch {}
+    sendMute();
+    document.querySelector('.rail .tab[data-tab="games"]')?.classList.add('has-game');
+    window.WDSettings.setTitle('WineDog');
+  }
+
+  function unpark() {
+    if (!parked) return;
+    const v = $('view-player');
+    parked = false;
+    v.classList.remove('parked');
+    v.style.width = '';
+    v.style.height = '';
+    track.lastTick = Date.now();
+    sendMute();
+    document.querySelector('.rail .tab[data-tab="games"]')?.classList.remove('has-game');
+    if (current) {
+      window.WDSettings.setTitle(current.name + ' · WineDog');
+      $('game-frame').focus();
+    }
+  }
+
   function stopGame() {
+    unpark();
     stopTracking();
     current = null;
     const frame = $('game-frame');
@@ -307,9 +346,12 @@
   // ---------------------------------------------------------------- routing
 
   function show(view) {
+    if (view === 'view-player') unpark();
+    else if (current && !$('view-player').hidden) park();
     for (const id of ['view-home', 'view-games', 'view-player', 'view-settings', 'view-videos', 'view-maps', 'view-requests', 'view-stats', 'view-chat', 'view-alerts', 'view-draw']) $(id).hidden = id !== view;
     // Views added by other scripts (marked data-extra) are hidden the same way.
     document.querySelectorAll('.view[data-extra]').forEach((v) => { v.hidden = v.id !== view; });
+    if (parked) $('view-player').hidden = false; // kept alive off screen, see park()
     const tab = { 'view-home': 'home', 'view-settings': 'settings', 'view-videos': 'videos', 'view-maps': 'maps', 'view-requests': 'requests', 'view-stats': 'profile', 'view-chat': 'chat', 'view-alerts': 'alerts', 'view-draw': 'draw' }[view] || ($(view)?.hasAttribute('data-extra') ? ($(view).dataset.tab || '') : 'games');
     if (view !== 'view-videos') window.WDVideos?.pause();
     if (view !== 'view-draw') window.WDDraw?.hide?.();
@@ -330,7 +372,8 @@
       location.replace('#games');
       return;
     }
-    stopGame();
+    // Going to the games list closes the game. Any other tab only parks it (see show()).
+    if (h === 'games' || h.startsWith('folder/')) stopGame();
     if (h !== 'games') window.WDPeople?.hidePlayers();
     if (!h.startsWith('chat')) window.WDChat?.hide();
     if (h === 'draw') {
@@ -435,6 +478,14 @@
   $('game-frame').addEventListener('load', sendMute);
 
   window.addEventListener('hashchange', route);
+
+  // With a game left open on another tab, the Games tab goes back to that game.
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest?.('.rail .tab[data-tab="games"]');
+    if (!t || !parked || !current || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    location.hash = '#play/' + enc(current.path);
+  });
 
   // ---------------------------------------------------------------- public
 
