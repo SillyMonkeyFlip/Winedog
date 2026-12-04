@@ -245,7 +245,7 @@ These tabs are in `assets/weather.js`, `assets/radio.js` and `assets/music.js` (
 
 ## Tools tab
 
-The **Tools** tab (code in `assets/tools.js`, Worker side in `worker/src/tools.js`) has three parts:
+The **Tools** tab (code in `assets/tools.js`, Worker side in `worker/src/tools.js`) has four parts:
 
 - **Speed test:** measures ping, jitter, download and upload against the WineDog Cloudflare Worker, so it works on
   school wifi too. Past results are kept on the device.
@@ -254,6 +254,11 @@ The **Tools** tab (code in `assets/tools.js`, Worker side in `worker/src/tools.j
   when that's used up it falls back to WordPress's free mShots service. Also takes a picture of your own screen or a tab.
 - **Screen recorder:** records a tab, window or the whole screen (with tab sound and microphone if wanted) right in the
   browser, and downloads it as MP4 or WebM. Nothing is uploaded. Phones and iPads don't allow screen recording in a browser.
+- **HTML viewer:** open a zip, a whole folder, a few files, or drop them on the box, and the page shows in a frame with
+  its CSS, scripts, pictures and other files working (paths like `css/style.css`, `../img/a.png`, `/root.css` and
+  `fetch('data.json')` all resolve). If there's no `index.html` you pick which page to show. Click a text file to edit
+  it; with **Live** on the page reloads as you type. The files are put in the browser's Cache Storage (`wd-htmlview`) and
+  `sw.js` serves them at `/htmlview/<id>/...`; nothing is uploaded. Zips are read in the browser with `DecompressionStream`.
 
 ## Changing things
 
