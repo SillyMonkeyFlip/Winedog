@@ -93,6 +93,7 @@
     // If sign-in finished before games.js loaded, start the tabs once the page has loaded.
     safely(() => (window.WineDogGames ? window.WineDogGames.start() : addEventListener('DOMContentLoaded', () => window.WineDogGames?.start(), { once: true })));
     safely(siteStart);
+    safely(() => window.WDShop?.start()); // points for time on the site (shop.js)
     safely(() => window.WDAlerts?.start());
     loadBuddy(data.account).catch((e) => console.error(e));
   }
@@ -206,6 +207,7 @@
 
   $('logout').addEventListener('click', async () => {
     siteStop();
+    window.WDShop?.stop();
     try { await api('/api/logout', { method: 'POST' }); } catch {}
     store.remove(KEY);
     clearInterval(clockTimer);

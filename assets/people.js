@@ -42,6 +42,7 @@
       box.style.setProperty('--h', hue(u.name));
       box.append(el('span', { textContent: initials(u.name) }));
     }
+    window.WDLook?.frame(box, u); // picture frame from the shop
     if (u.role === 'Admin') box.append(el('i', { class: 'crown', textContent: '👑', title: 'Admin' }));
     if (dot && u.online) {
       const pr = u.presence && u.presence !== 'offline' ? u.presence : 'online';
@@ -68,8 +69,11 @@
 
   // "Name [role]" on one line.
   function nameLine(u, withLevel = false) {
+    const nm = el('span', { class: 'nm', textContent: u.name });
+    window.WDLook?.styleName(nm, u); // color, font and glow from the shop
     return el('span', { class: 'name-line' },
-      el('span', { class: 'nm', textContent: u.name }),
+      nm,
+      window.WDLook?.badge(u),
       roleTag(u.role),
       withLevel ? el('span', { class: 'lvl-chip', textContent: 'Lv ' + u.level }) : null);
   }
@@ -96,7 +100,7 @@
     $('pc-body').replaceChildren(...[
       el('div', { class: 'pc-top' },
         avatar(u, 88, true),
-        el('div', { class: 'pc-name', textContent: u.name }),
+        el('div', { class: 'pc-name' }, window.WDLook ? window.WDLook.name(u, 'pc-nm') : u.name),
         u.username && u.username !== u.name ? el('div', { class: 'pc-user muted', textContent: '@' + u.username }) : null,
         el('div', { class: 'pc-tags' }, roleTag(u.role), el('span', { class: 'lvl-chip', textContent: 'Level ' + u.level })),
         el('div', { class: 'pc-presence muted small-text' }, el('i', { class: 'st-dot st-' + (u.online ? u.presence || 'online' : 'offline') }), presenceText(u)),
@@ -106,6 +110,7 @@
         el('span', { class: 'muted', textContent: 'Playing ' }), el('b', { textContent: u.playing.name })) : null,
       u.mostPlayed ? el('div', { class: 'muted small-text pc-most', textContent: 'Most played: ' + u.mostPlayed }) : null,
     ].filter(Boolean));
+    window.WDLook?.card($('pc-body').querySelector('.pc-top'), u); // profile background and effect from the shop
     const act = (label, cls, fn) => el('button', { type: 'button', class: 'small ' + cls, textContent: label, onclick: fn });
     const buttons = [];
     const change = async (method, msg) => {
@@ -147,7 +152,7 @@
         type: 'button', class: 'player-chip', title: u.name, onclick: () => openCard(u.id),
       },
         avatar(u, 48, true),
-        el('span', { class: 'pl-name', textContent: u.name }),
+        window.WDLook ? el('span', { class: 'pl-name' }, window.WDLook.name(u, 'pl-nm')) : el('span', { class: 'pl-name', textContent: u.name }),
         el('span', { class: 'pl-game muted', textContent: u.playing ? u.playing.name : u.doing || presenceText(u) }),
       )));
     } catch {}

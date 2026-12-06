@@ -10,6 +10,7 @@ import { specialGameRoute, publicGameFileRoute } from './special-games.js';
 import { mediaRoute } from './media.js';
 import { toolsRoute } from './tools.js';
 import { dogRoute, adminDogUsage, DOG_SCHEMA, DOG_COLUMNS } from './dog.js';
+import { shopRoute, adminPoints, lookOf, SHOP_SCHEMA, SHOP_COLUMNS } from './shop.js';
 
 export { Room } from './rooms.js';
 export { Wall } from './wall.js';
@@ -213,6 +214,12 @@ async function route(request, env, ctx) {
     return dogRoute(request, env, path, m, { requireUser, readJson, json, HttpError });
   }
 
+  // Points shop (Shop tab): earn points for time on the site, spend them on looks. See shop.js.
+  if (path === '/api/shop' || path.startsWith('/api/shop/')) {
+    await ensureSchema(env);
+    return shopRoute(request, env, path, m, { requireUser, readJson, json, HttpError, nowSec });
+  }
+
   // Draw tab live rooms (Shared Canvas, Grapevine, Sniff It Out)
   if (path === '/api/rooms' || path.startsWith('/api/rooms/')) {
     return roomsRoute(request, env, path, m, { requireUser, readJson, json, HttpError });
@@ -255,6 +262,7 @@ async function route(request, env, ctx) {
     if (m === 'DELETE' && (p = match(path, '/api/admin/sessions/:sid'))) return revokeSession(env, p.sid);
     if (m === 'GET' && (p = match(path, '/api/admin/accounts/:id/stats'))) return accountStats(env, p.id);
     if (m === 'POST' && (p = match(path, '/api/admin/accounts/:id/level'))) return adminLevel(request, env, p.id);
+    if (m === 'POST' && (p = match(path, '/api/admin/accounts/:id/points'))) { await ensureSchema(env); return adminPoints(request, env, p.id, { readJson, json, HttpError }); }
     if (m === 'DELETE' && (p = match(path, '/api/admin/accounts/:id/avatar'))) return adminRemoveAvatar(env, p.id);
     if (m === 'POST' && (p = match(path, '/api/admin/accounts/:id/notify'))) return adminNotify(request, env, p.id);
     if (m === 'GET' && (p = match(path, '/api/admin/accounts/:id/notes'))) return adminListNotes(env, p.id);
@@ -783,6 +791,7 @@ const SCHEMA = [
   ...SOCIAL_SCHEMA,
   ...CALL_SCHEMA,
   ...DOG_SCHEMA,
+  ...SHOP_SCHEMA,
 ];
 // New columns on existing tables. SQLite has no "ADD COLUMN IF NOT EXISTS", so a
 // "duplicate column" error just means it was already added.
@@ -804,6 +813,7 @@ const COLUMNS = [
   ...GROUP_COLUMNS,
   ...SOCIAL_COLUMNS,
   ...DOG_COLUMNS,
+  ...SHOP_COLUMNS,
 ];
 let schemaReady = null;
 function ensureSchema(env) {
@@ -1032,6 +1042,8 @@ function profileOf(a) {
     status: a.status || 'online',
     doing: doingOf(a, nowSec()),
     doingUntil: doingOf(a, nowSec()) ? a.doing_until || null : null,
+    look: lookOf(a),
+    points: a.points || 0,
     ...levelFor(a),
   };
 }
@@ -1091,11 +1103,12 @@ function publicCard(a, now = nowSec()) {
     // what to show next to the name: online, away, busy or offline
     presence: status !== 'offline' && active ? (status === 'away' || status === 'busy' ? status : 'online') : 'offline',
     doing: doingOf(a, now),
+    look: lookOf(a), // name color, font, glow, badge, picture frame, profile background and effect (shop.js)
     playing,
   };
 }
 
-const CARD_COLS = 'a.id, a.name, a.role, a.admin, a.avatar, a.site_seconds, a.level_bonus, a.last_active_at, a.playing_path, a.playing_name, a.playing_at, a.disabled, a.status, a.display_name, a.doing, a.doing_until';
+const CARD_COLS = 'a.id, a.name, a.role, a.admin, a.avatar, a.site_seconds, a.level_bonus, a.last_active_at, a.playing_path, a.playing_name, a.playing_at, a.disabled, a.status, a.display_name, a.doing, a.doing_until, a.cosmetics';
 
 async function friendState(env, me, otherId) {
   const row = await env.DB.prepare('SELECT a_id, b_id, status FROM friends WHERE (a_id = ?1 AND b_id = ?2) OR (a_id = ?2 AND b_id = ?1)')

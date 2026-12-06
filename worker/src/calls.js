@@ -202,7 +202,7 @@ export async function callsSocket(request, env, h) {
     env.DB.prepare('UPDATE calls SET alive_at = ? WHERE id = ?').bind(now, c.id),
   ]);
   const p = h.profileOf(account);
-  const user = { id: account.id, name: p.name, avatar: p.avatar.length <= 60_000 ? p.avatar : '', role: p.role };
+  const user = { id: account.id, name: p.name, avatar: p.avatar.length <= 60_000 ? p.avatar : '', role: p.role, look: p.look };
   const stub = env.CALLS.get(env.CALLS.idFromName('call-' + c.id));
   const headers = new Headers(request.headers);
   headers.set('X-WD-User', encodeURIComponent(JSON.stringify(user)));

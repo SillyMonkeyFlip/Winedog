@@ -50,10 +50,13 @@
           el('span', { class: 'muted', textContent: `${next} on WineDog to level ${p.level + 1}` })),
         el('div', { class: 'stat-bar lvl-bar' }, el('i', { style: `width:${Math.max(2, p.progress * 100)}%` })),
         el('div', { class: 'muted small-text', textContent: p.memberSince ? 'Member since ' + day(p.memberSince) : '' }),
+        el('a', { class: 'profile-points', href: '#shop', title: 'Spend points in the Shop' },
+          el('i', { class: 'shop-coin' }), el('b', { textContent: Number(p.points || 0).toLocaleString() }), el('span', { textContent: 'points · Shop' })),
         doingEditor(p),
         statusPicker(p.status),
       ),
     );
+    window.WDLook?.card($('profile-card'), p); // profile background and effect from the shop
   }
 
   const STATUS_INFO = {
@@ -96,7 +99,7 @@
       const b = el('button', { type: 'button', className: 'doing-view' + (p.doing ? '' : ' empty'), title: 'Set your status',
         textContent: p.doing ? p.doing : '＋ Set a status' });
       b.addEventListener('click', edit);
-      wrap.replaceChildren(b, p.doing && p.doingUntil ? el('span', { class: 'muted small-text', textContent: left(p.doingUntil).replace(' · ', '') }) : null);
+      wrap.replaceChildren(b, p.doing && p.doingUntil ? el('span', { class: 'muted small-text', textContent: left(p.doingUntil).replace(' · ', '') }) : '');
     };
     const save = async (text, hours, err) => {
       try {
@@ -136,7 +139,9 @@
     const view = () => {
       const pen = el('button', { type: 'button', class: 'name-edit-btn', title: 'Change display name', textContent: '✎' });
       pen.addEventListener('click', edit);
-      wrap.replaceChildren(el('span', { textContent: p.name }), pen, P.roleTag(p.role),
+      const nm = el('span', { textContent: p.name });
+      window.WDLook?.styleName(nm, p); // color, font and glow from the shop
+      wrap.replaceChildren(nm, window.WDLook?.badge(p) || '', pen, P.roleTag(p.role),
         p.username && p.username !== p.name ? el('div', { class: 'pc-user muted', textContent: '@' + p.username }) : '');
     };
     const edit = () => {

@@ -260,6 +260,23 @@ The **Tools** tab (code in `assets/tools.js`, Worker side in `worker/src/tools.j
   it; with **Live** on the page reloads as you type. The files are put in the browser's Cache Storage (`wd-htmlview`) and
   `sw.js` serves them at `/htmlview/<id>/...`; nothing is uploaded. Zips are read in the browser with `DecompressionStream`.
 
+## Points shop (Shop tab)
+
+People earn points for time they spend using WineDog and spend them in the **Shop** tab on looks that everyone sees:
+name colors (plain and gradient, some animated), name fonts, name glows, a badge next to the name, a frame around the
+profile picture, and an animated background and floating effect on their profile card. What someone wears shows on
+their name and picture in chats, group chats, friend lists, Playing now, calls, their person card and their Profile tab.
+
+- **Earning:** 1 point a minute while the site is open, on screen and being used (mouse, keys, touch, a focused game,
+  a playing video, or a call). A tab left in the background or a computer left alone earns nothing.
+  The Worker checks every minute itself: extra tabs or devices don't earn faster, and there's a cap of **300 points a day**
+  from time (midnight UTC). The first minute each day also gives a **daily bonus**: 20 points, plus 5 for each day in a
+  row, up to 50.
+- **Prices and items** are the list at the top of `worker/src/shop.js` (change a price or add an item there; its look is
+  the `lk-<id>` class in `assets/shop.css`). Buying is one transaction, so nobody can be charged twice.
+- **Dev panel:** click a name to see their points and **Add**, **Subtract** or **Set** them.
+- The new database table (`shop_owned`) and columns are made by the Worker the first time they're needed.
+
 ## Ask WineDog (dog chat bot)
 
 The round dog button in the bottom-right corner of the signed-in site opens a chat with WineDog. The dog is drawn with the

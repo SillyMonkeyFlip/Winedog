@@ -116,7 +116,7 @@
       const box = el('div', { class: 'call-ring' },
         P().avatar(r.from, 48),
         el('div', { class: 'call-ring-text' },
-          el('b', { textContent: r.from.name }),
+          el('b', {}, window.WDLook ? window.WDLook.name(r.from, 'call-from') : r.from.name),
           el('span', { class: 'muted', textContent: r.group ? `${kind} in ${r.group.name}` : `${kind}…` })),
         el('div', { class: 'call-ring-btns' },
           btn('hang', 'Decline', () => decline(r.id), 'red'),
@@ -459,7 +459,7 @@
       const v = el('video', { autoplay: true, playsInline: true });
       v.setAttribute('playsinline', '');
       t = el('div', { class: 'call-tile' }, v, el('div', { class: 'call-face' }, P().avatar({ ...user, role: '' }, 84)),
-        el('div', { class: 'call-name' }, el('span', { class: 'call-mute', hidden: true, innerHTML: ICON.micOff }), el('span', { class: 'nm', textContent: user.name })));
+        el('div', { class: 'call-name' }, el('span', { class: 'call-mute', hidden: true, innerHTML: ICON.micOff }), window.WDLook ? window.WDLook.name(user) : el('span', { class: 'nm', textContent: user.name })));
       t.dataset.id = id;
       if (id === 'me') c.ui.querySelector('.call-grid').append(t);
       else c.ui.querySelector('.call-grid').insertBefore(t, c.ui.querySelector('.call-tile[data-id="me"]'));

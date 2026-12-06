@@ -215,7 +215,7 @@
       const u = people.get(m.from) || { id: m.from, name: 'Someone', role: '' };
       box.classList.add('has-who');
       box.append(el('button', { type: 'button', class: 'msg-who', onclick: () => P().openCard(u.id) },
-        P().avatar(u, 26), el('span', { textContent: u.name })));
+        P().avatar(u, 26), window.WDLook ? window.WDLook.name(u, 'who-nm') : el('span', { textContent: u.name })));
     }
     const row = el('div', { class: 'msg-row' });
     const bubble = el('div', { class: 'bubble' + (m.deleted ? ' gone' : '') + (m.image && !m.deleted ? ' has-pic' : '') + (m.image && !m.body && !m.deleted ? ' pic-only' : '') });

@@ -165,6 +165,11 @@
         el('button', { class: 'small primary', textContent: 'Send', onclick: () => sendNote(a, msgText, msgImportant) })),
       notesBox);
     const levelBox = el('div', { class: 'level-edit' }, levelNow, levelInput, levelBtn('Add', 'add'), levelBtn('Subtract', 'subtract'), levelBtn('Set', 'set'));
+    // Shop points (worker/src/shop.js)
+    const pointsInput = el('input', { type: 'number', min: '0', value: '100', class: 'level-input', title: 'Number of points' });
+    const pointsBtn = (label, action) => el('button', { type: 'button', class: 'small', textContent: label, onclick: () => changePoints(a, action, pointsInput.value) });
+    const pointsBox = el('div', { class: 'level-edit' }, el('b', { textContent: `${Number(a.points || 0).toLocaleString()} points` }),
+      pointsInput, pointsBtn('Add', 'add'), pointsBtn('Subtract', 'subtract'), pointsBtn('Set', 'set'));
     $('d-body').replaceChildren(
       ...row('Email', a.email),
       ...row('Display name', a.display_name || '—'),
@@ -186,6 +191,8 @@
       ...row('Sessions', el('button', { class: 'small', textContent: String(a.session_count), onclick: () => openSessions(a) })),
       ...row('Notes', el('div', { class: 'notes', textContent: a.notes || '—' })),
       ...row('Level', levelBox),
+      ...row('Shop points', el('div', {}, pointsBox,
+        el('div', { class: 'muted small-text', textContent: `${Number(a.points_today || 0)} earned on ${a.points_day || '—'} (UTC) · ${Number(a.points_total || 0).toLocaleString()} earned in all` }))),
       ...row('Picture', a.avatar
         ? el('div', { class: 'secret' }, el('img', { src: a.avatar, alt: '', class: 'dev-pfp' }),
           el('button', { class: 'small danger', textContent: 'Remove picture', onclick: () => removePicture(a) }))
@@ -318,6 +325,15 @@
     try {
       const r = await api(`/api/admin/accounts/${a.id}/level`, { method: 'POST', body: JSON.stringify({ action, amount: Number(amount) }) });
       toast(`${displayName(a)} is now level ${r.level}`);
+      if (detailsFor?.id === a.id) openDetails(a);
+    } catch (e) { toast(e.message); }
+  }
+
+  async function changePoints(a, action, amount) {
+    try {
+      const r = await api(`/api/admin/accounts/${a.id}/points`, { method: 'POST', body: JSON.stringify({ action, amount: Number(amount) }) });
+      toast(`${displayName(a)} has ${r.points.toLocaleString()} points now`);
+      a.points = r.points;
       if (detailsFor?.id === a.id) openDetails(a);
     } catch (e) { toast(e.message); }
   }
