@@ -1,4 +1,4 @@
-// Special-only games (Changed, Changed Special, My Furry Protogen 3, Kemopop!). The game files are not in the
+// Special-only games (Changed, Changed Special, My Furry Protogen 3, Kemopop!, People Playground). The game files are not in the
 // website files: they are sent only to signed-in accounts with the "Special games" switch turned on in /dev
 // (accounts.special_games), like the Buddies switch.
 //
@@ -18,6 +18,7 @@ const GAMES = {
   'changed-special': 'kv',
   'my-furry-protogen-3': 'kv',
   kemopop: 'github',
+  'people-playground': 'github',
 };
 const GAMES_REPO = 'SillyMonkeyFlip/winedog-game-files';
 

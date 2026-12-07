@@ -763,6 +763,13 @@
                       "folder":  ".Io"
                   },
                   {
+                      "name":  "People Playground",
+                      "path":  "People Playground",
+                      "icon":  "cover.png",
+                      "iconAuto":  true,
+                      "special":  true
+                  },
+                  {
                       "name":  "PVZ Gardenless",
                       "path":  "PVZ Gardenless",
                       "icon":  "who-else-thinks-pvz-2-gardendless-should-be-the-default-v0-66majjg90u6f1.png",
