@@ -9,12 +9,15 @@
 # Names and icons you've edited in games.json are kept.
 # A game with a file named special.txt in its folder only shows for accounts with "Special games" switched on in /dev.
 
+# -NoPause is used by the WineDog Panel app, which shows the output itself.
+param([switch]$NoPause)
+
 $ErrorActionPreference = 'Continue'
 $root  = Split-Path -Parent $MyInvocation.MyCommand.Path
 $games = Join-Path $root 'Games'
 $out   = Join-Path $games 'games.json'
 
-if (-not (Test-Path $games)) { Write-Host "No Games folder found at $games" -ForegroundColor Red; Read-Host "Press Enter to close"; exit 1 }
+if (-not (Test-Path $games)) { Write-Host "No Games folder found at $games" -ForegroundColor Red; if (-not $NoPause) { Read-Host "Press Enter to close" }; exit 1 }
 
 # Keep anything already in games.json (custom names and icons).
 # Pictures this script picked itself are marked "iconAuto" and get picked again each run,
@@ -207,4 +210,4 @@ Write-Host "  To rename a game or force a picture, edit Games\games.json (set ic
 
 Write-Host "  Commit and push in GitHub Desktop to put the changes online."
 Write-Host ""
-Read-Host "Press Enter to close"
+if (-not $NoPause) { Read-Host "Press Enter to close" }

@@ -15,6 +15,10 @@
   let folders = [];
   let folderByPath = new Map();
   let openFolder = null;
+  // Game categories (made in the WineDog Panel app, see worker/src/categories.js). A game can be in
+  // several. Categories blocked for this person are left out, and so are their games.
+  let categories = [];
+  let activeCat = null;
   let current = null;
   let started = false;
   // True while a game is open but another tab is showing. The game keeps its page
@@ -133,36 +137,70 @@
     const inside = (x) => !f || x.folder === f.path || (x.folder || '').startsWith(f.path + '/');
     const here = (x) => (f ? x.folder === f.path : !x.folder);
     const match = (x) => normalize(x.name).includes(q) || normalize(x.path).includes(q);
+    renderCats();
+    const cat = activeCat ? categories.find((c) => c.id === activeCat) : null;
+    const inCat = cat ? new Set(cat.games) : null;
     // Folders first, then games. Searching looks inside every folder (or the open one).
-    const shown = searching
+    // A picked category, like searching, lists its games from every folder.
+    const shown = cat
+      ? games.filter((x) => inCat.has(x.path) && inside(x) && (!searching || match(x)))
+      : searching
       ? [...folders.filter((x) => inside(x) && match(x)), ...games.filter((x) => inside(x) && match(x))]
       : [...folders.filter(here), ...games.filter(here)];
 
     $('view-games').classList.toggle('in-folder', !!f);
     $('folder-back').hidden = !f;
     if (f) $('folder-back').href = f.folder ? '#folder/' + enc(f.folder) : '#games';
-    $('all-title').textContent = searching ? `Results (${shown.length})` : f ? f.name : 'All games';
+    $('all-title').textContent = searching ? `Results (${shown.length})` : cat ? `${cat.emoji ? cat.emoji + ' ' : ''}${cat.name} (${shown.length})` : f ? f.name : 'All games';
     $('search').placeholder = f ? `Search ${f.name}` : 'Search games';
     fill($('all-grid'), shown);
     $('no-results').hidden = shown.length > 0;
     $('game-count').textContent = games.length ? `· ${games.length}` : '';
   }
 
+  // The category chips above the games list. Only categories with a game this person can see show.
+  function renderCats() {
+    const box = $('cat-chips');
+    if (!box) return;
+    const list = categories.filter((c) => c.games.some((p) => byPath.has(p)));
+    if (activeCat && !list.some((c) => c.id === activeCat)) activeCat = null;
+    box.hidden = list.length === 0;
+    const chip = (id, label) => el('button', {
+      type: 'button', class: 'cat-chip' + (activeCat === id ? ' on' : ''), textContent: label,
+      onclick: () => { activeCat = activeCat === id || id === null ? null : id; renderList(); },
+    });
+    box.replaceChildren(chip(null, 'All'), ...list.map((c) => chip(c.id, (c.emoji ? c.emoji + ' ' : '') + c.name)));
+  }
+
+  function loadCategories() {
+    if (!window.WDApi) return Promise.resolve({ categories: [], hidden: [] });
+    return window.WDApi('/api/categories').catch(() => ({ categories: [], hidden: [] }));
+  }
+
   async function loadGames() {
     if (loading) return loading;
+    const cats = loadCategories();
     loading = fetch('/Games/games.json', { cache: 'no-cache' })
       .then((r) => (r.ok ? r.json() : { games: [] }))
-      .then((data) => {
+      .then(async (data) => {
+        const catData = await cats;
+        const hidden = new Set(catData?.hidden || []);
+        categories = Array.isArray(catData?.categories) ? catData.categories : [];
         const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true });
         // Games marked "special" (a special.txt in their folder) only show for accounts with the
         // Special games switch on in /dev. Their files are protected by the Worker too; this just keeps the tile out of everyone else's list.
-        const allowed = (g) => !g.special || !!window.WDAccount?.specialGames;
+        const allowed = (g) => (!g.special || !!window.WDAccount?.specialGames) && !hidden.has(g.path);
         games = (data.games || []).filter(allowed).sort(byName);
         byPath = new Map(games.map((g) => [g.path, g]));
         folders = (data.folders || []).slice().sort(byName);
         folderByPath = new Map(folders.map((f) => [f.path, f]));
+        // A folder whose games are all blocked for this person isn't shown either.
+        if (hidden.size) {
+          folders = folders.filter((f) => folderSize(f) > 0);
+          folderByPath = new Map(folders.map((f) => [f.path, f]));
+        }
       })
-      .catch(() => { games = []; byPath = new Map(); folders = []; folderByPath = new Map(); });
+      .catch(() => { games = []; byPath = new Map(); folders = []; folderByPath = new Map(); categories = []; });
     return loading;
   }
 
@@ -443,7 +481,9 @@
     if (!games.length) return;
     // Inside a folder, pick from that folder's games.
     const f = openFolder && !$('view-games').hidden ? openFolder.path : null;
-    const from = f ? games.filter((g) => g.folder === f || (g.folder || '').startsWith(f + '/')) : games;
+    let from = f ? games.filter((g) => g.folder === f || (g.folder || '').startsWith(f + '/')) : games;
+    const cat = activeCat && !$('view-games').hidden ? categories.find((c) => c.id === activeCat) : null;
+    if (cat) from = from.filter((g) => cat.games.includes(g.path));
     if (!from.length) return;
     const pool = from.length > 1 && current ? from.filter((g) => g !== current) : from;
     const g = pool[Math.floor(Math.random() * pool.length)];

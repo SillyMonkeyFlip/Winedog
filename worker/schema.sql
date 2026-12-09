@@ -142,3 +142,26 @@ CREATE TABLE IF NOT EXISTS buddy_shares (
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS buddy_shares_sheet ON buddy_shares(sheet_id);
+
+-- Game categories (made by the Worker itself too, see src/categories.js)
+CREATE TABLE IF NOT EXISTS game_categories (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  name            TEXT NOT NULL,
+  emoji           TEXT NOT NULL DEFAULT '',
+  blocked_default INTEGER NOT NULL DEFAULT 0,
+  sort            INTEGER NOT NULL DEFAULT 0,
+  created_at      INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS game_category_games (
+  category_id INTEGER NOT NULL,
+  game_path   TEXT NOT NULL,
+  PRIMARY KEY (category_id, game_path)
+);
+CREATE INDEX IF NOT EXISTS game_category_games_path ON game_category_games(game_path);
+CREATE TABLE IF NOT EXISTS game_category_access (
+  account_id  INTEGER NOT NULL,
+  category_id INTEGER NOT NULL,
+  mode        TEXT NOT NULL,
+  created_at  INTEGER NOT NULL,
+  PRIMARY KEY (account_id, category_id)
+);
