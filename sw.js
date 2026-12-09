@@ -85,10 +85,32 @@ async function fromUpload(req, url, id) {
   return hit || fetch(req);
 }
 
+// Special games that are unpacked on the device (Onaka Game). Games/<game>/index.html checks the account,
+// downloads the game through the Worker and puts its files in the 'winedog-special-play' cache at
+// /special-play/<game>/<path>. Answer those from the cache; anything missing sends the page back to the loader.
+const PLAY_CACHE = 'winedog-special-play';
+const PLAY_RE = /^\/special-play\/([a-z0-9-]+)\//;
+const PLAY_FOLDERS = { onaka: 'Onaka' }; // game -> its folder in Games
+
+async function specialPlay(req, url) {
+  if (url.pathname === '/special-play/ping') return new Response('ok', { headers: { 'x-wd-special-play': '1', 'Cache-Control': 'no-store' } });
+  const cache = await caches.open(PLAY_CACHE);
+  const path = url.pathname.endsWith('/') ? url.pathname + 'index.html' : url.pathname;
+  const hit = await cache.match(url.origin + path);
+  if (hit) return hit;
+  const folder = PLAY_FOLDERS[url.pathname.match(PLAY_RE)?.[1]];
+  if (req.mode === 'navigate' && folder) return Response.redirect(`${url.origin}/Games/${encodeURIComponent(folder)}/`, 302);
+  return new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  if (url.origin === self.location.origin && url.pathname.startsWith('/special-play/')) {
+    event.respondWith(specialPlay(req, url));
+    return;
+  }
   if (url.origin === self.location.origin && url.pathname.startsWith('/htmlview/')) {
     event.respondWith(htmlView(url));
     return;

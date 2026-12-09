@@ -173,7 +173,7 @@ and game tiles, and can be dragged, thrown, clicked and right-clicked.
 - **Changing the buddy code or the default WineDog:** edit `worker/src/buddy.client.js` or `worker/src/buddy-sprite.js`,
   then run **`Setup Cloudflare.bat`** again (or `npm run deploy` in the `worker` folder).
 
-## Special games (Changed, Changed Special, My Furry Protogen 3, Kemopop!)
+## Special games (Changed, Changed Special, My Furry Protogen 3, Kemopop!, Onaka Game)
 
 Some games are only for accounts you choose, the same way as Buddies.
 
@@ -198,6 +198,11 @@ Some games are only for accounts you choose, the same way as Buddies.
   `SillyMonkeyFlip/winedog-game-files` (folder `kemopop/`), and the Worker passes it to Special accounts.
   Because that repo is public, anyone who finds it can download the files; the switch only controls the site.
   The web version has **SFW mode locked on**. Starting takes about a minute, and it needs a computer (lots of memory).
+
+- **Onaka Game** (by ねくねぎ and ぷろきし, hosted with their permission) runs right inside the Games player. Its files are one
+  packed file (about 16 MB) in `SillyMonkeyFlip/winedog-game-files` (folder `onaka/`). `Games/Onaka/index.html` checks the account,
+  downloads it once, unpacks it into the browser's storage and opens `/special-play/onaka/`, which `sw.js` serves from there.
+  The online ranking still uses the original game's server, which blocks other sites, so it doesn't load here.
 
 ## Group chats
 

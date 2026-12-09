@@ -1,0 +1,1 @@
+Special games: only accounts with the Special games switch on in /dev can play this.
