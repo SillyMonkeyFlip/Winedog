@@ -173,7 +173,7 @@ and game tiles, and can be dragged, thrown, clicked and right-clicked.
 - **Changing the buddy code or the default WineDog:** edit `worker/src/buddy.client.js` or `worker/src/buddy-sprite.js`,
   then run **`Setup Cloudflare.bat`** again (or `npm run deploy` in the `worker` folder).
 
-## Special games (Changed, Changed Special, My Furry Protogen 3, Kemopop!)
+## Special games (Changed, Changed Special, My Furry Protogen 3, Kemopop!, Onaka Game)
 
 Some games are only for accounts you choose, the same way as Buddies.
 
@@ -198,6 +198,11 @@ Some games are only for accounts you choose, the same way as Buddies.
   `SillyMonkeyFlip/winedog-game-files` (folder `kemopop/`), and the Worker passes it to Special accounts.
   Because that repo is public, anyone who finds it can download the files; the switch only controls the site.
   The web version has **SFW mode locked on**. Starting takes about a minute, and it needs a computer (lots of memory).
+
+- **Onaka Game** (by ねくねぎ and ぷろきし, hosted with their permission) runs right inside the Games player. Its files are one
+  packed file (about 16 MB) in `SillyMonkeyFlip/winedog-game-files` (folder `onaka/`). `Games/Onaka/index.html` checks the account,
+  downloads it once, unpacks it into the browser's storage and opens `/special-play/onaka/`, which `sw.js` serves from there.
+  The online ranking still uses the original game's server, which blocks other sites, so it doesn't load here.
 
 ## Group chats
 
@@ -295,6 +300,36 @@ a small call window, the chat box and the radio bar. The page is `assets/dogchat
   The dev panel shows today's use under the Dog chat switch.
 - **Kid-safe:** the dog is told to keep everything right for a young audience, refuse adult topics, never ask for personal details,
   and send anyone who sounds sad or in danger to a trusted adult. Chats are kept only on the person's device.
+
+## WineDog Panel (Windows app) and game categories
+
+Open **`WineDog Panel.exe`** (it can live anywhere, like Downloads), or double-click **`WineDog Panel.bat`** in the Winedog
+folder. The first time, it adds a **WineDog Panel** shortcut to the desktop and the Start menu. The exe finds the Winedog
+folder by itself (or asks once). It's built from `panel/launcher` with `panel/launcher/build.sh`; rebuild it after changing the panel. It opens in its own window (an Edge app window) and has five pages:
+
+- **Games:** search every game and game folder, rename them, pick their picture (from the pictures in their folder,
+  or any picture on the computer), turn **Special** on or off (it adds or removes `special.txt` for you), move games
+  into game folders, and tick which **categories** each game is in. **Add game** copies a game's folder (the one with
+  `index.html`) into `Games`, **New game folder** makes a folder with `folder.txt` and a cover, and **Delete** sends a
+  game's folder to the Recycle Bin. Each change runs `update-games.ps1` for you.
+- **Categories:** make categories (name and emoji), pick their games, put them in order, and tick **Blocked by default**.
+  A game can be in as many categories as you like.
+- **People:** pick someone and set each category to **Default**, **Block** or **Allow** for them. Allow lets someone see a
+  category that's blocked by default. Devs can do the same in `/dev` (click a name, then **Game categories**).
+- **Tabs:** add tab presets (it asks for the icon), rename them, change their icon or delete them. Each change runs
+  `update-tab-presets.ps1` for you.
+- **Publish:** shows what changed in `Games` and `Tab Presets` and commits and pushes it. If git on the computer can't
+  push, it opens GitHub Desktop so you can click **Push origin** there.
+
+Categories and blocks live in the Worker's database (`worker/src/categories.js`), so they work on the site straight
+away and need no publishing. Categories and People ask for your `/dev` admin password once (it lasts 12 hours).
+
+How blocking works: if **any** of a game's categories is blocked for someone, the game is left out of their Games page,
+search, Random, favorites and recently played. Admin accounts always see every game. Like Special games, the game
+files themselves are still on GitHub Pages, so this hides games rather than locking them.
+
+The panel runs a small server on your computer only (`panel/WineDogPanel.ps1`, page in `panel/app/`). It stops by
+itself a little after the window is closed.
 
 ## Changing things
 

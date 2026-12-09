@@ -1,0 +1,5 @@
+Onaka Game (おなかゲーム) by ねくねぎ (x.com/NekuChub) and ぷろきし (x.com/proxymu_).
+Original: https://onaka-game-production.negisys.workers.dev/
+Copied with the author's permission. Paths were changed so it runs from this folder.
+The online ranking, achievement stats and character-pack sharing still call the original
+site, so they only work if that site allows requests from winedog.site.

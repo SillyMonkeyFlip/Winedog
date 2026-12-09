@@ -16,6 +16,7 @@ export { Room } from './rooms.js';
 export { Wall } from './wall.js';
 import { SOCIAL_SCHEMA, SOCIAL_COLUMNS, setDoing, doingOf, storeImage, serveImage, dmMessageRoute, adminSocialRoute, maybeExpireChats, chatCutoff, dropImageSql } from './social.js';
 import { CALL_SCHEMA, callsRoute, callsSocket } from './calls.js';
+import { CATEGORY_SCHEMA, categoriesRoute, adminCategoriesRoute, categoriesForgetAccount } from './categories.js';
 
 export { CallRoom } from './calls.js';
 
@@ -140,6 +141,12 @@ async function route(request, env, ctx) {
     if (r) return r;
   }
 
+  // Game categories: which categories this person can see (see categories.js).
+  if (m === 'GET' && path === '/api/categories') {
+    await ensureSchema(env);
+    return categoriesRoute(request, env, path, m, { requireUser, readJson, json, HttpError, nowSec });
+  }
+
   // Public
   if (m === 'POST' && path === '/api/login') return login(request, env);
   if (m === 'GET' && path === '/api/me') return me(request, env);
@@ -244,6 +251,11 @@ async function route(request, env, ctx) {
     if (/^\/api\/admin\/dm-messages\/\d+$/.test(path) || /^\/api\/admin\/accounts\/\d+\/doing$/.test(path)) {
       await ensureSchema(env);
       const res = await adminSocialRoute(request, env, path, m, socialHelpers);
+      if (res) return res;
+    }
+    if (/^\/api\/admin\/(categories|game-categories)(\/|$)/.test(path) || /^\/api\/admin\/accounts\/\d+\/categories(\/|$)/.test(path)) {
+      await ensureSchema(env);
+      const res = await adminCategoriesRoute(request, env, path, m, { readJson, json, HttpError, nowSec, match });
       if (res) return res;
     }
     if (m === 'GET' && path === '/api/admin/dog') { await ensureSchema(env); return adminDogUsage(env, { json }); }
@@ -693,6 +705,7 @@ async function deleteAccount(env, id) {
   await ensureSchema(env);
   await env.DB.prepare('DELETE FROM chat_images WHERE account_id = ?').bind(account.id).run();
   await groupsForgetAccount(env, account.id, groupHelpers);
+  await categoriesForgetAccount(env, account.id);
   return json({ ok: true });
 }
 
@@ -792,6 +805,7 @@ const SCHEMA = [
   ...CALL_SCHEMA,
   ...DOG_SCHEMA,
   ...SHOP_SCHEMA,
+  ...CATEGORY_SCHEMA,
 ];
 // New columns on existing tables. SQLite has no "ADD COLUMN IF NOT EXISTS", so a
 // "duplicate column" error just means it was already added.
@@ -1539,7 +1553,7 @@ function corsHeaders(request, env) {
   const origin = request.headers.get('Origin') || '';
   const allowed = (env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
   const h = {
-    'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Authorization, Content-Type, Range',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',

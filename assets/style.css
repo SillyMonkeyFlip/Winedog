@@ -133,6 +133,11 @@ dialog h2 { margin: 0 0 16px; font-size: 16px; }
 .games-wrap { max-width: 1400px; margin: 0 auto; padding: 28px 32px 60px; }
 .games-head { display: flex; align-items: center; gap: 14px; margin-bottom: 26px; flex-wrap: wrap; }
 .games-head h1 { margin: 0; font-size: 22px; margin-right: auto; }
+.games-head:has(+ .cat-chips:not([hidden])) { margin-bottom: 14px; }
+.cat-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 22px; }
+.cat-chip { background: var(--panel); border: 1px solid var(--line); color: var(--muted); border-radius: 999px; padding: 5px 13px; font: inherit; font-size: 13px; cursor: pointer; }
+.cat-chip:hover { color: var(--text); border-color: var(--focus); }
+.cat-chip.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 .search { position: relative; width: min(360px, 100%); }
 .search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--muted); }
 .search input { padding-left: 38px; padding-right: 36px; }
@@ -815,3 +820,9 @@ dialog.pfp-ed { width: min(720px, calc(100vw - 20px)); padding: 20px; }
   .call-ring-btns .call-btn { width: 42px; height: 42px; }
 }
 .doing-when { width: auto; flex: none; }
+
+/* /dev: game categories in an account's details */
+.dev-cats { display: flex; flex-direction: column; gap: 6px; }
+.dev-cat { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.dev-cat-name { font-weight: 600; min-width: 120px; }
+.dev-cat select { width: auto; }

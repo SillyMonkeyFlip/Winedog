@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en" style="height: 100%">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Onaka Game</title>
+  <link rel="icon" href="./cover.png" />
+  <!--
+    Onaka Game (おなかゲーム), a Special game. The game files are NOT in this folder: they're one packed file in
+    SillyMonkeyFlip/winedog-game-files (folder onaka/), and the WineDog Worker sends it only to accounts with the
+    Special games switch on (worker/src/special-games.js).
+    This page downloads the pack, unpacks it into Cache Storage ('winedog-special-play') under /special-play/onaka/,
+    and opens /special-play/onaka/index.html, which sw.js answers from that cache.
+    Pack format: uint32 (little-endian) header length, header JSON {"files": [[path, offset, size, type], ...]}, then the file bytes.
+  -->
+  <script src="/assets/config.js"></script>
+  <style>
+    html, body { margin: 0; height: 100%; background: #fff6ec; color: #4a3540; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+    #gate { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; padding: 24px; }
+    #gate img { width: min(32vh, 60vw); border-radius: 22px; box-shadow: 0 10px 40px #4a354033; }
+    #gate h1 { margin: 0; font-size: 22px; font-weight: 600; }
+    #gate p { margin: 0; color: #7a6470; max-width: 440px; line-height: 1.45; }
+    #gate a { color: #d9456f; }
+    #gate button { font: inherit; font-size: 17px; font-weight: 600; padding: 12px 28px; border-radius: 999px; border: 0; background: #e0457b; color: #fff; cursor: pointer; }
+    #gate progress { width: min(360px, 80vw); height: 10px; accent-color: #e0457b; }
+  </style>
+</head>
+<body>
+  <div id="gate"><img src="cover.png" alt=""><h1>Loading Onaka Game…</h1></div>
+  <script>
+  (async () => {
+    const API = window.WINEDOG_API;
+    const GAME = 'onaka';
+    const TITLE = 'Onaka Game';
+    const CACHE = 'winedog-special-play';
+    const BASE = `/special-play/${GAME}/`;
+    const gate = document.getElementById('gate');
+    const show = (html) => { gate.innerHTML = html; };
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const fail = (title, msg) => show(`<img src="cover.png" alt=""><h1>${title}</h1><p>${msg}</p><button onclick="location.reload()">Try again</button>`);
+
+    let token = null;
+    try { token = localStorage.getItem('winedog_token'); } catch {}
+    if (!token) { show(`<img src="cover.png" alt=""><h1>Sign in first</h1><p>Sign in on <a href="/1/" target="_top">WineDog</a>, then open ${TITLE} from the Games tab.</p>`); return; }
+    const auth = { Authorization: 'Bearer ' + token };
+
+    if (!('serviceWorker' in navigator) || !('caches' in window)) {
+      show(`<h1>Browser not supported</h1><p>${TITLE} needs a newer browser. Try the latest Chrome, Edge or Firefox.</p>`);
+      return;
+    }
+
+    // The account check happens every time the game is opened.
+    let manifest;
+    try {
+      const r = await fetch(`${API}/api/special-games/${GAME}/manifest`, { headers: auth, cache: 'no-store' });
+      if (r.status === 401) { show(`<img src="cover.png" alt=""><h1>Sign in first</h1><p>Your sign-in on this device has ended. Sign in on <a href="/1/" target="_top">WineDog</a> again.</p>`); return; }
+      if (r.status === 403) { show(`<img src="cover.png" alt=""><h1>Not available on this account</h1><p>${TITLE} is one of WineDog's Special games. Ask the site owner to turn Special games on for your account.</p>`); return; }
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'HTTP ' + r.status);
+      manifest = await r.json();
+    } catch (e) { fail("Couldn't reach WineDog", esc(e.message || e)); return; }
+
+    // sw.js serves /special-play/ from Cache Storage, so it has to be running for this page.
+    async function swReady() {
+      try {
+        if (!navigator.serviceWorker.controller) {
+          await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+          await Promise.race([navigator.serviceWorker.ready, new Promise((r) => setTimeout(r, 4000))]);
+          if (!navigator.serviceWorker.controller) {
+            await Promise.race([
+              new Promise((r) => navigator.serviceWorker.addEventListener('controllerchange', r, { once: true })),
+              new Promise((r) => setTimeout(r, 4000)),
+            ]);
+          }
+        }
+        const ping = () => fetch('/special-play/ping', { cache: 'no-store' }).then((r) => r.headers.get('x-wd-special-play') === '1').catch(() => false);
+        if (await ping()) return true;
+        // An older sw.js without /special-play/ is still running: update it and check again.
+        const reg = await navigator.serviceWorker.getRegistration('/');
+        if (reg) { await reg.update(); await new Promise((r) => setTimeout(r, 2500)); }
+        return await ping();
+      } catch { return false; }
+    }
+
+    const cache = await caches.open(CACHE);
+    const stamp = await cache.match(BASE + '.version').then((r) => (r ? r.text() : '')).catch(() => '');
+
+    if (stamp !== manifest.sha256) {
+      show(`<img src="cover.png" alt=""><h1>Loading ${TITLE}…</h1><progress id="bar" max="1" value="0"></progress>
+        <p>The first start downloads about ${Math.round(manifest.size / 1048576)} MB. After that it loads from this device.</p>`);
+      const bar = document.getElementById('bar');
+      const buf = new Uint8Array(manifest.size);
+      let at = 0;
+      try {
+        for (let i = 0; i < manifest.parts.length; i++) {
+          let ok = false, last;
+          for (let tries = 0; tries < 4 && !ok; tries++) {
+            try {
+              const r = await fetch(`${API}/api/special-games/${GAME}/part/${i}`, { headers: auth, cache: 'no-store' });
+              if (!r.ok) { last = new Error('HTTP ' + r.status); if (r.status === 401 || r.status === 403) break; }
+              else {
+                const reader = r.body.getReader();
+                let got = 0;
+                for (;;) {
+                  const { done, value } = await reader.read();
+                  if (done) break;
+                  if (at + got + value.length > buf.length) throw new Error('The download was too big');
+                  buf.set(value, at + got);
+                  got += value.length;
+                  bar.value = (at + got) / manifest.size;
+                }
+                if (got === manifest.parts[i]) { at += got; ok = true; }
+                else last = new Error('Part ' + i + ' was cut short');
+              }
+            } catch (e) { last = e; }
+            if (!ok) await new Promise((res) => setTimeout(res, 1500 * (tries + 1)));
+          }
+          if (!ok) throw last;
+        }
+        const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', buf)), (b) => b.toString(16).padStart(2, '0')).join('');
+        if (hash !== manifest.sha256) throw new Error('The download was damaged');
+
+        // Unpack. Old files are removed first, so a new version never mixes with the old one.
+        for (const req of await cache.keys()) if (new URL(req.url).pathname.startsWith(BASE)) await cache.delete(req);
+        const view = new DataView(buf.buffer);
+        const headLen = view.getUint32(0, true);
+        const { files } = JSON.parse(new TextDecoder().decode(buf.subarray(4, 4 + headLen)));
+        const start = 4 + headLen;
+        await Promise.all(files.map(([path, offset, size, type]) =>
+          cache.put(BASE + path, new Response(buf.slice(start + offset, start + offset + size), { headers: { 'Content-Type': type } }))));
+        await cache.put(BASE + '.version', new Response(manifest.sha256));
+      } catch (e) { fail('Download stopped', esc(e.message || e)); return; }
+    }
+
+    if (!(await swReady())) { fail("Couldn't start the game", 'Reload the page. If it keeps happening, reload WineDog itself.'); return; }
+    location.replace(BASE + 'index.html');
+  })();
+  </script>
+</body>
+</html>
