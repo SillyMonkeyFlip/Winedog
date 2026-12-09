@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" href="/favicon.ico">
+  <title>WineDog Panel</title>
+  <link rel="stylesheet" href="/app/app.css">
+</head>
+<body>
+  <!-- This page is the WineDog Panel app. Open it with "WineDog Panel.bat" in the Winedog folder. -->
+  <aside class="side">
+    <div class="brand"><img src="/icon.png" alt=""><span>WineDog Panel</span></div>
+    <nav>
+      <button data-view="games" class="on">Games</button>
+      <button data-view="cats">Categories</button>
+      <button data-view="people">People</button>
+      <button data-view="tabs">Tabs</button>
+      <button data-view="publish">Publish <span class="badge" id="change-count" hidden></span></button>
+    </nav>
+    <div class="side-foot">
+      <div id="signed" class="muted small"></div>
+      <button class="link" id="signout" hidden>Sign out</button>
+    </div>
+  </aside>
+
+  <main>
+    <!-- Games -->
+    <section class="view" id="view-games">
+      <header class="bar">
+        <h1>Games <span class="muted" id="games-count"></span></h1>
+        <input id="games-q" type="search" placeholder="Search games" autocomplete="off" spellcheck="false">
+        <select id="games-filter" title="Show">
+          <option value="">Everything</option>
+          <option value="nocat">Not in a category</option>
+          <option value="special">Special games</option>
+        </select>
+        <button id="add-game" class="primary">Add game</button>
+        <button id="add-folder">New game folder</button>
+        <button id="rescan" title="Run Update Games again">Rescan</button>
+      </header>
+      <div class="split">
+        <div class="list" id="games-list"></div>
+        <div class="editor" id="game-editor"><p class="muted center-pad">Pick a game to change it.</p></div>
+      </div>
+    </section>
+
+    <!-- Categories -->
+    <section class="view" id="view-cats" hidden>
+      <header class="bar">
+        <h1>Categories</h1>
+      </header>
+      <div class="needs-auth">
+        <form class="card row" id="cat-new">
+          <input id="cat-emoji" class="emoji" placeholder="🎮" maxlength="8" title="Emoji (optional)">
+          <input id="cat-name" placeholder="New category name" maxlength="40" required>
+          <label class="check"><input type="checkbox" id="cat-blocked"> Blocked by default</label>
+          <button class="primary">Add category</button>
+        </form>
+        <p class="muted small">A game can be in as many categories as you like. If any of a game's categories is blocked for someone,
+          that game is hidden from them. <b>Blocked by default</b> hides a category from everyone until you allow it for someone on the People page
+          (or in /dev). Admin accounts always see everything.</p>
+        <div id="cats-list" class="cards"></div>
+      </div>
+    </section>
+
+    <!-- People -->
+    <section class="view" id="view-people" hidden>
+      <header class="bar">
+        <h1>People</h1>
+        <input id="people-q" type="search" placeholder="Search people" autocomplete="off" spellcheck="false">
+      </header>
+      <div class="needs-auth split">
+        <div class="list" id="people-list"></div>
+        <div class="editor" id="person-editor"><p class="muted center-pad">Pick someone to block or allow categories for them.</p></div>
+      </div>
+    </section>
+
+    <!-- Tabs -->
+    <section class="view" id="view-tabs" hidden>
+      <header class="bar">
+        <h1>Tab presets <span class="muted" id="tabs-count"></span></h1>
+        <form class="row" id="tab-new">
+          <input id="tab-name" placeholder="New tab name (like Google Docs)" maxlength="80" required>
+          <button class="primary">Add tab…</button>
+        </form>
+        <button id="tabs-rescan" title="Run Update Tab Presets again">Rescan</button>
+      </header>
+      <p class="muted small pad">These show in Settings → Tab look on the site. Adding a tab asks for its icon picture.</p>
+      <div id="tabs-list" class="tab-grid"></div>
+    </section>
+
+    <!-- Publish -->
+    <section class="view" id="view-publish" hidden>
+      <header class="bar"><h1>Publish</h1></header>
+      <div class="card">
+        <p>Game and tab changes are saved in your Winedog folder. Publish puts them online (it commits and pushes the
+          <code>Games</code> and <code>Tab Presets</code> folders). Categories and blocks are already live, they don't need publishing.</p>
+        <div id="changes" class="changes muted">Loading…</div>
+        <div class="row">
+          <input id="pub-msg" placeholder="What changed (optional)" maxlength="200">
+          <button id="publish" class="primary">Publish</button>
+          <button id="open-ghd">Open GitHub Desktop</button>
+        </div>
+      </div>
+      <pre id="pub-log" class="log" hidden></pre>
+    </section>
+  </main>
+
+  <!-- Admin sign-in (for categories and people) -->
+  <dialog id="login">
+    <form method="dialog" id="login-form">
+      <h2>Sign in to WineDog</h2>
+      <p class="muted small">Categories and people are kept on the WineDog server. Use your /dev admin password.</p>
+      <input id="password" type="password" placeholder="Admin password" autocomplete="current-password" required>
+      <div class="error" id="login-error"></div>
+      <div class="row end">
+        <button value="cancel" formnovalidate>Not now</button>
+        <button class="primary" id="login-go" value="ok">Sign in</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Pick the games in a category -->
+  <dialog id="picker" class="wide">
+    <h2 id="picker-title"></h2>
+    <input id="picker-q" type="search" placeholder="Search games" autocomplete="off">
+    <div id="picker-list" class="picker-list"></div>
+    <div class="row end">
+      <span class="muted small" id="picker-count"></span>
+      <button id="picker-cancel">Cancel</button>
+      <button id="picker-save" class="primary">Save</button>
+    </div>
+  </dialog>
+
+  <div class="busy" id="busy" hidden><div><span class="spin"></span><span id="busy-text">Working…</span></div></div>
+  <div class="toast" id="toast" hidden></div>
+  <details class="outlog" id="outlog" hidden><summary>Last update output</summary><pre id="outlog-text"></pre></details>
+
+  <script src="/app/app.js"></script>
+</body>
+</html>

@@ -152,6 +152,7 @@
     } });
     const row = (k, v) => [el('div', { class: 'k', textContent: k }), el('div', { class: 'v' }, v)];
     const statsBox = el('div', { class: 'muted', textContent: 'Loading…' });
+    const catBox = el('div', { class: 'dev-cats muted', textContent: 'Loading…' });
     const levelNow = el('b', { textContent: '…' });
     const levelInput = el('input', { type: 'number', min: '0', value: '1', class: 'level-input', title: 'Number of levels' });
     const levelBtn = (label, action) => el('button', { type: 'button', class: 'small', textContent: label, onclick: () => changeLevel(a, action, levelInput.value) });
@@ -186,6 +187,7 @@
           el('input', { type: 'checkbox', checked: !!a.dog_chat, onchange: (e) => setDogChat(a, e.target.checked) }),
           ' Can talk to the WineDog chat bot (the round dog button in the corner)'),
         dogUsageLine())),
+      ...row('Game categories', catBox),
       ...row('Last login', a.last_login_at ? full(a.last_login_at) : 'Never'),
       ...row('Code last emailed', a.code_sent_at ? full(a.code_sent_at) : 'Never'),
       ...row('Sessions', el('button', { class: 'small', textContent: String(a.session_count), onclick: () => openSessions(a) })),
@@ -207,6 +209,7 @@
     );
     loadNotes(a, notesBox);
     loadStats(a, statsBox);
+    loadCategories(a, catBox);
     $('d-actions').replaceChildren(
       el('button', { class: 'small', textContent: 'Email code', onclick: () => sendEmail(a) }),
       el('button', { class: 'small', textContent: 'Edit', onclick: () => { $('details').close(); openEdit(a); } }),
@@ -215,6 +218,41 @@
       el('button', { class: 'small', textContent: 'Close', onclick: () => $('details').close() }),
     );
     if (!$('details').open) $('details').showModal();
+  }
+
+  // Game categories for one person (worker/src/categories.js). Categories are made in the
+  // WineDog Panel app. Here a dev can block one for this person, or let them see one that's blocked by default.
+  async function loadCategories(a, box) {
+    try {
+      const { categories, admin } = await api(`/api/admin/accounts/${a.id}/categories`);
+      if (!categories.length) {
+        box.textContent = 'No categories yet. Make them in the WineDog Panel app.';
+        return;
+      }
+      box.classList.remove('muted');
+      const line = (c) => {
+        const state = el('span', { class: 'muted small-text' });
+        const show = (blocked) => { state.textContent = admin ? 'Admins see everything' : blocked ? 'Hidden from them' : 'They can see it'; };
+        show(c.blocked);
+        const pick = el('select', { class: 'small', onchange: async () => {
+          try {
+            await api(`/api/admin/accounts/${a.id}/categories/${c.id}`, { method: 'PUT', body: JSON.stringify({ mode: pick.value }) });
+            const blocked = pick.value === 'block' || (pick.value === 'default' && c.blockedDefault);
+            show(blocked);
+            toast(blocked ? `${c.name} is hidden from them now` : `They can see ${c.name} now`);
+          } catch (e) { toast(e.message); }
+        } },
+          el('option', { value: 'default', textContent: c.blockedDefault ? 'Default (blocked)' : 'Default (allowed)' }),
+          el('option', { value: 'block', textContent: 'Block' }),
+          el('option', { value: 'allow', textContent: 'Allow' }));
+        pick.value = c.mode;
+        return el('div', { class: 'dev-cat' },
+          el('span', { class: 'dev-cat-name', textContent: `${c.emoji ? c.emoji + ' ' : ''}${c.name}` }),
+          el('span', { class: 'muted small-text', textContent: `${c.games} game${c.games === 1 ? '' : 's'}` }),
+          pick, state);
+      };
+      box.replaceChildren(...categories.map(line));
+    } catch (e) { box.textContent = e.message; }
   }
 
   async function clearDoing(a) {

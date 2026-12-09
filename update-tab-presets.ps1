@@ -4,6 +4,9 @@
 # Each folder inside "Tab Presets" is one preset:
 #   the folder name is the tab name, and the picture inside is the tab icon.
 
+# -NoPause is used by the WineDog Panel app, which shows the output itself.
+param([switch]$NoPause)
+
 $ErrorActionPreference = 'Continue'
 $root    = Split-Path -Parent $MyInvocation.MyCommand.Path
 $presets = Join-Path $root 'Tab Presets'
@@ -42,4 +45,4 @@ Write-Host ""
 Write-Host "  $($list.Count) presets listed$(if ($skipped) { ", $skipped skipped (no picture)" })." -ForegroundColor Cyan
 Write-Host "  They show up in Settings > Tab look. Commit and push in GitHub Desktop to put them online."
 Write-Host ""
-Read-Host "Press Enter to close"
+if (-not $NoPause) { Read-Host "Press Enter to close" }
