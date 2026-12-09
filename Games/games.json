@@ -651,6 +651,12 @@
                       "special":  true
                   },
                   {
+                      "name":  "Onaka Game",
+                      "path":  "Onaka",
+                      "icon":  "icons/icon-512.png",
+                      "iconAuto":  false
+                  },
+                  {
                       "name":  "Papas Bakeria",
                       "path":  "Papas/Papas Bakeria",
                       "icon":  "unnamed.png",
