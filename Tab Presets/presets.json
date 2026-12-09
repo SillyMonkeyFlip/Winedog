@@ -17,6 +17,10 @@
                         "icon":  "Gmail/mail.google.com-app-icon-512x512.png"
                     },
                     {
+                        "name":  "Google Docs",
+                        "icon":  "Google Docs/docs.google.com-favicon-256x256.png"
+                    },
+                    {
                         "name":  "Khan Academy",
                         "icon":  "Khan Academy/khanacademy.org-favicon-32x32.ico"
                     },

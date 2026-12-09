@@ -16,7 +16,7 @@
                         "name":  "Cut The Rope",
                         "path":  "Cut The Rope",
                         "icon":  "images(4).png",
-                        "iconAuto":  true
+                        "iconAuto":  false
                     },
                     {
                         "name":  "Five nights at freddys",
