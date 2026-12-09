@@ -7,6 +7,11 @@
 # It stops by itself a little while after the panel window is closed.
 #
 # Keep this file plain ASCII: Windows PowerShell 5.1 reads files without a BOM as ANSI.
+#
+# WineDog Panel.exe (panel/launcher) runs a copy of this file with -Launcher set to the exe. The Winedog
+# folder is then found by itself (or asked for once) instead of being the folder above this one.
+
+param([string]$Root, [string]$Launcher)
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
@@ -15,23 +20,13 @@ Add-Type -AssemblyName Microsoft.VisualBasic
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $here       = Split-Path -Parent $MyInvocation.MyCommand.Path
-$root       = Split-Path -Parent $here
 $appDir     = Join-Path $here 'app'
-$gamesDir   = Join-Path $root 'Games'
-$presetsDir = Join-Path $root 'Tab Presets'
 $utf8       = New-Object System.Text.UTF8Encoding $false
-
-# The Worker address, from assets\config.js (the same one the site uses).
-$api = ''
-try {
-  $cfg = [IO.File]::ReadAllText((Join-Path $root 'assets\config.js'))
-  $api = [regex]::Match($cfg, "WINEDOG_API\s*=\s*'([^']+)'").Groups[1].Value.TrimEnd('/')
-} catch { }
 
 # ------------------------------------------------------------------ shortcuts
 # Made once, so the panel opens from the Start menu and the desktop like any other app.
 function Add-Shortcuts {
-  $bat = Join-Path $root 'WineDog Panel.bat'
+  $bat = if ($Launcher -and (Test-Path -LiteralPath $Launcher)) { $Launcher } else { Join-Path $root 'WineDog Panel.bat' }
   $icon = Join-Path $root 'favicon.ico'
   $places = @([Environment]::GetFolderPath('Desktop'), (Join-Path ([Environment]::GetFolderPath('StartMenu')) 'Programs'))
   $shell = New-Object -ComObject WScript.Shell
@@ -49,7 +44,6 @@ function Add-Shortcuts {
     } catch { }
   }
 }
-try { Add-Shortcuts } catch { }
 
 # ------------------------------------------------------------------ helpers
 
@@ -106,13 +100,47 @@ function Pick-Image($title) {
   }
 }
 
+# ------------------------------------------------------------------ the Winedog folder
+# The folder above this one when started from "WineDog Panel.bat". From the exe: the last folder used,
+# then the usual places, and otherwise it asks once.
+function Is-Winedog($p) { return $p -and (Test-Path -LiteralPath (Join-Path $p 'Games\games.json')) -and (Test-Path -LiteralPath (Join-Path $p 'assets\config.js')) }
+$saved = Join-Path $env:LOCALAPPDATA 'WineDogPanel\folder.txt'
+if (-not (Is-Winedog $Root)) {
+  $Root = $null
+  $tries = @((Split-Path -Parent $here))
+  if (Test-Path -LiteralPath $saved) { $tries += ([IO.File]::ReadAllText($saved)).Trim() }
+  $tries += @((Join-Path $env:USERPROFILE 'Videos\Winedog'), (Join-Path $env:USERPROFILE 'Documents\GitHub\Winedog'),
+    (Join-Path $env:USERPROFILE 'Documents\Winedog'), (Join-Path $env:USERPROFILE 'Desktop\Winedog'))
+  foreach ($t in $tries) { if (Is-Winedog $t) { $Root = $t; break } }
+}
+while (-not $Root) {
+  $p = Pick-Folder 'Where is your Winedog folder? (the one with Games, Tab Presets and assets in it)'
+  if (-not $p) { exit 0 }
+  if (Is-Winedog $p) { $Root = $p }
+  else { [System.Windows.Forms.MessageBox]::Show("That isn't the Winedog folder. Pick the folder that has Games\games.json in it.", 'WineDog Panel') | Out-Null }
+}
+$root = [IO.Path]::GetFullPath($Root)
+try { New-Item -ItemType Directory -Force -Path (Split-Path -Parent $saved) | Out-Null; [IO.File]::WriteAllText($saved, $root) } catch { }
+$gamesDir   = Join-Path $root 'Games'
+$presetsDir = Join-Path $root 'Tab Presets'
+
+# The Worker address, from assets\config.js (the same one the site uses).
+$api = ''
+try {
+  $cfg = [IO.File]::ReadAllText((Join-Path $root 'assets\config.js'))
+  $api = [regex]::Match($cfg, "WINEDOG_API\s*=\s*'([^']+)'").Groups[1].Value.TrimEnd('/')
+} catch { }
+
 $imageExt = '.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg', '.ico', '.avif'
+
+try { Add-Shortcuts } catch { }
 
 # Runs one of the existing update scripts and returns what it printed.
 function Run-Script($name) {
   $ps1 = Join-Path $root $name
   $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-  try { $out = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $ps1 -NoPause 2>&1 | Out-String }
+  # -NonInteractive: a copy of the script without -NoPause stops at its last "Press Enter" instead of waiting.
+  try { $out = $null | & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $ps1 -NoPause 2>&1 | Out-String }
   finally { $ErrorActionPreference = $old }
   return $out.Trim()
 }

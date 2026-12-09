@@ -303,8 +303,9 @@ a small call window, the chat box and the radio bar. The page is `assets/dogchat
 
 ## WineDog Panel (Windows app) and game categories
 
-Double-click **`WineDog Panel.bat`** in the Winedog folder. The first time, it also adds a **WineDog Panel**
-shortcut to the desktop and the Start menu. It opens in its own window (an Edge app window) and has five pages:
+Open **`WineDog Panel.exe`** (it can live anywhere, like Downloads), or double-click **`WineDog Panel.bat`** in the Winedog
+folder. The first time, it adds a **WineDog Panel** shortcut to the desktop and the Start menu. The exe finds the Winedog
+folder by itself (or asks once). It's built from `panel/launcher` with `panel/launcher/build.sh`; rebuild it after changing the panel. It opens in its own window (an Edge app window) and has five pages:
 
 - **Games:** search every game and game folder, rename them, pick their picture (from the pictures in their folder,
   or any picture on the computer), turn **Special** on or off (it adds or removes `special.txt` for you), move games
