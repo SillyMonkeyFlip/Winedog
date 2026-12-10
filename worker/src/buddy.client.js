@@ -60,7 +60,7 @@
   };
 
   // ---------------------------------------------------------------- settings (saved to the account)
-  const DEFAULTS = { on: true, size: 1, multiply: true, max: 8, climb: true, list: { winedog: { on: true, count: 1 } } };
+  const DEFAULTS = { on: true, size: 1, climb: true, list: { winedog: { on: true, count: 1 } } };
   const S = Object.assign({}, DEFAULTS, BOOT.settings || {});
   S.list = Object.assign({}, BOOT.settings ? {} : DEFAULTS.list, S.list || {});
   let saveTimer = null;
@@ -77,7 +77,7 @@
   // the built-in WineDog keeps its in the settings.
   const REACTIONS = {
     say: 'Say a line', bark: 'Trick A (bark)', wine: 'Trick B (sip)', jump: 'Jump', spin: 'Spin',
-    hearts: 'Hearts', nap: 'Take a nap', zoom: 'Zoom around', copy: 'Make a copy',
+    hearts: 'Hearts', nap: 'Take a nap', zoom: 'Zoom around',
   };
   const REACT_DEFAULT = ['say', 'bark', 'hearts', 'jump', 'wine'];
   const WINEDOG_META = {
@@ -249,7 +249,6 @@
       else if (r === 'hearts') this.hearts();
       else if (r === 'nap') this.set('sleep', rnd(6, 14));
       else if (r === 'zoom') { this.zoom = 2.5; this.set('walk', 2.5); }
-      else if (r === 'copy') spawnClone(this, true);
       if (r !== 'say' && this.meta.sayOnClick) { const t = this.nextLine(); if (t) this.say(t); }
     }
 
@@ -457,7 +456,6 @@
       item('Say something', () => b.say(b.nextLine() || '...')),
       item('Do a trick', () => b.set(pick(['bark', 'wine']), rnd(1.5, 3))),
       item('Take a nap', () => { if (['stand', 'walk', 'sit', 'land', 'bark', 'wine'].includes(b.state)) b.set('sleep', rnd(8, 20)); }),
-      item('Make another one', () => spawnClone(b, true)),
       h('hr'),
       item('Put this one away', () => putAway(b)),
       item('Put all buddies away', () => setMaster(false)),
@@ -481,13 +479,6 @@
     toast(en.on ? 'Put one away' : `${sheets.get(b.sheetId)?.name || 'Buddy'} is off. Turn it back on from the buddy page.`);
   }
 
-  function spawnClone(b, manual) {
-    if (buddies.length >= (Number(S.max) || 8)) { if (manual) toast(`That's the most buddies at once (${S.max}). You can change it on the buddy page.`); return; }
-    const c = new Buddy(b.sheetId, { clone: true, temp: b.temp, x: b.x, y: b.state === 'ceil' ? size() : b.state === 'climb' ? b.y + size() / 2 : b.y - 2, vx: rnd(-260, 260), vy: -rnd(500, 800) });
-    buddies.push(c);
-    if (!b.temp && ['stand', 'walk', 'sit', 'sleep'].includes(b.state)) b.set('bark', 1.2);
-  }
-
   // Keep the right number of each buddy on screen.
   function sync() {
     const want = new Map();
@@ -509,7 +500,7 @@
     toast(on ? 'Buddies on' : 'Buddies off. Turn them back on in Settings or on the buddy page.');
   }
 
-  let last = performance.now(), scanT = 0, multT = 0, raf = 0;
+  let last = performance.now(), scanT = 0, raf = 0;
   function loop(now) {
     raf = requestAnimationFrame(loop);
     const dt = Math.min(0.05, (now - last) / 1000);
@@ -517,14 +508,6 @@
     if (!buddies.length) return;
     scanT -= dt;
     if (scanT <= 0) { scanT = 0.4; scanPlatforms(); }
-    multT -= dt;
-    if (multT <= 0) {
-      multT = 1;
-      if (S.multiply && buddies.length < (Number(S.max) || 8) && Math.random() < 1 / 150) {
-        const parent = pick(buddies.filter((b) => !b.temp && ['stand', 'walk', 'sit'].includes(b.state)));
-        if (parent) spawnClone(parent, false);
-      }
-    }
     for (const b of [...buddies]) { if (b.ready) b.update(dt); b.render(); }
   }
   raf = requestAnimationFrame(loop);
@@ -659,11 +642,6 @@
           switchEl(S.on, S.on ? 'Buddies are on' : 'Buddies are off', (v) => setMaster(v), true),
           h('div', { class: 'field' }, h('label', { text: 'Size' }),
             seg([[0.75, 'Small'], [1, 'Normal'], [1.5, 'Big'], [2, 'Huge']], S.size, (v) => { S.size = v; save(); })),
-          h('div', { class: 'field' }, h('label', { text: `Most at once: ${S.max}` }),
-            (() => { const r = h('input', { type: 'range', min: 1, max: 30, value: S.max, style: 'width:160px;padding:0' });
-              r.addEventListener('input', () => { S.max = Number(r.value); r.previousSibling.textContent = `Most at once: ${S.max}`; save(); });
-              return r; })()),
-          switchEl(S.multiply, 'They multiply sometimes', (v) => { S.multiply = v; save(); }),
           switchEl(S.climb, 'Climb walls and ceiling', (v) => { S.climb = v; save(); }),
           h('button', { type: 'button', class: 'small', text: 'Call them back', onclick: () => { for (const b of [...buddies]) b.remove(); sync(); } }),
         ),
