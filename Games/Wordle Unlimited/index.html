@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wordle Unlimited</title>
+<script src="/assets/config.js"></script>
 <style>
   :root { --bg: #121213; --text: #f8f8f8; --muted: #818384; --line: #3a3a3c; --green: #538d4e; --yellow: #b59f3b; --gray: #3a3a3c; --key: #818384; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -85,15 +86,72 @@
   .help p { font-size: 14px; line-height: 1.5; margin-bottom: 10px; }
   .help .ex { display: flex; gap: 4px; margin: 6px 0; }
   .help .ex .tile { width: 34px; height: 34px; font-size: 18px; }
+
+  /* ---------- Vs mode ---------- */
+  .hbtns button.vs-btn { border-color: var(--green); color: #fff; background: var(--green); }
+  .vsbar { width: 100%; display: flex; align-items: center; gap: 10px; padding: 8px 4px 0; font-size: 13px; }
+  .vsbar[hidden] { display: none; }
+  .vsbar .who { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+  .vsbar .who b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vsbar .who small { display: block; color: var(--muted); font-size: 12px; }
+  .mini { display: grid; grid-template-rows: repeat(6, 9px); gap: 2px; flex: none; }
+  .mini .mr { display: grid; grid-template-columns: repeat(5, 9px); gap: 2px; }
+  .mini i { border: 1px solid var(--line); }
+  .mini i.c { background: var(--green); border-color: var(--green); } .mini i.p { background: var(--yellow); border-color: var(--yellow); } .mini i.a { background: var(--gray); border-color: var(--gray); }
+  .av { width: 30px; height: 30px; border-radius: 50%; flex: none; display: grid; place-items: center; font-weight: 800; background: var(--c, #555); overflow: hidden; }
+  .av img { width: 100%; height: 100%; object-fit: cover; }
+  .tally { font-weight: 800; font-size: 15px; white-space: nowrap; }
+  .vsbar .mine { color: var(--muted); font-size: 12px; text-align: right; }
+  .vsbar .mine b { color: var(--text); letter-spacing: .1em; text-transform: uppercase; }
+  .vs-card p { font-size: 14px; line-height: 1.45; color: var(--muted); text-align: center; margin-bottom: 12px; }
+  .vs-card .err { color: #ff7b7b; }
+  .vs-card .row2 { display: flex; gap: 8px; margin-bottom: 10px; }
+  .vs-card input {
+    flex: 1; min-width: 0; height: 48px; background: var(--bg); border: 2px solid var(--line); color: var(--text);
+    font: inherit; font-size: 22px; font-weight: 800; letter-spacing: .3em; text-align: center; text-transform: uppercase; outline: none;
+  }
+  .vs-card input:focus { border-color: var(--muted); }
+  .btn2 { height: 48px; padding: 0 16px; background: none; border: 1px solid var(--line); color: var(--text); font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; }
+  .btn2:hover:not(:disabled) { border-color: var(--muted); }
+  .big:disabled, .btn2:disabled { opacity: .45; cursor: default; filter: none; }
+  .or { text-align: center; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; margin: 14px 0 10px; }
+  .code-chip { display: block; margin: 0 auto 14px; background: none; border: 1px dashed var(--muted); color: var(--text); font: inherit; padding: 8px 14px; cursor: pointer; text-align: center; }
+  .code-chip small { display: block; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+  .code-chip b { font-size: 26px; letter-spacing: .25em; }
+  .people { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+  .people div { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 14px; }
+  .people div span.grow { flex: 1; }
+  .people div em { font-style: normal; color: var(--muted); font-weight: 400; font-size: 13px; }
+  .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+  .modes button { background: none; border: 2px solid var(--line); color: var(--text); font: inherit; padding: 10px; cursor: pointer; text-align: left; }
+  .modes button b { display: block; font-size: 15px; margin-bottom: 4px; }
+  .modes button span { font-size: 12px; color: var(--muted); line-height: 1.35; }
+  .modes button.on { border-color: var(--green); background: rgba(83,141,78,.15); }
+  .friends { display: flex; flex-direction: column; gap: 6px; max-height: 200px; overflow-y: auto; margin-bottom: 10px; }
+  .friends button { display: flex; align-items: center; gap: 10px; background: none; border: 1px solid var(--line); color: var(--text); font: inherit; font-weight: 700; font-size: 14px; padding: 6px 10px; cursor: pointer; text-align: left; }
+  .friends button:hover:not(:disabled) { border-color: var(--muted); }
+  .friends button span.grow { flex: 1; }
+  .friends button i { font-style: normal; font-size: 12px; color: var(--muted); font-weight: 400; }
+  .friends button i.on { color: #6fdc6a; }
+  .links { display: flex; justify-content: center; gap: 16px; margin-top: 12px; }
+  .links button { background: none; border: 0; color: var(--muted); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
+  .result { font-size: 24px !important; color: var(--text) !important; font-weight: 800; }
+  .boards { display: flex; justify-content: center; gap: 20px; margin-bottom: 14px; }
+  .boards > div { text-align: center; font-size: 12px; color: var(--muted); }
+  .boards .mini { margin: 6px auto 4px; grid-template-rows: repeat(6, 16px); }
+  .boards .mini .mr { grid-template-columns: repeat(5, 16px); }
+  .boards .mini i { font-style: normal; font-size: 10px; font-weight: 800; color: #fff; text-transform: uppercase; display: grid; place-items: center; }
+  .boards b { color: var(--text); letter-spacing: .12em; text-transform: uppercase; font-size: 15px; }
 </style>
 </head>
 <body>
 <header>
   <div class="hbtns"><button id="helpBtn" title="How to play">?</button><button id="setBtn" title="Settings">Settings</button></div>
   <h1>Wordle<small>UNLIMITED</small></h1>
-  <div class="hbtns"><button id="statBtn" title="Stats">Stats</button><button id="newBtn" title="New word">New word</button></div>
+  <div class="hbtns"><button id="vsBtn" class="vs-btn" title="Play 1v1 against a friend">Vs</button><button id="statBtn" title="Stats">Stats</button><button id="newBtn" title="New word">New word</button></div>
 </header>
 <main>
+  <div class="vsbar" id="vsbar" hidden></div>
   <div class="board-wrap"><div class="board" id="board"></div></div>
   <div class="keyboard" id="kb"></div>
 </main>
@@ -118,6 +176,8 @@
   <div class="setting"><div>Reset stats<small>Clears your wins and streaks</small></div><button class="hbtns" style="all:unset;cursor:pointer;border:1px solid #3a3a3c;padding:6px 12px;font-weight:700;font-size:13px" id="resetStats">Reset</button></div>
 </div></div>
 
+<div class="modal vs-modal" id="vsModal"><div class="card vs-card" id="vsCard"></div></div>
+
 <div class="modal" id="helpModal"><div class="card help">
   <button class="close" data-close>✕</button>
   <h2>How to play</h2>
@@ -130,6 +190,7 @@
   <div class="ex"><div class="tile">V</div><div class="tile">A</div><div class="tile">G</div><div class="tile absent">U</div><div class="tile">E</div></div>
   <p><b>U</b> is not in the word anywhere.</p>
   <p>It's unlimited, so when you finish just press Enter or hit <b>New word</b> to play again.</p>
+  <p><b>Vs</b> lets you play a friend 1v1: race on the same word, or pick a word for each other.</p>
 </div></div>
 
 <script>
@@ -147,7 +208,8 @@ const load = (k, d) => { try { return { ...d, ...JSON.parse(localStorage.getItem
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 opts = load("wordle-opts", opts); stats = load("wordle-stats", stats);
 
-let target, guesses, current, done, busy, recentAnswers = [];
+let target, guesses, results, current, done, busy, recentAnswers = [];
+let vs = null; // Vs mode (1v1 against a friend), see the bottom of this script
 try { recentAnswers = JSON.parse(localStorage.getItem("wordle-recent") || "[]"); } catch (e) {}
 
 /* ---------- Build board & keyboard ---------- */
@@ -177,10 +239,14 @@ function newWord() {
   let w;
   do { w = answers[Math.floor(Math.random() * answers.length)]; } while (recentAnswers.includes(w));
   recentAnswers = [w, ...recentAnswers].slice(0, 200); save("wordle-recent", recentAnswers);
-  target = w; guesses = []; current = ""; done = false; busy = false;
+  target = w;
+  clearBoard();
+  closeModals();
+}
+function clearBoard() {
+  guesses = []; results = []; current = ""; done = false; busy = false;
   rows.forEach(r => { r.className = "row"; [...r.children].forEach(t => { t.className = "tile"; t.textContent = ""; }); });
   Object.values(keyEls).forEach(k => k.className = "key");
-  closeModals();
 }
 function score(guess, ans) {
   const res = Array(5).fill("absent"), left = {};
@@ -189,8 +255,8 @@ function score(guess, ans) {
   return res;
 }
 function hardModeProblem(guess) {
-  for (const g of guesses) {
-    const res = score(g, target);
+  for (let j = 0; j < guesses.length; j++) {
+    const g = guesses[j], res = results[j];
     for (let i = 0; i < 5; i++) if (res[i] === "correct" && guess[i] !== g[i]) return `Letter ${i + 1} must be ${g[i].toUpperCase()}`;
     const need = {};
     for (let i = 0; i < 5; i++) if (res[i] !== "absent") need[g[i]] = (need[g[i]] || 0) + 1;
@@ -200,7 +266,8 @@ function hardModeProblem(guess) {
 }
 function press(k) {
   if (busy) return;
-  if (done) { if (k === "enter") newWord(); return; }
+  if (done) { if (k === "enter" && !vs) newWord(); return; }
+  if (vs && !vs.canType()) return;
   const row = rows[guesses.length];
   if (k === "backspace") {
     if (!current) return;
@@ -215,26 +282,38 @@ function press(k) {
 function submit() {
   const row = rows[guesses.length];
   if (current.length < 5) return reject(row, "Not enough letters");
-  if (!opts.any && !valid.has(current)) return reject(row, "Not in word list");
+  // In Vs mode every guess has to be a real word, so nobody can probe letters with junk guesses.
+  if ((!opts.any || vs) && !valid.has(current)) return reject(row, "Not in word list");
   if (opts.hard) { const p = hardModeProblem(current); if (p) return reject(row, p); }
+  if (vs) return vs.guess(current);
   const guess = current, res = score(guess, target);
-  guesses.push(guess); current = ""; busy = true;
-  [...row.children].forEach((t, i) => {
+  reveal(guesses.length, guess, res, () => {
+    if (guess === target) finish(true);
+    else if (guesses.length === 6) finish(false);
+  });
+}
+// Flips row i to show the colors, then colors the keyboard. Instant (no animation) when quick is set.
+function reveal(ri, guess, res, after, quick) {
+  const row = rows[ri];
+  guesses[ri] = guess; results[ri] = res; current = ""; busy = true;
+  [...row.children].forEach((t, i) => { t.textContent = guess[i]; t.classList.add("filled"); });
+  if (quick) [...row.children].forEach((t, i) => t.classList.add(res[i]));
+  else [...row.children].forEach((t, i) => {
     setTimeout(() => {
       t.classList.add("flip");
       setTimeout(() => t.classList.add(res[i]), 250);
     }, i * 280);
   });
-  setTimeout(() => {
+  const end = () => {
     const rank = { absent: 1, present: 2, correct: 3 };
     [...guess].forEach((ch, i) => {
       const k = keyEls[ch], cur = ["absent", "present", "correct"].find(c => k.classList.contains(c));
       if (!cur || rank[res[i]] > rank[cur]) { k.classList.remove("absent", "present", "correct"); k.classList.add(res[i]); }
     });
     busy = false;
-    if (guess === target) finish(true);
-    else if (guesses.length === 6) finish(false);
-  }, 5 * 280 + 250);
+    if (after) after();
+  };
+  if (quick) end(); else setTimeout(end, 5 * 280 + 250);
 }
 function reject(row, msg) {
   toast(msg);
@@ -286,24 +365,26 @@ $("hardT").onclick = () => {
 $("contrastT").onclick = () => { opts.contrast = !opts.contrast; save("wordle-opts", opts); applyOpts(); };
 $("anyT").onclick = () => { opts.any = !opts.any; save("wordle-opts", opts); applyOpts(); };
 $("resetStats").onclick = () => { stats = { played: 0, wins: 0, streak: 0, maxStreak: 0, dist: [0,0,0,0,0,0] }; save("wordle-stats", stats); toast("Stats reset"); };
-function closeModals() { document.querySelectorAll(".modal").forEach(m => m.classList.remove("show")); }
+function closeModals() { document.querySelectorAll(".modal:not(.vs-modal)").forEach(m => m.classList.remove("show")); }
 document.querySelectorAll("[data-close]").forEach(b => b.onclick = closeModals);
-document.querySelectorAll(".modal").forEach(m => m.addEventListener("click", e => { if (e.target === m) closeModals(); }));
+document.querySelectorAll(".modal:not(.vs-modal)").forEach(m => m.addEventListener("click", e => { if (e.target === m) closeModals(); }));
 $("setBtn").onclick = () => { $("setModal").classList.add("show"); $("setBtn").blur(); };
 $("helpBtn").onclick = () => { $("helpModal").classList.add("show"); $("helpBtn").blur(); };
 $("statBtn").onclick = () => { showStats(done ? guesses[guesses.length - 1] === target : undefined); $("statBtn").blur(); };
 $("newBtn").onclick = () => {
   $("newBtn").blur();
+  if (vs) return vs.menu();
   if (guesses.length && !done) { stats.played++; stats.streak = 0; save("wordle-stats", stats); toast("Skipped: it was " + target.toUpperCase(), 1800); }
   newWord();
 };
-$("againBtn").onclick = newWord;
+$("againBtn").onclick = () => { if (!vs) newWord(); };
 
 document.addEventListener("keydown", e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const open = document.querySelector(".modal.show");
+  if (open && open.id === "vsModal") { if (e.key === "Escape") window.wordleVsHide?.(); return; }
   if (e.key === "Escape") return closeModals();
-  if (open) { if (e.key === "Enter" && done) { e.preventDefault(); newWord(); } return; }
+  if (open) { if (e.key === "Enter" && done && !vs) { e.preventDefault(); newWord(); } return; }
   const k = e.key.toLowerCase();
   if (k === "enter" || k === "backspace" || /^[a-z]$/.test(k)) { e.preventDefault(); press(k); }
 });
@@ -311,6 +392,321 @@ document.addEventListener("keydown", e => {
 applyOpts();
 newWord();
 try { if (!localStorage.getItem("wordle-seen-help")) { $("helpModal").classList.add("show"); localStorage.setItem("wordle-seen-help", "1"); } } catch (e) {}
+
+/* ---------- Vs mode: 1v1 against a friend ----------
+   Uses WineDog's live rooms (the same ones as Zoomies and the Draw tab games). The server keeps
+   the answer and scores every guess, so neither player can peek at the word.
+     Same word   both get the same random word, first to solve it wins
+     Swap words  each picks a word for the other; fewest guesses wins, a tie goes to the faster one */
+(() => {
+  const API = String(window.WINEDOG_API || "");
+  const RES = { c: "correct", p: "present", a: "absent" };
+  const INVITE = code => `🟩 Wordle Vs: join my room! Code ${code}`;
+  const token = () => { try { return localStorage.getItem("winedog_token") || ""; } catch (e) { return ""; } };
+  const ss = (k, v) => { try { if (v === undefined) return sessionStorage.getItem(k); if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) {} return null; };
+  const card = $("vsCard"), modal = $("vsModal"), bar = $("vsbar");
+  const h = (tag, attrs = {}, ...kids) => {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v == null || v === false) continue;
+      if (k === "class") e.className = v;
+      else if (k === "text") e.textContent = v;
+      else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+      else e.setAttribute(k, v === true ? "" : v);
+    }
+    for (const c of kids.flat()) if (c != null && c !== false) e.append(c);
+    return e;
+  };
+  const avatar = p => { const a = h("span", { class: "av", style: `--c:${p?.color || "#555"}` }); if (p?.avatar) a.append(h("img", { src: p.avatar, alt: "" })); else a.textContent = (p?.name || "?").charAt(0).toUpperCase(); return a; };
+  const mini = (r, g) => h("div", { class: "mini" }, [0, 1, 2, 3, 4, 5].map(i => h("div", { class: "mr" },
+    [0, 1, 2, 3, 4].map(j => h("i", { class: r && r[i] ? r[i][j] : "", text: g && g[i] ? g[i][j] : "" })))));
+
+  // ---------------------------------------------------------------- the connection
+  class Room {
+    constructor(code) { this.code = code; this.h = {}; this.tries = 0; this.closed = false; this.open(); }
+    on(t, fn) { (this.h[t] ||= []).push(fn); return this; }
+    emit(t, m) { for (const fn of this.h[t] || []) { try { fn(m); } catch (e) { console.error(e); } } }
+    open() {
+      const ws = (this.ws = new WebSocket(`${API.replace(/^http/, "ws")}/api/rooms/ws?code=${encodeURIComponent(this.code)}&t=${encodeURIComponent(token())}`));
+      ws.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } if (m.t === "hello") { this.tries = 0; this.emit("status", "open"); } if (m.t === "error" && m.fatal) this.closed = true; this.emit(m.t, m); };
+      ws.onopen = () => { clearInterval(this.ping); this.ping = setInterval(() => this.send({ t: "ping" }), 25000); };
+      ws.onclose = () => {
+        clearInterval(this.ping);
+        if (this.closed) return this.emit("status", "closed");
+        if (++this.tries > 6) { this.closed = true; this.emit("error", { fatal: true, msg: "Lost the connection to the room." }); return; }
+        this.emit("status", "reconnecting");
+        this.retry = setTimeout(() => this.open(), Math.min(8000, 600 * 2 ** this.tries));
+      };
+    }
+    send(o) { if (this.ws?.readyState === 1) { this.ws.send(JSON.stringify(o)); return true; } return false; }
+    close() { this.closed = true; clearTimeout(this.retry); clearInterval(this.ping); try { this.ws.close(1000); } catch (e) {} }
+  }
+
+  // ---------------------------------------------------------------- state
+  let room = null, you = 0, players = [], g = null, menuOpen = false, friendsOpen = false, waitT = 0, endT = 0;
+  const me = () => players.find(p => p.id === you);
+  const opp = () => players.find(p => p.id !== you) || (g?.opp ? { id: g.opp.id, name: "Your opponent" } : null);
+  const oppName = () => opp()?.name || "your friend";
+  const myDone = () => !!(g?.me && (g.me.solved || g.me.g.length >= 6));
+
+  function setHeader(on) {
+    $("statBtn").style.display = $("newBtn").style.display = on ? "none" : "";
+    $("vsBtn").textContent = on ? "Match" : "Vs";
+    document.querySelector("header h1 small").textContent = on ? "VS" : "UNLIMITED";
+  }
+
+  // ---------------------------------------------------------------- joining
+  function join(code, fail) {
+    if (!API) return fail("WineDog is not set up yet.");
+    if (!token()) return fail("Sign in to WineDog first, then open Wordle from the Games tab.");
+    room?.close();
+    const r = new Room(code);
+    let settled = false;
+    r.on("hello", m => {
+      if (m.kind !== "wordle") { settled = true; r.close(); ss("wd_room_wordle", null); return fail("That code is for a different game."); }
+      you = m.you;
+      if (settled) return;
+      settled = true; room = r; vs = api; ss("wd_room_wordle", code);
+      setHeader(true); clearBoard(); g = null; bar.hidden = false; menuOpen = true; renderBar(); renderMenu();
+    });
+    r.on("error", m => { if (!m.fatal) return; if (!settled) { settled = true; r.close(); ss("wd_room_wordle", null); return fail(m.msg); } leave(m.msg); });
+    r.on("status", s => { if (s === "closed" && !settled) { settled = true; fail("Could not reach the room. Check your connection."); } if (room === r) renderBar(s === "reconnecting"); });
+    r.on("players", m => { if (room !== r) return; players = m.players; renderBar(); if (menuOpen) renderMenu(); });
+    r.on("game", m => { if (room === r) sync(m.g); });
+    r.on("wg", m => {
+      if (room !== r) return;
+      clearTimeout(waitT);
+      if (guesses[m.i]) { busy = false; return; } // already shown
+      const res = [...m.r].map(c => RES[c]);
+      reveal(m.i, m.w, res, () => {
+        if (m.r === "ccccc") { rows[m.i].classList.add("win"); toast(["Genius", "Magnificent", "Impressive", "Splendid", "Great", "Phew"][m.i]); done = true; }
+        else if (m.i === 5) { toast("Out of guesses", 1800); done = true; }
+      });
+    });
+    r.on("chat", m => { if (room === r && m.m.kind === "sys" && !/ joined$| left$/.test(m.m.text)) toast(m.m.text, 2400); });
+  }
+
+  function leave(msg) {
+    room?.close(); room = null; g = null; players = []; vs = null;
+    clearTimeout(waitT); clearTimeout(endT);
+    ss("wd_room_wordle", null);
+    bar.hidden = true; setHeader(false);
+    newWord();
+    if (msg) { menuOpen = true; renderGate(msg); } else hideMenu(true);
+  }
+
+  // ---------------------------------------------------------------- game updates
+  function sync(next) {
+    const prev = g; g = next;
+    // A new game starts when the phase moves into pick or play (play right after pick is the same game).
+    const was = prev?.phase;
+    if (g.phase === "lobby") {
+      if (was && was !== "lobby") clearBoard();
+      showMenu();
+    } else if (g.phase === "pick") {
+      if (was !== "pick") clearBoard();
+      showMenu();
+    } else if (g.phase === "play") {
+      if (was && was !== "play" && was !== "pick") clearBoard();
+      if (was !== "play") { hideMenu(true); if (was) toast("Go!"); }
+      catchUp();
+    } else if (g.phase === "done") {
+      catchUp();
+      clearTimeout(endT);
+      const show = () => { if (busy) { endT = setTimeout(show, 200); return; } done = true; showMenu(); };
+      endT = setTimeout(show, prev?.phase === "play" ? 900 : 0);
+    }
+    renderBar();
+  }
+
+  // Shows guesses the server has that this page hasn't drawn yet (after a reload or a reconnect).
+  function catchUp() {
+    if (busy || !g.me) return;
+    for (let i = guesses.length; i < g.me.g.length; i++) reveal(i, g.me.g[i], [...g.me.r[i]].map(c => RES[c]), null, true);
+    if (g.me.solved && guesses.length === g.me.solved) rows[g.me.solved - 1].classList.add("win");
+    done = myDone() || g.phase === "done";
+  }
+
+  function renderBar(reconnecting) {
+    if (!room) return;
+    const o = opp(), mine = me();
+    const status = !o ? "Waiting for someone to join…"
+      : reconnecting ? "Reconnecting…"
+      : !g || g.phase === "lobby" ? "In the lobby"
+      : g.phase === "pick" ? (g.picked.includes(o.id) ? "Picked a word" : "Picking a word…")
+      : g.opp?.solved ? `Solved in ${g.opp.solved}`
+      : g.opp && g.opp.r.length >= 6 ? "Out of guesses"
+      : g.phase === "done" ? "Game over" : `${g.opp?.r.length || 0}/6 guesses`;
+    const kids = [h("div", { class: "who" }, o ? avatar(o) : null, h("div", {}, h("b", { text: o ? o.name : "Room " + room.code }), h("small", { text: status })))];
+    if (o && g && g.phase !== "lobby") kids.push(mini(g.opp?.r.map(x => [...x])));
+    if (g?.opts?.mode === "pick" && g.me?.picked) kids.push(h("div", { class: "mine" }, "Your word for them", h("br"), h("b", { text: g.me.picked })));
+    if (o) kids.push(h("div", { class: "tally", title: "Wins this session (you – them)", text: `${mine?.score || 0} – ${o.score || 0}` }));
+    bar.replaceChildren(...kids);
+  }
+
+  // ---------------------------------------------------------------- the menu card
+  function showMenu() { menuOpen = true; renderMenu(); }
+  function hideMenu(force) {
+    if (!force && room && g && g.phase !== "play") return; // the lobby, word picking and results stay up
+    menuOpen = false; friendsOpen = false; modal.classList.remove("show");
+  }
+
+  function renderMenu() {
+    if (!menuOpen) return;
+    if (!room) return renderGate();
+    const phase = g?.phase || "lobby";
+    const o = opp();
+    const kids = [];
+    const leaveLink = h("button", { type: "button", text: "Leave match", onclick: () => leave() });
+    const codeChip = h("button", { type: "button", class: "code-chip", title: "Copy the room code", onclick: () => navigator.clipboard?.writeText(room.code).then(() => toast("Copied " + room.code, 1600), () => toast("Room code: " + room.code, 2000)) },
+      h("small", { text: "Room code" }), h("b", { text: room.code }));
+    if (phase === "lobby") {
+      const mode = g?.opts?.mode || "same";
+      const modeBtn = (id, title, text) => h("button", { type: "button", class: mode === id ? "on" : "", onclick: () => room.send({ t: "opts", opts: { mode: id } }) }, h("b", { text: title }), h("span", { text }));
+      kids.push(h("h2", { text: "Wordle Vs" }), codeChip,
+        h("div", { class: "people" }, players.map(p => h("div", {}, avatar(p), h("span", { class: "grow", text: p.name + (p.id === you ? " (you)" : "") }), p.score ? h("em", { text: p.score + (p.score === 1 ? " win" : " wins") }) : null)),
+          players.length < 2 ? h("div", {}, h("span", { class: "av", text: "?" }), h("em", { text: "Waiting for your friend. Send them the code or invite them below." })) : null),
+        h("div", { class: "modes" }, modeBtn("same", "Same word", "You both get the same random word. First to solve it wins."), modeBtn("pick", "Swap words", "Pick a word for each other. Fewest guesses wins.")),
+        h("button", { type: "button", class: "big", disabled: players.length < 2, text: players.length < 2 ? "Waiting for a 2nd player…" : "Start", onclick: () => room.send({ t: "start", opts: { mode } }) }));
+      if (players.length < 2) kids.push(friendsBox());
+      kids.push(h("div", { class: "links" }, leaveLink));
+    } else if (phase === "pick") {
+      if (g.me?.picked) {
+        kids.push(h("h2", { text: "Word sent" }), h("p", {}, "They'll be guessing ", h("b", { text: g.me.picked.toUpperCase() }), `. Waiting for ${oppName()} to pick a word for you…`));
+      } else {
+        const err = h("p", { class: "err", hidden: true });
+        const input = h("input", { maxlength: 5, autocomplete: "off", spellcheck: "false", placeholder: "?????" });
+        input.addEventListener("input", () => { input.value = input.value.toLowerCase().replace(/[^a-z]/g, ""); err.hidden = true; });
+        const sendIt = e => {
+          e.preventDefault();
+          const w = input.value.toLowerCase();
+          if (w.length !== 5) { err.textContent = "It needs to be 5 letters."; err.hidden = false; return; }
+          if (!valid.has(w)) { err.textContent = "That's not in the word list."; err.hidden = false; return; }
+          room.send({ t: "word", w });
+        };
+        kids.push(h("h2", { text: "Pick a word" }), h("p", { text: `Choose a 5-letter word for ${oppName()} to guess.` }),
+          h("form", { class: "row2", onsubmit: sendIt }, input, h("button", { type: "submit", class: "btn2", text: "Send" })), err,
+          h("button", { type: "button", class: "btn2", style: "width:100%", text: "🎲 Random word", onclick: () => { input.value = answers[Math.floor(Math.random() * answers.length)]; input.focus(); } }));
+        setTimeout(() => input.focus(), 0);
+      }
+      kids.push(h("div", { class: "links" }, leaveLink));
+    } else if (phase === "play") {
+      kids.push(h("h2", { text: "Wordle Vs" }), codeChip,
+        h("p", { text: g.opts.mode === "same" ? "Same word for both of you. First to solve it wins." : "Fewest guesses wins. A tie goes to whoever solved it faster." }),
+        h("button", { type: "button", class: "big", text: "Back to the game", onclick: () => hideMenu(true) }), h("div", { class: "links" }, leaveLink));
+    } else if (phase === "done") {
+      const won = g.winner === you, draw = !g.winner;
+      const why = g.why === "left" ? "Your opponent left the game." : "";
+      const pick = g.opts.mode === "pick";
+      const meBoard = h("div", {}, "You", mini(g.me?.r.map(x => [...x]), g.me?.g), pick ? ["You guessed", h("br"), h("b", { text: g.words?.[you] || "" })] : null);
+      const themBoard = h("div", {}, o ? o.name : "Them", mini(g.opp?.r.map(x => [...x]), g.opp?.g), pick ? ["They guessed", h("br"), h("b", { text: g.opp ? g.words?.[g.opp.id] || "" : "" })] : null);
+      kids.push(h("h2", { text: "Wordle Vs" }), h("p", { class: "result", text: draw ? "It's a draw" : won ? "You win! 🏆" : `${oppName()} wins` }));
+      if (why) kids.push(h("p", { text: why }));
+      if (!pick) kids.push(h("div", { class: "answer" }, "The word was", h("b", { text: g.words?.[you] || "" })));
+      kids.push(h("div", { class: "boards" }, meBoard, themBoard),
+        h("button", { type: "button", class: "big", disabled: players.length < 2, text: players.length < 2 ? "Your opponent left" : "Rematch", onclick: () => room.send({ t: "start", opts: g.opts }) }),
+        h("div", { class: "links" }, h("button", { type: "button", text: "Change mode", onclick: () => room.send({ t: "lobby" }) }), leaveLink));
+    }
+    card.replaceChildren(...kids);
+    modal.classList.add("show");
+  }
+
+  function friendsBox() {
+    const box = h("div", {});
+    if (!friendsOpen) {
+      box.append(h("div", { class: "or", text: "or" }), h("button", { type: "button", class: "btn2", style: "width:100%", text: "Invite a friend", onclick: () => { friendsOpen = true; renderMenu(); } }));
+      return box;
+    }
+    const list = h("div", { class: "friends" }, h("p", { text: "Loading friends…" }));
+    box.append(h("div", { class: "or", text: "Invite a friend" }), list);
+    fetch(API + "/api/friends", { headers: { Authorization: "Bearer " + token() } })
+      .then(r => r.json().then(out => { if (!r.ok) throw new Error(out.error || "Could not load your friends."); return out; }))
+      .then(out => {
+        const fs = (out.friends || []).slice().sort((a, b) => (b.online ? 1 : 0) - (a.online ? 1 : 0));
+        if (!fs.length) return list.replaceChildren(h("p", { text: "No friends yet. Add some in the People tab, or send them the room code." }));
+        list.replaceChildren(...fs.map(f => {
+          const state = h("i", { class: f.online ? "on" : "", text: f.online ? "Online" : "Offline" });
+          const b = h("button", { type: "button", onclick: async () => {
+            b.disabled = true; state.textContent = "Sending…";
+            try {
+              const r = await fetch(API + "/api/chat/" + f.id, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token() }, body: JSON.stringify({ body: INVITE(room.code) }) });
+              const o = await r.json().catch(() => ({}));
+              if (!r.ok) throw new Error(o.error || "Could not send.");
+              state.textContent = "Invite sent ✓";
+            } catch (e) { b.disabled = false; state.textContent = e.message === "Failed to fetch" ? "Could not send" : e.message; }
+          } }, avatar(f), h("span", { class: "grow", text: f.name }), state);
+          return b;
+        }));
+      })
+      .catch(e => list.replaceChildren(h("p", { class: "err", text: e.message === "Failed to fetch" ? "Could not reach WineDog." : e.message })));
+    return box;
+  }
+
+  function renderGate(msg) {
+    const err = h("p", { class: "err", hidden: !msg, text: msg || "" });
+    const code = h("input", { maxlength: 5, placeholder: "ABCDE", autocomplete: "off", spellcheck: "false" });
+    code.addEventListener("input", () => { code.value = code.value.toUpperCase().replace(/[^A-Z]/g, ""); err.hidden = true; });
+    const make = h("button", { type: "button", class: "big", text: "Make a room" });
+    const joinBtn = h("button", { type: "submit", class: "btn2", text: "Join" });
+    const busyUi = b => { make.disabled = joinBtn.disabled = b; };
+    const fail = m => { busyUi(false); err.textContent = m; err.hidden = false; };
+    make.onclick = async () => {
+      if (!API) return fail("WineDog is not set up yet.");
+      if (!token()) return fail("Sign in to WineDog first, then open Wordle from the Games tab.");
+      busyUi(true);
+      try {
+        const res = await fetch(API + "/api/rooms", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token() }, body: JSON.stringify({ kind: "wordle" }) });
+        const out = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(out.error || "Could not make a room.");
+        join(out.code, fail);
+      } catch (e) { fail(e.message === "Failed to fetch" ? "Could not reach WineDog. Check your connection." : e.message); }
+    };
+    const form = h("form", { class: "row2", onsubmit: e => { e.preventDefault(); if (code.value.length !== 5) return fail("Room codes are 5 letters."); busyUi(true); join(code.value, fail); } }, code, joinBtn);
+    card.replaceChildren(h("h2", { text: "Wordle Vs" }),
+      h("p", { text: "Play a friend 1v1. Race on the same word, or pick a word for each other." }),
+      make, h("div", { class: "or", text: "or join with a code" }), form, err,
+      h("div", { class: "links" }, h("button", { type: "button", text: "Cancel", onclick: () => hideMenu(true) })));
+    modal.classList.add("show");
+    setTimeout(() => code.focus(), 0);
+  }
+
+  // ---------------------------------------------------------------- hooks used by the game above
+  const api = {
+    canType: () => !!(g && g.phase === "play" && !myDone() && !busy),
+    guess(w) {
+      if (!room.send({ t: "guess", w })) return toast("Reconnecting… try again in a moment.");
+      busy = true;
+      clearTimeout(waitT);
+      waitT = setTimeout(() => { busy = false; toast("No answer from the room. Try again."); }, 6000);
+    },
+    menu() { showMenu(); },
+    hideMenu() { if (room) hideMenu(); else hideMenu(true); },
+  };
+
+  window.wordleVsHide = api.hideMenu;
+  $("vsBtn").onclick = () => { $("vsBtn").blur(); closeModals(); menuOpen = true; renderMenu(); };
+  modal.addEventListener("click", e => { if (e.target === modal) api.hideMenu(); });
+
+  // A "Join" button on a chat invite leaves the code here, then opens this game.
+  function checkInvite() {
+    const code = ss("wd_wordle_join");
+    if (!code || !/^[A-Z]{5}$/.test(code)) return;
+    ss("wd_wordle_join", null);
+    if (room && room.code === code) { showMenu(); return; }
+    if (room) leave();
+    closeModals();
+    menuOpen = true;
+    renderGate();
+    join(code, m => renderGate(m));
+  }
+  window.addEventListener("storage", e => { if (e.key === "wd_wordle_join") checkInvite(); });
+  window.addEventListener("focus", checkInvite);
+
+  // Back in the room you were in before a reload.
+  const last = ss("wd_room_wordle");
+  if (ss("wd_wordle_join")) checkInvite();
+  else if (last && /^[A-Z]{5}$/.test(last) && API && token()) join(last, () => ss("wd_room_wordle", null));
+})();
 </script>
 </body>
 </html>

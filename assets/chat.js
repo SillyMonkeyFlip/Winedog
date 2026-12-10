@@ -223,11 +223,20 @@
     else {
       if (m.image) bubble.append(picNode(m.image));
       if (m.body) bubble.append(el('span', { class: 'bubble-text', textContent: m.body }));
+      const wv = !m.mine && /Wordle Vs: join my room! Code ([A-Z]{5})\b/.exec(m.body || '');
+      if (wv) bubble.append(el('button', { type: 'button', class: 'small btnlink wordle-join', textContent: 'Join Wordle Vs', onclick: () => joinWordleVs(wv[1]) }));
     }
     row.append(bubble);
     if (!m.deleted) row.append(iconBtn('dots', 'More', (e) => msgMenu(e, m, box), 'msg-more'));
     box.append(row, el('div', { class: 'msg-time muted', textContent: time(m.at) }));
     return box;
+  }
+
+  // A Wordle Vs invite: leave the room code for the Wordle page, then open the game.
+  // If Wordle is already open (in the background), it notices the code through the storage event.
+  function joinWordleVs(code) {
+    try { sessionStorage.setItem('wd_wordle_join', code); } catch {}
+    location.hash = '#play/' + encodeURIComponent('Wordle Unlimited');
   }
 
   // A picture in a message. Tap to see it big.

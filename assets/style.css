@@ -742,6 +742,7 @@ dialog.pfp-ed { width: min(720px, calc(100vw - 20px)); padding: 20px; }
 .chat-main.drop { outline: 2px dashed var(--accent); outline-offset: -8px; }
 .bubble.has-pic { padding: 4px; display: flex; flex-direction: column; gap: 4px; }
 .bubble.has-pic .bubble-text { padding: 2px 8px 4px; }
+.bubble .wordle-join { display: flex; margin-top: 8px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .bubble.pic-only { background: transparent; padding: 0; }
 .msg.mine .bubble.pic-only { background: transparent; }
 .msg-pic { display: block; max-width: min(320px, 70vw); max-height: 360px; min-width: 80px; min-height: 60px; object-fit: contain; border-radius: 12px; cursor: zoom-in; background: var(--panel-2); }
