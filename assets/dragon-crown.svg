@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 64">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff1a8"/>
+      <stop offset=".45" stop-color="#f2b233"/>
+      <stop offset="1" stop-color="#a3520c"/>
+    </linearGradient>
+    <linearGradient id="h" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff5a2a"/>
+      <stop offset="1" stop-color="#7a0f12"/>
+    </linearGradient>
+    <radialGradient id="e" cx=".4" cy=".35" r=".7">
+      <stop offset="0" stop-color="#ffe27a"/>
+      <stop offset=".5" stop-color="#ff7a1a"/>
+      <stop offset="1" stop-color="#b3140f"/>
+    </radialGradient>
+    <radialGradient id="j" cx=".35" cy=".3" r=".7">
+      <stop offset="0" stop-color="#b8ffcf"/>
+      <stop offset="1" stop-color="#0f7a3d"/>
+    </radialGradient>
+  </defs>
+  <!-- wings -->
+  <path d="M16 44 C6 40 1 30 2 20 C6 26 10 27 13 26 C10 31 12 36 18 38 Z" fill="url(#h)" stroke="#3d0707" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M84 44 C94 40 99 30 98 20 C94 26 90 27 87 26 C90 31 88 36 82 38 Z" fill="url(#h)" stroke="#3d0707" stroke-width="1.6" stroke-linejoin="round"/>
+  <!-- horns and spikes -->
+  <path d="M15 48 L11 14 Q19 22 25 31 L31 9 Q37 21 41 29 L50 1 L59 29 Q63 21 69 9 L75 31 Q81 22 89 14 L85 48 Z"
+        fill="url(#g)" stroke="#5a2600" stroke-width="2" stroke-linejoin="round"/>
+  <!-- scales -->
+  <g fill="none" stroke="#b5650f" stroke-width="1.2" opacity=".8">
+    <path d="M26 40 q4 -5 8 0 M38 40 q4 -5 8 0 M54 40 q4 -5 8 0 M66 40 q4 -5 8 0"/>
+  </g>
+  <!-- band -->
+  <rect x="13" y="46" width="74" height="13" rx="4" fill="url(#g)" stroke="#5a2600" stroke-width="2"/>
+  <path d="M16 52.5 H84" stroke="#a3520c" stroke-width="1" opacity=".6"/>
+  <!-- gems -->
+  <circle cx="11.5" cy="14" r="2.6" fill="url(#j)" stroke="#5a2600" stroke-width=".8"/>
+  <circle cx="88.5" cy="14" r="2.6" fill="url(#j)" stroke="#5a2600" stroke-width=".8"/>
+  <circle cx="50" cy="3" r="2.8" fill="url(#e)" stroke="#5a2600" stroke-width=".8"/>
+  <ellipse cx="29" cy="52.5" rx="4" ry="3.4" fill="url(#j)" stroke="#5a2600" stroke-width="1"/>
+  <ellipse cx="71" cy="52.5" rx="4" ry="3.4" fill="url(#j)" stroke="#5a2600" stroke-width="1"/>
+  <!-- dragon eye -->
+  <ellipse cx="50" cy="52.5" rx="8" ry="5.2" fill="url(#e)" stroke="#5a2600" stroke-width="1.2"/>
+  <ellipse cx="50" cy="52.5" rx="1.3" ry="4.4" fill="#1a0303"/>
+  <circle cx="47.6" cy="50.6" r="1" fill="#fff" opacity=".8"/>
+</svg>

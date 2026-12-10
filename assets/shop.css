@@ -91,6 +91,20 @@
 .lk-fr-rainbow { background: conic-gradient(#ff4d4d, #ffb84d, #fff04d, #4dff88, #4dc3ff, #b84dff, #ff4d4d); animation: lk-spin 3s linear infinite; }
 @keyframes lk-spin { to { transform: rotate(1turn); } }
 
+/* ---------------------------------------------------------------- crowns (staff-only, on top of the picture) */
+.pfp .pfp-crown {
+  position: absolute; z-index: 2; left: 50%; top: calc(var(--s) * -.42);
+  width: calc(var(--s) * .86); height: calc(var(--s) * .55); min-width: 16px; min-height: 10px;
+  transform: translateX(-50%) rotate(-6deg); transform-origin: 50% 100%;
+  background: center / contain no-repeat; pointer-events: none; font-style: normal;
+}
+.pfp.has-lk-crown > .crown { display: none; } /* the Admin 👑 makes way for the worn crown */
+.lk-cr-dragon { background-image: url('/assets/dragon-crown.svg'); animation: lk-dragon 2.2s ease-in-out infinite; }
+@keyframes lk-dragon {
+  0%, 100% { filter: drop-shadow(0 0 2px #ff7a1a) drop-shadow(0 1px 1px rgba(0,0,0,.6)); transform: translateX(-50%) rotate(-6deg) translateY(0); }
+  50% { filter: drop-shadow(0 0 6px #ff3d0a) drop-shadow(0 1px 1px rgba(0,0,0,.6)); transform: translateX(-50%) rotate(-6deg) translateY(-6%); }
+}
+
 /* ---------------------------------------------------------------- profile backgrounds and effects
    .lk-card goes on the box that holds the profile (person card top, Profile tab card, shop preview). */
 .lk-card { position: relative; isolation: isolate; overflow: hidden; border-radius: 14px; }
@@ -174,7 +188,7 @@
 .lk-fx-confetti i::before { content: ''; display: block; width: .45em; height: .8em; border-radius: 1px; background: var(--c, #ff4d4d); }
 
 @media (prefers-reduced-motion: reduce) {
-  .lk-name, .pfp-frame, .lk-bg, .lk-bg::before, .lk-bg::after { animation: none !important; }
+  .lk-name, .pfp-frame, .pfp-crown, .lk-bg, .lk-bg::before, .lk-bg::after { animation: none !important; }
   .lk-fx { display: none; }
 }
 
@@ -224,6 +238,7 @@
 .shop-price { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .shop-price.cant { opacity: .55; }
 .shop-own { color: #6fd39b; font-weight: 600; }
+.shop-staff { color: #ff9a4d; font-weight: 600; font-size: 12px; }
 .shop-wear { color: var(--accent-text); background: var(--accent); padding: 1px 7px; border-radius: 999px; font-weight: 700; font-size: 11px; }
 .shop-anim { position: absolute; top: 14px; right: 14px; font-size: 10px; padding: 1px 6px; border-radius: 999px; background: rgba(0,0,0,.55); color: #fff; }
 .shop-empty { padding: 30px; text-align: center; }

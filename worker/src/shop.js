@@ -21,6 +21,9 @@
 //   POST /api/shop/buy      { item }          -> { points, owned }
 //   POST /api/shop/equip    { slot, item }    -> { equipped }   (item null or '' takes it off)
 //   POST /api/admin/accounts/:id/points  { action: add|subtract|set, amount }
+//   GET  /api/admin/accounts/:id/gifts   -> { items: [{ id, name, owned, wearing }] }  (staff-only items)
+//   POST /api/admin/accounts/:id/gifts   { item, action: give|take|on|off }
+//        give = they get it and wear it, take = gone for good, off = taken off but they keep it, on = put on
 
 const POINTS_PER_BEAT = 1;   // one point a minute
 const MIN_BEAT_GAP = 50;     // seconds between paid beats (the page sends one every 60)
@@ -39,6 +42,7 @@ export const SLOTS = {
   frame: 'Picture frame',
   bg: 'Profile background',
   fx: 'Profile effect',
+  crown: 'Crown',
 };
 
 // The catalog. Prices live only here; how each one looks is in assets/shop.css (class lk-<id>).
@@ -119,6 +123,10 @@ export const ITEMS = [
   { id: 'fx-fireflies', slot: 'fx', name: 'Fireflies', price: 550, animated: true },
   { id: 'fx-grapes', slot: 'fx', name: 'Grape rain', price: 600, animated: true },
   { id: 'fx-confetti', slot: 'fx', name: 'Confetti', price: 750, animated: true },
+
+  // Crowns (sit on top of the profile picture). staffOnly: can't be bought, only given
+  // and taken away by staff from /dev (adminGifts below). The holder can wear it or take it off.
+  { id: 'cr-dragon', slot: 'crown', name: 'Dragon crown', price: 0, staffOnly: true, animated: true },
 ];
 const BY_ID = new Map(ITEMS.map((i) => [i.id, i]));
 
@@ -220,6 +228,7 @@ export async function shopRoute(request, env, path, m, h) {
     const body = await h.readJson(request);
     const item = BY_ID.get(String(body.item || ''));
     if (!item) throw new h.HttpError(404, 'That item is not in the shop.');
+    if (item.staffOnly) throw new h.HttpError(403, 'Only WineDog staff can give this out.');
     // Both run as one transaction: points come off only if they have enough and don't
     // already own it, and the item is added only if the points came off.
     const [paid] = await env.DB.batch([
@@ -250,7 +259,7 @@ export async function shopRoute(request, env, path, m, h) {
       const item = BY_ID.get(String(body.item));
       if (!item || item.slot !== slot) throw new h.HttpError(400, 'That item does not go there.');
       const own = await env.DB.prepare('SELECT 1 FROM shop_owned WHERE account_id = ? AND item_id = ?').bind(account.id, item.id).first();
-      if (!own) throw new h.HttpError(403, 'Buy it first.');
+      if (!own) throw new h.HttpError(403, item.staffOnly ? 'Only WineDog staff can give this out.' : 'Buy it first.');
       look[slot] = item.id;
     } else {
       delete look[slot];
@@ -278,4 +287,52 @@ export async function adminPoints(request, env, id, h) {
   target = Math.max(0, Math.min(MAX_POINTS, target));
   await env.DB.prepare('UPDATE accounts SET points = ? WHERE id = ?').bind(target, a.id).run();
   return h.json({ ok: true, points: target });
+}
+
+// Dev panel: give, take away, put on or take off a staff-only item (the Dragon crown).
+const STAFF_ITEMS = ITEMS.filter((i) => i.staffOnly);
+
+async function setWorn(env, id, slot, itemId) {
+  const a = await env.DB.prepare('SELECT cosmetics FROM accounts WHERE id = ?').bind(id).first();
+  const look = lookOf(a) || {};
+  delete look.badgeEmoji;
+  if (itemId) look[slot] = itemId;
+  else delete look[slot];
+  const text = Object.keys(look).length ? JSON.stringify(look) : '';
+  await env.DB.prepare('UPDATE accounts SET cosmetics = ? WHERE id = ?').bind(text, id).run();
+}
+
+export async function adminGifts(request, env, id, m, h) {
+  const a = await env.DB.prepare('SELECT id, cosmetics FROM accounts WHERE id = ?').bind(Number(id)).first();
+  if (!a) throw new h.HttpError(404, 'No such account.');
+  if (m === 'POST') {
+    const body = await h.readJson(request);
+    const item = STAFF_ITEMS.find((i) => i.id === String(body.item || ''));
+    if (!item) throw new h.HttpError(400, 'That is not a staff item.');
+    const action = String(body.action || '');
+    if (action === 'give') {
+      await env.DB.prepare('INSERT OR IGNORE INTO shop_owned (account_id, item_id, price, bought_at) VALUES (?, ?, 0, ?)')
+        .bind(a.id, item.id, h.nowSec()).run();
+      await setWorn(env, a.id, item.slot, item.id);
+    } else if (action === 'take') {
+      await env.DB.prepare('DELETE FROM shop_owned WHERE account_id = ? AND item_id = ?').bind(a.id, item.id).run();
+      if ((lookOf(a) || {})[item.slot] === item.id) await setWorn(env, a.id, item.slot, null);
+    } else if (action === 'off') {
+      if ((lookOf(a) || {})[item.slot] === item.id) await setWorn(env, a.id, item.slot, null);
+    } else if (action === 'on') {
+      const own = await env.DB.prepare('SELECT 1 FROM shop_owned WHERE account_id = ? AND item_id = ?').bind(a.id, item.id).first();
+      if (!own) throw new h.HttpError(409, 'They don\'t have it. Give it to them first.');
+      await setWorn(env, a.id, item.slot, item.id);
+    } else {
+      throw new h.HttpError(400, 'Action must be give, take, on or off.');
+    }
+  }
+  const fresh = await env.DB.prepare('SELECT cosmetics FROM accounts WHERE id = ?').bind(a.id).first();
+  const look = lookOf(fresh) || {};
+  const { results } = await env.DB.prepare('SELECT item_id FROM shop_owned WHERE account_id = ?').bind(a.id).all();
+  const owned = new Set(results.map((r) => r.item_id));
+  return h.json({
+    ok: true,
+    items: STAFF_ITEMS.map((i) => ({ id: i.id, name: i.name, slot: i.slot, owned: owned.has(i.id), wearing: look[i.slot] === i.id })),
+  });
 }
