@@ -540,6 +540,14 @@
                       "iconAuto":  true
                   },
                   {
+                      "name":  "JosephIsReal",
+                      "path":  "Baldis Basics + Mods/JosephIsReal",
+                      "icon":  "cover.png",
+                      "iconAuto":  false,
+                      "special":  true,
+                      "folder":  "Baldis Basics + Mods"
+                  },
+                  {
                       "name":  "Kemopop!",
                       "path":  "Kemopop",
                       "icon":  "cover.png",
