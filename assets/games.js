@@ -19,6 +19,18 @@
   // several. Categories blocked for this person are left out, and so are their games.
   let categories = [];
   let activeCat = null;
+  let hiddenPaths = new Set();
+  // A game is hidden if its path, or a folder above it, is in the blocked list.
+  const isHidden = (p) => { for (const h of hiddenPaths) if (p === h || p.startsWith(h + '/')) return true; return false; };
+
+  // The service worker (sw.js) refuses to load blocked games' pages, even from a typed or shared address.
+  async function tellServiceWorker(list) {
+    if (!('serviceWorker' in navigator)) return;
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      (reg.active || navigator.serviceWorker.controller)?.postMessage({ wdBlocked: list });
+    } catch {}
+  }
   let current = null;
   let started = false;
   // True while a game is open but another tab is showing. The game keeps its page
@@ -185,6 +197,8 @@
       .then(async (data) => {
         const catData = await cats;
         const hidden = new Set(catData?.hidden || []);
+        hiddenPaths = hidden;
+        tellServiceWorker([...hidden]);
         categories = Array.isArray(catData?.categories) ? catData.categories : [];
         const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true });
         // Games marked "special" (a special.txt in their folder) only show for accounts with the
@@ -539,8 +553,12 @@
       loadGames();
       route();
     },
+    // Used by people.js so blocked games don't show in Playing now or on person cards.
+    isHidden: (p) => !!p && isHidden(p),
     stop() {
       started = false;
+      hiddenPaths = new Set();
+      tellServiceWorker([]);
       stopGame();
       window.WDVideos?.pause();
       if (location.hash) history.replaceState(null, '', location.pathname);

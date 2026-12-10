@@ -459,16 +459,16 @@
       const { categories, admin } = await remote(`/api/admin/accounts/${person.id}/categories`);
       const rows = categories.map((c) => {
         const state = el('span', { class: 'state' });
-        const show = (blocked) => { state.textContent = admin ? 'Admins see everything' : blocked ? 'Hidden from them' : 'They can see it'; state.className = 'state ' + (admin || !blocked ? 'ok' : 'no'); };
+        const show = (blocked) => { state.textContent = blocked ? 'Hidden from them' : 'They can see it'; state.className = 'state ' + (blocked ? 'no' : 'ok'); };
         show(c.blocked);
         const pick = el('select', { onchange: async () => {
           try {
             await remote(`/api/admin/accounts/${person.id}/categories/${c.id}`, { method: 'PUT', body: JSON.stringify({ mode: pick.value }) });
-            show(pick.value === 'block' || (pick.value === 'default' && c.blockedDefault));
+            show(pick.value === 'block' || (pick.value === 'default' && c.blockedDefault && !admin));
             toast('Saved. It changes for them the next time their Games page loads.');
           } catch (e) { toast(e.message, true); }
         } },
-          el('option', { value: 'default', textContent: c.blockedDefault ? 'Default (blocked)' : 'Default (allowed)' }),
+          el('option', { value: 'default', textContent: c.blockedDefault && !admin ? 'Default (blocked)' : 'Default (allowed)' }),
           el('option', { value: 'block', textContent: 'Block' }),
           el('option', { value: 'allow', textContent: 'Allow' }));
         pick.value = c.mode;
@@ -478,7 +478,7 @@
       put(box,
         el('h2', { textContent: nameOf(person) }),
         el('p', { class: 'muted small', textContent: person.email }),
-        admin ? el('p', { class: 'note', textContent: 'This is an Admin account, so nothing is hidden from them.' }) : null,
+        admin ? el('p', { class: 'note', textContent: 'This is an Admin account: categories blocked by default still show for them, but one you Block here is hidden.' }) : null,
         ...(rows.length ? rows : [el('p', { class: 'muted', textContent: 'No categories yet.' })]));
     } catch (e) { box.replaceChildren(el('p', { class: 'error', textContent: e.message })); }
   }

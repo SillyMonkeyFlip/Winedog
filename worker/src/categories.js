@@ -4,7 +4,8 @@
 // - A game can be in any number of categories (games are named by their path in Games/games.json).
 // - Devs can block a category for one person, or let one person see a category that is blocked by default.
 // - A game is hidden from someone if ANY of its categories is blocked for them.
-// - Admin accounts are never blocked, so devs can always see every game.
+// - Admin accounts skip "blocked by default", so devs see every game, but a category blocked
+//   for one admin by name still applies to them.
 //
 // Games are plain files on GitHub Pages, so this keeps blocked games out of someone's list and
 // out of search, Random, favorites and recents; it can't stop someone who types a game's address.
@@ -68,9 +69,8 @@ async function allCategories(env) {
 
 // Which categories are blocked for this account.
 function blockedIds(cats, access, isAdmin) {
-  if (isAdmin) return new Set();
   const mode = new Map(access.map((r) => [r.category_id, r.mode]));
-  return new Set(cats.filter((c) => mode.get(c.id) === 'block' || (c.blockedDefault && mode.get(c.id) !== 'allow')).map((c) => c.id));
+  return new Set(cats.filter((c) => mode.get(c.id) === 'block' || (!isAdmin && c.blockedDefault && mode.get(c.id) !== 'allow')).map((c) => c.id));
 }
 
 async function getCategory(env, id, HttpError) {

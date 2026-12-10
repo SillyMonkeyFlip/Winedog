@@ -232,17 +232,17 @@
       box.classList.remove('muted');
       const line = (c) => {
         const state = el('span', { class: 'muted small-text' });
-        const show = (blocked) => { state.textContent = admin ? 'Admins see everything' : blocked ? 'Hidden from them' : 'They can see it'; };
+        const show = (blocked) => { state.textContent = blocked ? 'Hidden from them' : 'They can see it'; };
         show(c.blocked);
         const pick = el('select', { class: 'small', onchange: async () => {
           try {
             await api(`/api/admin/accounts/${a.id}/categories/${c.id}`, { method: 'PUT', body: JSON.stringify({ mode: pick.value }) });
-            const blocked = pick.value === 'block' || (pick.value === 'default' && c.blockedDefault);
+            const blocked = pick.value === 'block' || (pick.value === 'default' && c.blockedDefault && !admin);
             show(blocked);
             toast(blocked ? `${c.name} is hidden from them now` : `They can see ${c.name} now`);
           } catch (e) { toast(e.message); }
         } },
-          el('option', { value: 'default', textContent: c.blockedDefault ? 'Default (blocked)' : 'Default (allowed)' }),
+          el('option', { value: 'default', textContent: c.blockedDefault && !admin ? 'Default (blocked)' : 'Default (allowed)' }),
           el('option', { value: 'block', textContent: 'Block' }),
           el('option', { value: 'allow', textContent: 'Allow' }));
         pick.value = c.mode;

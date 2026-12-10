@@ -325,8 +325,12 @@ Categories and blocks live in the Worker's database (`worker/src/categories.js`)
 away and need no publishing. Categories and People ask for your `/dev` admin password once (it lasts 12 hours).
 
 How blocking works: if **any** of a game's categories is blocked for someone, the game is left out of their Games page,
-search, Random, favorites and recently played. Admin accounts always see every game. Like Special games, the game
-files themselves are still on GitHub Pages, so this hides games rather than locking them.
+search, Random, favorites and recently played, shows only as "a game" in Playing now and on person cards, and the site's
+service worker (`sw.js`) refuses to load its page or files, even from a typed or shared address. Admin accounts skip
+**Blocked by default**, but a category you Block for one of them by name applies to them too. The files are still on
+GitHub Pages, so someone could reach them with the site's service worker turned off; the Games list never shows them.
+
+- **Dog chat** is only shown to accounts with **Dog chat** ticked in `/dev`. Everyone else doesn't see the dog button at all.
 
 The panel runs a small server on your computer only (`panel/WineDogPanel.ps1`, page in `panel/app/`). It stops by
 itself a little after the window is closed.

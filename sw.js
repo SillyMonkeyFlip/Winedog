@@ -103,10 +103,57 @@ async function specialPlay(req, url) {
   return new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 }
 
+// Game categories: games blocked for whoever is signed in on this device. assets/games.js sends the
+// list each time the games load (an empty one on sign-out), and it's kept in Cache Storage so it
+// survives this worker being restarted. Blocked games' pages and files aren't loaded, even from a typed address.
+const BLOCK_CACHE = 'wd-blocked';
+const BLOCK_KEY = '/__wd-blocked';
+let blocked = null;
+async function loadBlocked() {
+  if (blocked) return blocked;
+  try {
+    const hit = await (await caches.open(BLOCK_CACHE)).match(BLOCK_KEY);
+    blocked = hit ? await hit.json() : [];
+  } catch { blocked = []; }
+  return blocked;
+}
+loadBlocked();
+self.addEventListener('message', (event) => {
+  const list = event.data?.wdBlocked;
+  if (!Array.isArray(list)) return;
+  blocked = list.map(String);
+  event.waitUntil(caches.open(BLOCK_CACHE).then((c) => c.put(BLOCK_KEY, new Response(JSON.stringify(blocked)))));
+});
+function gamePathOf(url) {
+  let p = url.pathname;
+  try { p = decodeURIComponent(p); } catch {}
+  return p.startsWith('/Games/') ? p.slice(7) : null;
+}
+const isBlocked = (list, p) => list.some((h) => p === h || p.startsWith(h + '/'));
+function blockedResponse(req) {
+  if (req.mode !== 'navigate' && req.destination !== 'iframe' && req.destination !== 'document') {
+    return new Response('', { status: 403, headers: { 'Cache-Control': 'no-store' } });
+  }
+  return new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Not available</title>'
+    + '<body style="margin:0;height:100vh;display:grid;place-items:center;background:#0b0b0d;color:#e8e8ec;font:16px system-ui,sans-serif">'
+    + '<p>This game isn\'t available on your account.</p></body>', {
+    status: 403, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
+  });
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  const gp = url.origin === self.location.origin ? gamePathOf(url) : null;
+  if (gp) {
+    if (blocked && isBlocked(blocked, gp)) { event.respondWith(blockedResponse(req)); return; }
+    // Just restarted and the list isn't read yet: check game pages before loading them.
+    if (!blocked && (req.mode === 'navigate' || req.destination === 'iframe' || req.destination === 'document')) {
+      event.respondWith(loadBlocked().then((list) => (isBlocked(list, gp) ? blockedResponse(req) : gameDocument(req))));
+      return;
+    }
+  }
   if (url.origin === self.location.origin && url.pathname.startsWith('/special-play/')) {
     event.respondWith(specialPlay(req, url));
     return;
@@ -131,17 +178,20 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin || !url.pathname.startsWith('/Games/')) return;
   if (req.mode !== 'navigate' && req.destination !== 'iframe' && req.destination !== 'document') return;
 
-  event.respondWith((async () => {
-    const res = await fetch(req);
-    const type = res.headers.get('content-type') || '';
-    if (!res.ok || res.type === 'opaqueredirect' || !type.includes('text/html')) return res;
-    const html = await res.text();
-    const out = /<head[^>]*>/i.test(html)
-      ? html.replace(/<head[^>]*>/i, (m) => m + HOOK)
-      : HOOK + html;
-    const headers = new Headers(res.headers);
-    headers.delete('content-length');
-    headers.delete('content-encoding');
-    return new Response(out, { status: res.status, statusText: res.statusText, headers });
-  })());
+  event.respondWith(gameDocument(req));
 });
+
+// A game page, with the mute helper added.
+async function gameDocument(req) {
+  const res = await fetch(req);
+  const type = res.headers.get('content-type') || '';
+  if (!res.ok || res.type === 'opaqueredirect' || !type.includes('text/html')) return res;
+  const html = await res.text();
+  const out = /<head[^>]*>/i.test(html)
+    ? html.replace(/<head[^>]*>/i, (m) => m + HOOK)
+    : HOOK + html;
+  const headers = new Headers(res.headers);
+  headers.delete('content-length');
+  headers.delete('content-encoding');
+  return new Response(out, { status: res.status, statusText: res.statusText, headers });
+}
