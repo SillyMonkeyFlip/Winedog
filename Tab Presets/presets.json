@@ -21,6 +21,10 @@
                         "icon":  "Google Docs/docs.google.com-favicon-256x256.png"
                     },
                     {
+                        "name":  "Google Slides",
+                        "icon":  "Google Slides/docs.google.com-favicon-256x256(1).png"
+                    },
+                    {
                         "name":  "Khan Academy",
                         "icon":  "Khan Academy/khanacademy.org-favicon-32x32.ico"
                     },

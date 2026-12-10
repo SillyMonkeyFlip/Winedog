@@ -163,6 +163,14 @@
                       "folder":  ".Io"
                   },
                   {
+                      "name":  "BB+ Build",
+                      "path":  "Baldis Basics + Mods/BB+ Build",
+                      "icon":  "cover.png",
+                      "iconAuto":  false,
+                      "special":  true,
+                      "folder":  "Baldis Basics + Mods"
+                  },
+                  {
                       "name":  "Bloxorz",
                       "path":  "Bloxorz",
                       "icon":  "bloxorz-game-icon.png",
@@ -507,12 +515,6 @@
                       "iconAuto":  true
                   },
                   {
-                      "name":  "Hole.io",
-                      "path":  "Hole.io",
-                      "icon":  "images/hole-io.png",
-                      "iconAuto":  true
-                  },
-                  {
                       "name":  "HTML Viewer",
                       "path":  "HTML Viewer",
                       "icon":  "cover.png",
@@ -759,13 +761,6 @@
                       "name":  "Paper.Io 2",
                       "path":  ".Io/Paper.Io 2",
                       "icon":  "images/icon512.png",
-                      "iconAuto":  true,
-                      "folder":  ".Io"
-                  },
-                  {
-                      "name":  "Paper.Io 3D",
-                      "path":  ".Io/Paper.Io 3D",
-                      "icon":  "assets/images/logo.png",
                       "iconAuto":  true,
                       "folder":  ".Io"
                   },
