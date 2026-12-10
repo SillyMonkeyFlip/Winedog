@@ -10,7 +10,7 @@ import { specialGameRoute, publicGameFileRoute } from './special-games.js';
 import { mediaRoute } from './media.js';
 import { toolsRoute } from './tools.js';
 import { dogRoute, adminDogUsage, DOG_SCHEMA, DOG_COLUMNS } from './dog.js';
-import { shopRoute, adminPoints, lookOf, SHOP_SCHEMA, SHOP_COLUMNS } from './shop.js';
+import { shopRoute, adminPoints, adminGifts, lookOf, SHOP_SCHEMA, SHOP_COLUMNS } from './shop.js';
 
 export { Room } from './rooms.js';
 export { Wall } from './wall.js';
@@ -275,6 +275,7 @@ async function route(request, env, ctx) {
     if (m === 'GET' && (p = match(path, '/api/admin/accounts/:id/stats'))) return accountStats(env, p.id);
     if (m === 'POST' && (p = match(path, '/api/admin/accounts/:id/level'))) return adminLevel(request, env, p.id);
     if (m === 'POST' && (p = match(path, '/api/admin/accounts/:id/points'))) { await ensureSchema(env); return adminPoints(request, env, p.id, { readJson, json, HttpError }); }
+    if ((m === 'GET' || m === 'POST') && (p = match(path, '/api/admin/accounts/:id/gifts'))) { await ensureSchema(env); return adminGifts(request, env, p.id, m, { readJson, json, HttpError, nowSec }); }
     if (m === 'DELETE' && (p = match(path, '/api/admin/accounts/:id/avatar'))) return adminRemoveAvatar(env, p.id);
     if (m === 'POST' && (p = match(path, '/api/admin/accounts/:id/notify'))) return adminNotify(request, env, p.id);
     if (m === 'GET' && (p = match(path, '/api/admin/accounts/:id/notes'))) return adminListNotes(env, p.id);

@@ -195,6 +195,7 @@
       ...row('Level', levelBox),
       ...row('Shop points', el('div', {}, pointsBox,
         el('div', { class: 'muted small-text', textContent: `${Number(a.points_today || 0)} earned on ${a.points_day || '—'} (UTC) · ${Number(a.points_total || 0).toLocaleString()} earned in all` }))),
+      ...row('Dragon crown', giftsBox(a)),
       ...row('Picture', a.avatar
         ? el('div', { class: 'secret' }, el('img', { src: a.avatar, alt: '', class: 'dev-pfp' }),
           el('button', { class: 'small danger', textContent: 'Remove picture', onclick: () => removePicture(a) }))
@@ -373,6 +374,34 @@
       toast(`${displayName(a)} has ${r.points.toLocaleString()} points now`);
       a.points = r.points;
       if (detailsFor?.id === a.id) openDetails(a);
+    } catch (e) { toast(e.message); }
+  }
+
+  // Staff-only cosmetics (the Dragon crown): give, take off, put back on, take away.
+  // worker/src/shop.js adminGifts.
+  function giftsBox(a) {
+    const box = el('div', { class: 'muted small-text', textContent: 'Loading…' });
+    const draw = (items) => {
+      box.className = '';
+      box.replaceChildren(...items.map((it) => {
+        const act = (label, action, cls = 'small') => el('button', { type: 'button', class: cls, textContent: label, onclick: () => gift(a, it, action, draw) });
+        const state = it.wearing ? 'Has it and is wearing it' : it.owned ? 'Has it, not wearing it' : "Doesn't have it";
+        const btns = !it.owned ? [act('Give', 'give', 'small primary')]
+          : [it.wearing ? act('Take it off (they keep it)', 'off') : act('Put it on', 'on'), act('Take it away', 'take', 'small danger')];
+        return el('div', { class: 'level-edit' }, el('b', { textContent: it.name }), el('span', { class: 'muted small-text', textContent: state }), ...btns);
+      }));
+    };
+    api(`/api/admin/accounts/${a.id}/gifts`).then((r) => draw(r.items)).catch((e) => { box.textContent = e.message; });
+    return box;
+  }
+
+  async function gift(a, it, action, draw) {
+    try {
+      const r = await api(`/api/admin/accounts/${a.id}/gifts`, { method: 'POST', body: JSON.stringify({ item: it.id, action }) });
+      const msg = { give: `Gave ${displayName(a)} the ${it.name}`, take: `Took the ${it.name} away from ${displayName(a)}`,
+        off: `Took the ${it.name} off ${displayName(a)} (they still have it)`, on: `${displayName(a)} is wearing the ${it.name}` }[action];
+      toast(msg);
+      draw(r.items);
     } catch (e) { toast(e.message); }
   }
 

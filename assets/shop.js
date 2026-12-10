@@ -52,12 +52,19 @@
     if (b) frag.append(b);
     return frag;
   }
-  // Ring around a profile picture (.pfp box from people.js).
+  // Ring around a profile picture (.pfp box from people.js), and a crown on top of it
+  // (staff-only items like the Dragon crown).
   function frame(box, u) {
     const f = u?.look?.frame;
-    if (!ok(f)) return box;
-    box.classList.add('has-frame');
-    box.prepend(el('i', { class: 'pfp-frame lk-' + f }));
+    if (ok(f)) {
+      box.classList.add('has-frame');
+      box.prepend(el('i', { class: 'pfp-frame lk-' + f }));
+    }
+    const c = u?.look?.crown;
+    if (ok(c)) {
+      box.classList.add('has-lk-crown');
+      box.append(el('i', { class: 'pfp-crown lk-' + c, title: 'Dragon crown' }));
+    }
     return box;
   }
 
@@ -179,7 +186,7 @@
 
   const CATS = [
     ['color', 'Name colors'], ['font', 'Fonts'], ['glow', 'Glows'], ['badge', 'Badges'],
-    ['frame', 'Frames'], ['bg', 'Backgrounds'], ['fx', 'Effects'],
+    ['frame', 'Frames'], ['bg', 'Backgrounds'], ['fx', 'Effects'], ['crown', 'Crowns'],
   ];
   let data = null;        // GET /api/shop
   let me = null;          // my own card, for the preview
@@ -270,7 +277,9 @@
       const on = wearing(item.id);
       const short = item.price - (data.points || 0);
       const buttons = [];
-      if (!have) {
+      if (!have && item.staffOnly) {
+        // Can't be bought: only staff can give it out.
+      } else if (!have) {
         buttons.push(el('button', {
           type: 'button', class: 'small primary', disabled: short > 0 || busy,
           onclick: () => buy(item),
@@ -284,7 +293,8 @@
       info.append(
         el('h3', { textContent: item.name }),
         el('p', { class: 'muted', textContent: data.slots[item.slot] + (item.animated ? ' · animated' : '') + (have ? (on ? ' · wearing it' : ' · you own this') : '') }),
-        !have && short > 0 ? el('p', { class: 'muted', textContent: `You need ${fmt(short)} more points. That's about ${timeFor(short)} on WineDog.` }) : '',
+        item.staffOnly ? el('p', { class: 'muted', textContent: have ? 'A gift from WineDog staff. Wear it or take it off whenever you like.' : 'Only WineDog staff can give this out. It can\'t be bought.' }) : '',
+        !have && !item.staffOnly && short > 0 ? el('p', { class: 'muted', textContent: `You need ${fmt(short)} more points. That's about ${timeFor(short)} on WineDog.` }) : '',
         el('div', { class: 'row' }, ...buttons),
       );
     } else {
@@ -320,8 +330,8 @@
       s.append(styleName(el('span', { textContent: (me?.name || 'WineDog').slice(0, 12) }), { look }));
     } else if (item.slot === 'badge') {
       s.append(el('i', { class: 'lk-badge', textContent: item.emoji }));
-    } else if (item.slot === 'frame') {
-      s.append(avatarOf({ ...u, role: '', look: { frame: item.id } }, 52));
+    } else if (item.slot === 'frame' || item.slot === 'crown') {
+      s.append(avatarOf({ ...u, role: '', look: { [item.slot]: item.id } }, 52));
     } else {
       card(s, u, { [item.slot]: item.id });
       if (item.slot === 'bg') s.append(avatarOf({ ...u, role: '' }, 36));
@@ -335,6 +345,7 @@
     const on = wearing(item.id);
     const foot = on ? el('span', { class: 'shop-wear', textContent: 'WEARING' })
       : have ? el('span', { class: 'shop-own', textContent: 'Owned' })
+      : item.staffOnly ? el('span', { class: 'shop-staff', textContent: 'Staff only' })
       : el('span', { class: 'shop-price' + (item.price > (data.points || 0) ? ' cant' : '') }, el('i', { class: 'shop-coin' }), fmt(item.price));
     return el('button', {
       type: 'button', class: 'shop-item' + (sel === item.id ? ' sel' : ''),
