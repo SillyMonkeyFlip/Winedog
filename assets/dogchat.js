@@ -531,7 +531,8 @@
   let everShown = false;
   function update() {
     const home = $('home');
-    const show = !!home && !home.hidden && !gameOpen() && !drawOpen();
+    // Only people with Dog chat switched on in /dev see the dog at all.
+    const show = !!home && !home.hidden && !!window.WDAccount?.dogChat && !gameOpen() && !drawOpen();
     if (root.hidden === !show) return;
     root.hidden = !show;
     runTicker();
@@ -548,4 +549,6 @@
     if (el) watch.observe(el, { attributes: true, attributeFilter: ['hidden', 'class'] });
   }
   update();
+  // The account arrives after sign-in, so look again until it has.
+  const waitAccount = setInterval(() => { if (window.WDAccount !== undefined) { clearInterval(waitAccount); update(); } }, 500);
 })();

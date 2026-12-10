@@ -56,8 +56,11 @@
   function presenceText(u) {
     return u.online ? PRESENCE[u.presence] || 'Online' : 'Offline';
   }
+  // A game blocked for this person (game categories) shows as "a game", with no link to it.
+  const blockedGame = (u) => !!u.playing && !!window.WineDogGames?.isHidden?.(u.playing.path);
+  const playingName = (u) => (blockedGame(u) ? 'a game' : u.playing.name);
   function statusText(u) {
-    if (u.playing) return 'Playing ' + u.playing.name;
+    if (u.playing) return 'Playing ' + playingName(u);
     const p = presenceText(u);
     return u.doing ? (u.online && u.presence !== 'online' ? u.doing + ' · ' + p : u.doing) : p;
   }
@@ -106,8 +109,9 @@
         el('div', { class: 'pc-presence muted small-text' }, el('i', { class: 'st-dot st-' + (u.online ? u.presence || 'online' : 'offline') }), presenceText(u)),
         u.doing ? el('div', { class: 'pc-doing', textContent: u.doing }) : null,
       ),
-      u.playing ? el('a', { class: 'pc-playing', href: '#play/' + enc(u.playing.path), onclick: () => dlg.close() },
+      u.playing && !blockedGame(u) ? el('a', { class: 'pc-playing', href: '#play/' + enc(u.playing.path), onclick: () => dlg.close() },
         el('span', { class: 'muted', textContent: 'Playing ' }), el('b', { textContent: u.playing.name })) : null,
+      u.playing && blockedGame(u) ? el('div', { class: 'pc-playing muted', textContent: 'Playing a game' }) : null,
       u.mostPlayed ? el('div', { class: 'muted small-text pc-most', textContent: 'Most played: ' + u.mostPlayed }) : null,
     ].filter(Boolean));
     window.WDLook?.card($('pc-body').querySelector('.pc-top'), u); // profile background and effect from the shop
@@ -153,7 +157,7 @@
       },
         avatar(u, 48, true),
         window.WDLook ? el('span', { class: 'pl-name' }, window.WDLook.name(u, 'pl-nm')) : el('span', { class: 'pl-name', textContent: u.name }),
-        el('span', { class: 'pl-game muted', textContent: u.playing ? u.playing.name : u.doing || presenceText(u) }),
+        el('span', { class: 'pl-game muted', textContent: u.playing ? playingName(u) : u.doing || presenceText(u) }),
       )));
     } catch {}
   }
