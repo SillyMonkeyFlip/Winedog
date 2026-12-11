@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Poople</title>
+<style>
+  :root { --bg: #121213; --text: #f8f8f8; --muted: #818384; --line: #3a3a3c; --green: #538d4e; --brown: #8a5a2b; --brown2: #b07a42; --gray: #3a3a3c; --key: #818384; --bad: #ff7b7b; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg); color: var(--text); font-family: "Helvetica Neue", Arial, sans-serif;
+    display: flex; flex-direction: column; align-items: center; overflow: hidden; user-select: none;
+  }
+  header {
+    width: 100%; height: 56px; flex: none; border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: space-between; padding: 0 14px; gap: 8px;
+  }
+  header h1 { font-size: 26px; font-weight: 800; letter-spacing: .02em; white-space: nowrap; }
+  header h1 small { font-size: 18px; margin-left: 4px; vertical-align: 2px; }
+  .hbtns { display: flex; gap: 6px; }
+  .hbtns button {
+    height: 34px; padding: 0 12px; background: none; border: 1px solid var(--line); color: var(--text);
+    font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+  }
+  .hbtns button:hover { border-color: var(--muted); }
+  main { flex: 1; display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 500px; padding: 10px 8px 8px; min-height: 0; gap: 10px; }
+  .bar { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--muted); }
+  .bar b { color: var(--text); font-size: 16px; margin-left: 4px; }
+  .bar .tools { display: flex; gap: 6px; }
+  .bar button { height: 30px; padding: 0 10px; background: none; border: 1px solid var(--line); color: var(--text); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .bar button:hover:not(:disabled) { border-color: var(--muted); }
+  .bar button:disabled { opacity: .4; cursor: default; }
+  .ladder-wrap { flex: 1; width: 100%; overflow-y: auto; min-height: 0; display: flex; flex-direction: column; align-items: center; padding: 4px 0; }
+  .ladder { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: auto 0; }
+  .row { display: flex; gap: 6px; align-items: center; position: relative; }
+  .row .tag { position: absolute; left: calc(100% + 10px); font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .row .num { position: absolute; right: calc(100% + 10px); font-size: 11px; color: var(--muted); }
+  .row.shake { animation: shake .5s; }
+  @keyframes shake { 10%,90% { transform: translateX(-1px); } 20%,80% { transform: translateX(2px); } 30%,50%,70% { transform: translateX(-4px); } 40%,60% { transform: translateX(4px); } }
+  .tile {
+    width: 54px; height: 54px; border: 2px solid var(--line); display: grid; place-items: center;
+    font-size: 28px; font-weight: 800; text-transform: uppercase;
+  }
+  @media (max-height: 640px) { .tile { width: 44px; height: 44px; font-size: 23px; } }
+  .tile.filled { border-color: #565758; animation: pop .1s; }
+  @keyframes pop { 50% { transform: scale(1.1); } }
+  .tile.flip { animation: flip .4s ease; }
+  @keyframes flip { 50% { transform: rotateX(90deg); } }
+  .tile.done { background: var(--gray); border-color: var(--gray); }
+  .tile.changed { background: var(--brown); border-color: var(--brown); }
+  .tile.match { background: var(--green); border-color: var(--green); }
+  .tile.start { background: #2a2a2c; border-color: #565758; }
+  .tile.goal { border-style: dashed; border-color: var(--brown2); color: var(--brown2); }
+  .tile.hintpos { border-color: var(--brown2); box-shadow: 0 0 0 2px var(--brown2) inset; }
+  .row.goalrow { margin-top: 4px; }
+  .row.win .tile { animation: bounce .4s ease; }
+  @keyframes bounce { 40% { transform: translateY(-18px); } 70% { transform: translateY(4px); } }
+  .dots { color: var(--line); font-size: 18px; line-height: 1; letter-spacing: 2px; }
+
+  .keyboard { width: 100%; display: flex; flex-direction: column; gap: 7px; flex: none; }
+  .krow { display: flex; gap: 5px; justify-content: center; }
+  .key {
+    flex: 1; max-width: 44px; height: 54px; border: 0; background: var(--key); color: var(--text);
+    font: inherit; font-size: 14px; font-weight: 700; text-transform: uppercase; cursor: pointer;
+  }
+  .key.wide { max-width: 68px; flex: 1.5; font-size: 12px; }
+  .key.goal { background: #6b4a2a; }
+  .spacer { flex: .5; max-width: 22px; }
+
+  .toast {
+    position: fixed; top: 70px; left: 50%; transform: translateX(-50%); background: var(--text); color: #000;
+    padding: 12px 16px; font-weight: 700; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 20; text-align: center;
+  }
+  .toast.show { opacity: 1; }
+
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none; place-items: center; z-index: 10; }
+  .modal.show { display: grid; }
+  .card { background: #1a1a1b; border: 1px solid var(--line); width: min(92vw, 420px); padding: 22px; position: relative; max-height: 92vh; overflow-y: auto; }
+  .card h2 { font-size: 16px; text-transform: uppercase; letter-spacing: .06em; text-align: center; margin-bottom: 14px; }
+  .close { position: absolute; top: 10px; right: 12px; background: none; border: 0; color: var(--text); font-size: 20px; cursor: pointer; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; margin-bottom: 18px; }
+  .stats b { display: block; font-size: 30px; font-weight: 700; }
+  .stats span { font-size: 11px; }
+  .result { text-align: center; margin-bottom: 16px; font-size: 14px; color: var(--muted); line-height: 1.5; }
+  .result big { display: block; font-size: 40px; }
+  .result b { color: var(--text); }
+  .path { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 6px; margin-bottom: 16px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; font-size: 14px; }
+  .path span:not(:last-child)::after { content: " →"; color: var(--muted); letter-spacing: 0; }
+  .path.best { color: var(--muted); font-size: 12px; }
+  .big { width: 100%; height: 48px; border: 0; background: var(--brown); color: #fff; font: inherit; font-weight: 800; font-size: 17px; cursor: pointer; }
+  .big:hover { filter: brightness(1.15); }
+  .setting { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .setting small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .toggle { width: 40px; height: 22px; background: var(--gray); position: relative; border: 0; cursor: pointer; flex: none; }
+  .toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; background: #fff; transition: left .15s; }
+  .toggle[aria-pressed="true"] { background: var(--brown); }
+  .toggle[aria-pressed="true"]::after { left: 21px; }
+  .seg { display: flex; flex: none; }
+  .seg button { height: 30px; padding: 0 10px; background: none; border: 1px solid var(--line); color: var(--text); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; margin-left: -1px; }
+  .seg button.on { background: var(--brown); border-color: var(--brown); }
+  .help p { font-size: 14px; line-height: 1.5; margin-bottom: 10px; }
+  .help .ex { display: flex; flex-direction: column; gap: 4px; margin: 8px 0 12px; align-items: center; }
+  .help .ex .row { gap: 4px; }
+  .help .ex .tile { width: 34px; height: 34px; font-size: 18px; }
+  .linkbtn { background: none; border: 0; color: var(--muted); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; display: block; margin: 12px auto 0; }
+</style>
+</head>
+<body>
+<header>
+  <div class="hbtns"><button id="helpBtn" title="How to play">?</button><button id="setBtn" title="Settings">Settings</button></div>
+  <h1>Poople<small>💩</small></h1>
+  <div class="hbtns"><button id="statBtn" title="Stats">Stats</button><button id="newBtn" title="New word">New</button></div>
+</header>
+<main>
+  <div class="bar">
+    <div>Steps<b id="steps">0</b></div>
+    <div>Par<b id="par">0</b></div>
+    <div class="tools"><button id="undoBtn" title="Take back your last word">Undo</button><button id="hintBtn" title="Get a hint">Hint</button><button id="giveBtn" title="Show a way to POOP">Give up</button></div>
+  </div>
+  <div class="ladder-wrap" id="wrap"><div class="ladder" id="ladder"></div></div>
+  <div class="keyboard" id="kb"></div>
+</main>
+<div class="toast" id="toast"></div>
+
+<div class="modal" id="endModal"><div class="card">
+  <button class="close" data-close>✕</button>
+  <h2 id="endTitle">You made POOP!</h2>
+  <div class="result" id="result"></div>
+  <div class="path" id="myPath"></div>
+  <div class="path best" id="bestPath"></div>
+  <div class="stats" id="stats"></div>
+  <button class="big" id="againBtn">Next word ▶</button>
+</div></div>
+
+<div class="modal" id="statModal"><div class="card">
+  <button class="close" data-close>✕</button>
+  <h2>Stats</h2>
+  <div class="stats" id="stats2"></div>
+  <button class="linkbtn" id="resetBtn">Reset stats</button>
+</div></div>
+
+<div class="modal" id="setModal"><div class="card">
+  <button class="close" data-close>✕</button>
+  <h2>Settings</h2>
+  <div class="setting"><div>Difficulty<small>How many steps the best ladder takes</small></div>
+    <div class="seg" id="diffSeg"><button data-d="easy">Easy</button><button data-d="normal">Normal</button><button data-d="hard">Hard</button></div></div>
+  <div class="setting"><div>Show steps left<small>After each word, show how close you are to POOP</small></div><button class="toggle" id="farT"></button></div>
+  <div class="setting"><div>Allow any word<small>Don't check if your word is a real word</small></div><button class="toggle" id="anyT"></button></div>
+</div></div>
+
+<div class="modal" id="helpModal"><div class="card help">
+  <button class="close" data-close>✕</button>
+  <h2>How to play</h2>
+  <p>You get a starting word. Turn it into <b>POOP</b> by changing <b>one letter at a time</b>.</p>
+  <p>Every step has to be a real 4-letter word.</p>
+  <div class="ex">
+    <div class="row"><div class="tile start">S</div><div class="tile start">H</div><div class="tile start">O</div><div class="tile start">P</div></div>
+    <div class="row"><div class="tile changed">C</div><div class="tile done">H</div><div class="tile match">O</div><div class="tile match">P</div></div>
+    <div class="row"><div class="tile done">C</div><div class="tile match">O</div><div class="tile match">O</div><div class="tile match">P</div></div>
+    <div class="row"><div class="tile match">P</div><div class="tile match">O</div><div class="tile match">O</div><div class="tile match">P</div></div>
+  </div>
+  <p>SHOP → CHOP → COOP → POOP. Made it in 3 steps!</p>
+  <p><span style="color:var(--brown2)">Brown</span> shows the letter you just changed. <span style="color:#6fae69">Green</span> letters already match POOP.</p>
+  <p><b>Par</b> is the fewest steps it can be done in. Beat it or match it for a perfect game.</p>
+  <p>Stuck? <b>Undo</b> takes back a word, <b>Hint</b> shows which letter to change (press again for the word), and <b>Give up</b> shows a way there.</p>
+</div></div>
+
+<script src="../sound.js"></script>
+<script>
+const VALID="abedabetableablyabutacedacesacheachyacidacmeacneacreactsacyladdsadzeafaragaragedagesagogagueahemahoyaideaidsailsaimsairsairyajarakinalasalbsalesalgaallyalmsaloealpsalsoaltoalumamenamidammoamokampsanalanewankhanonanteantiantsanusapedapesapexappsapseaquaarcharcsareaaresariaaridarksarmsarmyartsartyarumashyasksaspsatomatopauksauntauraautoaveravidavowawayawedawesawlsawnsawryaxedaxesaxisaxleaxonayahayesbaasbabebabybackbadebagsbahtbailbaitbakebaldbalebalkballbalmbandbanebangbanibankbansbapsbarbbardbarebarfbarkbarnbarsbasebashbaskbassbastbatebathbatsbaudbawdbawlbaysbeadbeakbeambeanbearbeatbeaubeckbedsbeefbeenbeepbeerbeesbeetbegsbellbeltbendbentbergberkbermbestbetabetsbevybeysbiasbibsbidebidsbierbiffbikebilebilkbillbindbinsbiosbirdbitebitsblabblagblahbledblewblipblobblocblogblotblowblueblurboarboasboatbobsbockbodebodsbodybogsboilbolaboldbolebollboltbombbondbonebongbonkbonyboobbookboomboonboorboosbootbopsborebornboshbossbothbotsboutbowlbowsboxyboysbozobradbraebragbranbrasbratbraybredbrewbriebrigbrimbrowbubobubsbuckbudsbuffbugsbulbbulkbullbumfbumpbumsbungbunkbunsbuntbuoyburgburlburnburpburrbursburybushbuskbussbustbusybutsbuttbuysbuzzbyesbyrebytecabscadscaffcagecakecalfcalkcallcalmcamecampcamscanecanscantcapecapocapscardcarecarpcarscartcasecashcaskcastcatscavecawscayscecacedecellcentchapcharchatchefchewchicchinchipchischitchocchopchowchubchugchumciaocinecitecitycladclamclanclapclawclayclefclewclipclitclodclogclopclotcloyclubcluecoalcoatcoaxcobscocacockcococodacodecodscoedcogscohocoifcoilcoincoircokecolacoldcolscoltcomacombcomeconeconkconsconycookcoolcooncoopcooscootcopecopscopycordcorecorkcormcorncoshcostcotecotscoupcovecowlcowscozycrabcragcramcrapcrawcredcrewcribcropcrowcrudcruxcubecubscudscuedcuescuffcullcultcumscuntcupscurbcurdcurecurlcurscurtcuspcusscutecutscyancystczardabsdacedadodadsdaftdagodagsdaisdaledamedamndampdamsdangdankdaredarkdarndartdashdatadatedaubdawndaysdazedeaddeafdealdeandeardebsdebtdeckdeeddeemdeepdeerdeftdefydelidelldemodensdentdenydervdeskdewydhowdialdibsdicedickdidodieddiesdietdigsdikedilldimedimsdinedingdinsdintdipsdiredirkdirtdiscdishdiskditzdivadivedobsdockdocsdododoerdoesdoffdogedogsdoledolldoltdomedonadonedongdonsdoomdoordopadopedorkdormdorydosedoshdossdostdotedothdotsdourdovedowndozedozydrabdragdramdratdrawdraydrewdripdropdrubdrugdrumdrysdualdubsduckductdudedudsduelduesduetduffdukedulldulydumbdumpdunedungdunkdunsduosdupeduskdustdutydyeddyerdyesdykeeachearlearnearseaseeasteasyeatseaveebbsechoecruecuseddyedgeedgyediteelseffsegadeggsegosekedekeselksellselmselseemfsemiremitemosemusendsenvyeonsepicerasergoergserrserstespyetasetcheuroeveneverevesevilewerewesexamexecexesexitexonexpoeyedeyesfacefactfadefadsfafffagsfailfainfairfakefallfamefangfansfarefarmfarofartfastfatefatsfaunfauxfavefawnfaysfazefearfeatfedsfeedfeelfeesfeetfellfeltfendfensfernfessfestfetafeudfiatfibsfieffifefigsfilefillfilmfilofindfinefinkfinsfirefirmfirsfishfistfitsfivefizzflabflagflakflanflapflatflawflaxflayfleafledfleeflewflexflipflitfloeflogflopflowflubfluefluxfoalfoamfobsfoesfogsfogyfoilfoldfolkfondfontfoodfoolfootfopsfordforeforkformfortfoulfourfowlfoxyfratfrayfreefretfrigfrogfromfuckfuelfullfumefumyfundfunkfurlfursfuryfusefussfutzfuzzgabsgadsgaffgagagagsgaingaitgalagalegallgalsgamegamyganggapegapsgarbgarsgashgaspgategavegawdgawkgawpgaysgazegeargeedgeekgeesgeldgelsgemsgenegensgentgermgetsghatgheegibegiftgigsgildgillgiltgimpginsgirdgirlgirogirtgistgitegitsgivegladglamgleeglenglibglobglopglowglueglumglutgnatgnawgnusgoadgoalgoatgobsgodsgoergoesgoldgolfgonegonggoodgoofgookgoongoopgoregorpgorygoshgothgoutgowngrabgradgramgrangraygrewgridgrimgringripgritgroggrowgrubguffgulfgullgulpgumsgunkgunsgurugushgustgutsguvsguysgymsgypsgyrogyvehackhafthagshailhairhajjhakehalehalfhallhalohalthamshandhanghankhardhareharkharmharpharthashhasphasthatehathhatshaulhavehawkhawshayshazehazyheadhealheaphearheatheckheedheelheftheirheldhellhelmhelphemehemphemshensherbherdhereherohershewshickhidehiedhieshighhikehillhilthimshindhinthipshirehisshitshivehiyahoaxhobohobshockhodshoedhoerhoeshogshokeholdholeholsholyhomehomohonehonkhonshoodhoofhookhoophoothopehopshorahornhosehosthotshourhovehowlhowshubshuedhueshuffhugehugshulahulkhullhumphumshunghunkhunthurlhurthushhuskhutshymnhypehypoiambibexibisicedicesickyiconideaidemidesidleidlyidoliffyileailiailksillsimamimpsinchinfoinksinkyinnsintoionsiotairisirksironisleismsitchitemjabsjackjadejagsjailjambjamsjapejarsjatojavajawsjaysjazzjeanjeepjeerjeezjelljerkjestjetsjibejibsjiffjigsjiltjinkjinnjinxjivejobsjockjoeyjogsjohnjoinjokejoltjoshjotsjowljoysjudojugsjumpjunkjuryjustjutejutskalekanakartkayokeelkeenkeepkegskelpkenokenskepikeptkeyskhankickkidskikekillkilnkilokiltkindkinekingkinkkipskisskitekithkitskiwikneeknewknitknobknotknowkohlkolakooklabslacelacklacyladeladsladylagslaidlainlairlakelamalamblamelamplamslandlanelanklapslardlarklashlasslastlatelathlatslaudlavalavelavslawnlawslayslazelazyleadleafleakleanleapleaslechleekleerleesleftlegsleislendlenslentlesslestletslevylewdliarlicelicklidolidsliedlieflienlieslieulifeliftlikeliloliltlilylimblimelimnlimolimplimylinelinklinolintlionlipsliralirelisplistliteliveloadloafloamloanlobelobslocilocklocolodeloftlogelogologslogyloinlolllonelonglookloomloonlooplooslootlopelopslordlorelornloselosslostlotsloudlourloutlovelowsluaulubeluckludolufflugelugslulllululumplunglurelurklushlustlutelynxlyremacemacsmademadsmagemagimagsmaidmailmaimmainmakemalemallmaltmamamamsmanemansmanymapsmaremarkmarlmarsmartmashmaskmassmastmatemathmatsmaulmawsmaximayomazemeadmealmeanmeatmeedmeekmeetmegamegsmeldmeltmemememomendmenumeowmeremesameshmessmetemethmewlmewsmicamicemickmicsmidimienmiffmikemildmilemilfmilkmillmilsmiltmimemindmineminiminkmintminxmiremirymissmistmitemittmkaymoanmoatmobsmockmodemodsmoilmoldmolemollmoltmomsmonkmonomoodmoonmoormoosmootmopemopsmoremornmoshmossmostmotemothmotsmouemovemowsmuchmuckmuffmugsmulemullmurkmusemushmuskmussmustmutemuttmynamythnaannabsnaffnagsnaifnailnamenapenapsnarcnarknarynavenavynaysneapnearneatneckneedneonnerdnestnetsnevinewsnewtnextnibsnicenickniffnighninenipsnitsnobsnodenodsnoelnoesnonenooknoonnopenormnosenoshnosynotenounnousnovanowtnubsnudenukenullnumbnunsnutsoafsoaksoarsoathoatsobeyobisobitoboeoddsodesodoroffsogleogreohmsoiksoilsoilyoinkokayokraoleoolesomenomitonceonesonlyontoonusonyxoohsoopsoozeoozyopalopedopenopesoptsopusoralorbsorcsoresorgyorzoouchoursoustoutsouzoovalovenoverovumowedowesowlsownsoxenpacepackpactpacypadspagepaidpailpainpairpalepallpalmpalspanepangpanspantpapapapspareparkparspartpasspastpatepathpatspavepawlpawnpawspayspeakpealpearpeaspeatpeckpecspeedpeekpeelpeenpeeppeerpeespegspekepelfpeltpenspentpeonpepsperkpermpertpervpesopestpetspewsphatphewphispicapickpicspiedpierpiespigspikepilepillpimppinepingpinkpinspintpipepipspisspitapithpitspityplanplaypleaplebplodplopplotplowployplugplumpluspockpodspoempoetpokepokypolepollpolopolspolypomppomspondponepongponypoofpoohpoolpooppoorpoospopepopsporeporkpornportposeposhpostposypotspoufpourpoutprampratpraypreppreyprigprimprodprofprompropprosprowpsispsstpubspucepuckpudspuffpugspukepulepullpulppumapumppunkpunspuntpunypupapupspurepurlpurrpushpussputsputtputzpwnspyrequadquayquidquinquipquitquizracerackracyradsraftragarageragsraidrailrainrakerampramsrandrangrankrantraperapsraptrarerashrasprateratsraveraysrazerazzreadrealreamreaprearredoredsreedreefreekreelrefsreinrelyremsrendrentrepsrestrevsrhearhosrialribsricerichrickrideridsriferiffriftrigsrilerillrimerimsrindringrinkriotriperipsriseriskriteriveroadroamroanroarroberobsrockroderodsroesroilrolerollromproodroofrookroomrootroperopyroserosyrotaroterotsroutrouxroverowsruberubsrubyruckruderuedruesruffrugsruinrulerumprumsrunerungrunsruntruserushruskrustrutssacksacssafesagasagesagosagssaidsailsakesalesaltsamesandsanesangsanksanssapssarisashsasssatesavesawssaysscabscadscamscanscarscatscowscudscumsealseamsearseasseatsecssectseedseekseemseenseepseerseesselfsellsemisendsenssentsereserfsetssettsewnsewssexyshadshagshahshamshayshedshesshewshimshinshipshitshivshodshoeshooshopshotshowshunshutsicksicssidesiftsighsignsilksillsilosiltsimssinesingsinksinssipssiresirssitesitssizeskewskidskimskinskipskisskitskuaslabslagslamslapslatslawslaysledslewslidslimslipslitslobsloeslogslopslotslowslueslugslumslurslutsmogsmugsmutsnagsnapsnipsnitsnobsnogsnotsnowsnubsnugsoaksoapsoarsobssocksodasodssofasoftsoilsoldsolesolosolssomesongsonssoonsootsopssoresortsotssouksoulsoupsoursoussownsowsspamspansparspasspatspayspecspedspewspicspinspitspivspotspryspudspunspurstabstagstarstaystemstepstetstewstirstopstowstubstudstunsubssuchsucksudssuedsuessuetsuitsulksumosumpsumssungsunksunssupssuresurfsussswabswagswamswanswapswatswayswigswimswizswotswumsynctabstacktacotacttadstagstailtaketalctaletalitalktalltametamptamstangtanktanstapetapstaretarntarotarptarstarttasktatstaustauttaxataxiteaktealteamtearteasteattedsteedteemteenteestelltemptendtenstenttermterntesttextthanthatthawtheethemthenthewtheythinthisthouthruthudthugthustickticstidetidytiedtiertiestifftiletilltilttimetinetingtinstinttinytipstiretitstizztoadtoedtoestofftofutogatogstoiltoketoldtoletolltombtometomstonetongtonstonytooktooltoottopitopstoretorntorstorttoshtosstotetotstourtouttowntowstoystradtramtraptraytreetrektreytrigtrimtriotriptrodtrottrowtroytruetrugtubatubetubstucktufttugstumstunatunetunsturdturfturntushtusktutstututwastwattweetwigtwintwittwostyketypetypotyrouglyulnaumpsundounisunituntouponureaurgeuricurnsuseduserusesvacsvainvalevampvanevansvapevarsvaryvasevastvatsvealveepveerveilveinvelaveldvendventverbveryvestvetovetsvialvibeviceviedviesviewvilevinevinoviolvisavisevitavivavoidvolevoltvotevowswackwadewadiwadswaftwagewagswaifwailwainwaitwakewalewalkwallwandwanewankwantwardwarewarmwarnwarpwarswartwarywashwaspwastwattwavewavywaxywaysweakwealweanwearwebswedsweedweekweenweepweerweesweftweirweldwellweltwendwenswentweptwerewestwetswhamwhatwheewhenwhetwhewwheywhimwhipwhirwhitwhizwhoawhomwhopwhupwhyswickwidewifewigswikiwildwilewillwiltwilywimpwindwinewingwinkwinowinswinywipewirewirywisewishwispwistwithwitswivewoadwoeswogswokewokswoldwolfwombwonkwontwoodwoofwoolwooswopswordworeworkwormwornwortwovewowswrapwrenwritwussyaksyamsyangyankyapsyardyarnyawlyawnyawsyeahyearyeasyeggyellyelpyensyepsyestyetiyewsyidsyipeyipsyobsyogayogiyokeyolkyoreyouryousyowlyuanyuckyuksyuleyupsyurtzanyzapszealzebuzedszerozestzetazinczinezingzipszitszonezoomzoos";
+const STARTS="acidaddsagesaidsaimsakinarmsasksatomauntawayaxesbabybackbagsbakeballbandbangbankbansbarebarkbarsbasebashbassbathbaudbeambeanbearbeatbedsbeefbeenbeerbellbeltbendbentbestbetabetsbiasbidsbillbindbirdbitebitsblewblobblowblueboatbobsbodybogsboilboldboltbondbonebookboombootborebornbossbothboutbowlboysbredbuckbugsbulbbulkbullbumpburnburybushbussbustbusybuysbytecagecakecallcalmcamecampcanscantcapscardcarecarscasecashcastcatscavecellcentchapcharchatchewchipcitecityclipclogclubcluecoalcoatcodecoincokecoldcomecopecopycorecorncostcowscozycrewcubecultcumscupscurecutecutsdaftdampdaredarkdashdatadatedawndaysdeafdealdeardebtdeckdeeddeemdeepdefydenydeskdialdicedieddiesdietdigsdinediredirtdiscdishdiskdivedoesdogsdoledonedonsdoomdosedotsdowndragdrawdrewdripdrumdualduckduffdulldulydumbdumpdustdutyearnearseaseeasteasyeatseggselseepicergoeyesfacefactfailfairfakefallfamefansfarefarmfastfatefearfeatfeedfeelfeesfeetfellfeltfilefillfilmfindfinefirefirmfishfitsfiveflagflatflawflewflipflowfoamfoldfolkfondfontfoodfootforkformfoulfourfreefrogfromfuelfullfumefundfusefussgaingameganggapsgaspgategavegeargenegetsgiftgirlgivegladglowgluegoalgoatgodsgoesgoldgolfgonegowngrabgraygrewgridgrimgripgrowgulfgutsguyshackhailhairhalfhallhalthandhanghardharmhashhatehatshavehazyheadheaphearheatheelheldhelpherdhereherohidehillhinthirehitsholdholeholyhomehopehornhosthourhugehunghunthurtideaitemjackjailjamsjestjobsjoinjokejumpjunkjuryjustkeenkeepkeptkeyskickkidskindkingkisskitskneeknewknowlabslackladylaidlainlakelamplandlanelarklastlatelawnlawslayslazyleadleafleakleanleapleftlegslendlenslentlesslestletsliedlieslifeliftlikelimblinelinklionlipslisplistliveloadloanlocklogologslonglordloselosslostlotsloudlovelucklumplunglurklustmademailmainmakemalemansmanymapsmarkmaskmassmatemazemealmeanmeatmeetmeltmendmenumeremessmicemildmilemilkmillmindminemintmissmistmoanmockmodemoldmolemoodmoonmoremostmovemuchmuckmugsmustmythnailnamenearneatneckneednestnetsnewsnextnicenickninenodenonenoonnormnosenotenounnullnumbnunsnutsoddsonesonlyonusopenoptsopusoursowesownspacepackpadspagepaidpainpairpalepantparkpartpasspastpathpayspeakpeerpenspickpigspilepillpinkpinspintpipepityplanplaypleaplugpluspoempoetpokepolepopeporkportposepostpraypullpulppunspuntpurepushputsputtquitquizracerackrageraidrailrainrangrankrantrarerashrateratsravereadrealrearrendrentrestricerichrideridsringriotripsriseriskroadrockroderolerollroomrootroperoseroutrowsruderuinrulerungrunsrushsacksafesagasaidsailsakesalesaltsamesandsanesangsanksavesaysscanscumsealseatsectseedseekseemseenseesselfsellsendsentsetsshedshipshoeshopshotshowshutsicksidesinesingsinksinssitesitssizeskinskipslagslidslimslipslotslowsmugsnagsnowsoapsocksoftsoilsoldsolesolosomesongsonssoonsoresortsoulsoupspanspedspinspitspotspurstarstaystemstepstirstopstunsuchsuedsuessuitsumssungsunksureswamswapswimswumtabstacktailtaketaletalktalltametanktapetasktaxiteamteartelltendtenstermtesttextthanthattheethemthentheythinthisthusticktidytiedtiestiletilltimetinstinytipstiretoadtoestoldtolltometonetonstooktopstoretorntosstourtowntoystraptraytreetrektriptruetubetuneturntwintypeunitvainvansvaryvastveinvendverbveryviceviewvilevotewadewagewaitwakewalkwallwantwardwarmwarnwarpwarswarywashwavewaysweakwearwedsweekwellwentwerewestwetswhatwhenwhimwhomwidewifewildwillwindwinewingwinswipewirewisewishwithwivewokewolfwontwoodwordworeworkwormwornwrapwrenyardyawnyearyourzerozonezoom";
+// Word lists: SCOWL by Kevin Atkinson (see wordlist-english on npm; free to use with credit).
+// VALID: every 4-letter word the game accepts. STARTS: common words that can reach POOP.
+const GOAL = "poop";
+const $ = id => document.getElementById(id);
+const words = s => s.match(/..../g);
+const valid = new Set(words(VALID));
+const load = (k, d) => { try { return { ...d, ...JSON.parse(localStorage.getItem(k) || "{}") }; } catch (e) { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const sfx = n => { try { window.SFX && SFX.play(n); } catch (e) {} };
+
+let settings = load("poople-settings", { diff: "normal", far: false, any: false });
+let stats = load("poople-stats", { played: 0, won: 0, perfect: 0, streak: 0, best: 0 });
+
+// How far every word is from POOP, by changing one letter at a time (a breadth-first search).
+function neighbors(w) {
+  const out = [];
+  for (let i = 0; i < 4; i++) for (let c = 97; c < 123; c++) {
+    const x = w.slice(0, i) + String.fromCharCode(c) + w.slice(i + 1);
+    if (x !== w && valid.has(x)) out.push(x);
+  }
+  return out;
+}
+const dist = new Map([[GOAL, 0]]);
+(function () {
+  let q = [GOAL];
+  while (q.length) { const n = []; for (const w of q) for (const x of neighbors(w)) if (!dist.has(x)) { dist.set(x, dist.get(w) + 1); n.push(x); } q = n; }
+})();
+// The next word on a shortest way to POOP (a random one when there are several).
+function nextStep(w) {
+  const d = dist.get(w);
+  if (d == null || d === 0) return null;
+  const opts = neighbors(w).filter(x => dist.get(x) === d - 1);
+  return opts[(Math.random() * opts.length) | 0];
+}
+function bestPath(w) { const p = [w]; while (p[p.length - 1] !== GOAL) { const n = nextStep(p[p.length - 1]); if (!n) return null; p.push(n); } return p; }
+
+const RANGES = { easy: [3, 3], normal: [4, 5], hard: [6, 9] };
+let recent = [];
+try { recent = JSON.parse(localStorage.getItem("poople-recent") || "[]"); } catch (e) {}
+function pickStart() {
+  const [lo, hi] = RANGES[settings.diff] || RANGES.normal;
+  let pool = words(STARTS).filter(w => { const d = dist.get(w); return d >= lo && d <= hi; });
+  const fresh = pool.filter(w => !recent.includes(w));
+  if (fresh.length) pool = fresh;
+  const w = pool[(Math.random() * pool.length) | 0];
+  recent = [w, ...recent].slice(0, 60);
+  try { localStorage.setItem("poople-recent", JSON.stringify(recent)); } catch (e) {}
+  return w;
+}
+
+// ---------- game state ----------
+let ladder = [], typed = "", over = false, hints = 0, hintPos = -1, hintWord = null, gaveUp = false, par = 0;
+
+function newGame(start) {
+  ladder = [start || pickStart()];
+  typed = ""; over = false; hints = 0; hintPos = -1; hintWord = null; gaveUp = false;
+  par = dist.get(ladder[0]) || 0;
+  closeModals();
+  render(true);
+}
+const cur = () => ladder[ladder.length - 1];
+const diffCount = (a, b) => { let n = 0; for (let i = 0; i < 4; i++) if (a[i] !== b[i]) n++; return n; };
+
+function render(scroll) {
+  $("steps").textContent = ladder.length - 1;
+  $("par").textContent = par;
+  $("undoBtn").disabled = over || ladder.length < 2;
+  $("hintBtn").disabled = over;
+  $("giveBtn").disabled = over;
+  const L = $("ladder"); L.innerHTML = "";
+  ladder.forEach((w, i) => {
+    const prev = ladder[i - 1];
+    const row = el("div", "row" + (over && !gaveUp && i === ladder.length - 1 ? " win" : ""));
+    if (i > 0) row.append(el("span", "num", String(i)));
+    for (let j = 0; j < 4; j++) {
+      let cls = "tile ";
+      if (i === 0) cls += w[j] === GOAL[j] ? "match" : "start";
+      else if (w[j] === GOAL[j]) cls += "match";
+      else if (prev && prev[j] !== w[j]) cls += "changed";
+      else cls += "done";
+      if (i === ladder.length - 1 && i > 0 && scroll === "flip") cls += " flip";
+      row.append(el("div", cls, w[j]));
+    }
+    if (i === 0) row.append(el("span", "tag", "start"));
+    else if (settings.far && i === ladder.length - 1 && !over) {
+      const d = dist.get(w);
+      row.append(el("span", "tag", d == null ? "dead end!" : d + " to go"));
+    }
+    L.append(row);
+  });
+  if (!over) {
+    const row = el("div", "row"); row.id = "inrow";
+    for (let j = 0; j < 4; j++) {
+      const t = el("div", "tile" + (typed[j] ? " filled" : "") + (j === hintPos ? " hintpos" : ""), typed[j] || "");
+      row.append(t);
+    }
+    L.append(row);
+    L.append(el("div", "dots", "⋮"));
+    const g = el("div", "row goalrow");
+    for (let j = 0; j < 4; j++) g.append(el("div", "tile goal", GOAL[j]));
+    g.append(el("span", "tag", "goal"));
+    L.append(g);
+  }
+  if (scroll) { requestAnimationFrame(() => { const r = $("inrow") || L.lastChild; r && r.scrollIntoView({ block: "nearest" }); }); }
+}
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+function toast(msg, ms = 1400) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), ms);
+}
+function shake(msg) {
+  toast(msg); sfx("hit");
+  const r = $("inrow"); if (!r) return;
+  r.classList.remove("shake"); void r.offsetWidth; r.classList.add("shake");
+}
+
+function press(k) {
+  if (over) { if (k === "enter") newGame(); return; }
+  if (document.querySelector(".modal.show")) return;
+  if (k === "enter") return submit();
+  if (k === "back") { typed = typed.slice(0, -1); return render(); }
+  if (/^[a-z]$/.test(k) && typed.length < 4) {
+    typed += k; sfx("move"); render();
+  }
+}
+
+function submit() {
+  const w = typed, prev = cur();
+  if (w.length < 4) return shake("Not enough letters");
+  if (w === prev) return shake("Change one letter");
+  const d = diffCount(w, prev);
+  if (d > 1) return shake("Only change one letter at a time");
+  if (!settings.any && !valid.has(w) && w !== GOAL) return shake("Not a word");
+  if (ladder.includes(w)) return shake("You already used " + w.toUpperCase());
+  ladder.push(w); typed = ""; hintPos = -1; hintWord = null;
+  if (w === GOAL) return win();
+  sfx("flip");
+  render("flip");
+}
+
+function win() {
+  over = true;
+  const steps = ladder.length - 1;
+  stats.played++; stats.won++; stats.streak++; stats.best = Math.max(stats.best, stats.streak);
+  if (steps <= par && hints === 0) stats.perfect++;
+  save("poople-stats", stats);
+  render("flip");
+  sfx(steps <= par ? "win" : "level");
+  setTimeout(() => showEnd(), 900);
+}
+
+function giveUp() {
+  if (over) return;
+  over = true; gaveUp = true;
+  stats.played++; stats.streak = 0; save("poople-stats", stats);
+  sfx("die");
+  render();
+  showEnd();
+}
+
+function showEnd() {
+  const steps = ladder.length - 1;
+  const best = bestPath(gaveUp ? cur() : ladder[0]);
+  let title, big, line;
+  if (gaveUp) {
+    title = "So close!"; big = "🧻";
+    line = best ? `From <b>${cur().toUpperCase()}</b> you could have gone:` : `There's no way to POOP from <b>${cur().toUpperCase()}</b>. Try undo next time!`;
+    $("myPath").innerHTML = ""; if (best) best.forEach(w => $("myPath").append(el("span", "", w)));
+    $("bestPath").innerHTML = "";
+  } else {
+    const under = steps < par, perfect = steps === par;
+    title = under ? "Under par?!" : perfect && !hints ? "Perfect poop!" : perfect ? "Made it in par!" : steps - par <= 2 ? "You made POOP!" : "Finally, POOP!";
+    big = perfect || under ? "💩✨" : "💩";
+    line = `<b>${steps}</b> step${steps === 1 ? "" : "s"} · par <b>${par}</b>` + (hints ? ` · ${hints} hint${hints === 1 ? "" : "s"}` : "");
+    $("myPath").innerHTML = ""; ladder.forEach(w => $("myPath").append(el("span", "", w)));
+    $("bestPath").innerHTML = "";
+    if (steps > par && best) { $("bestPath").append(el("span", "", "Shortest:")); best.forEach(w => $("bestPath").append(el("span", "", w))); $("bestPath").firstChild.style.letterSpacing = "0"; }
+  }
+  $("endTitle").textContent = title;
+  $("result").innerHTML = `<big>${big}</big>${line}`;
+  fillStats($("stats"));
+  $("endModal").classList.add("show");
+}
+
+function fillStats(box) {
+  box.innerHTML = "";
+  const pct = stats.played ? Math.round(stats.won / stats.played * 100) : 0;
+  for (const [n, l] of [[stats.played, "Played"], [pct, "Win %"], [stats.perfect, "Perfect"], [stats.streak, "Streak"]]) {
+    const d = el("div"); d.append(el("b", "", String(n)), el("span", "", l)); box.append(d);
+  }
+}
+
+function undo() {
+  if (over || ladder.length < 2) return;
+  ladder.pop(); typed = ""; hintPos = -1; hintWord = null; sfx("slide"); render(true);
+}
+
+function hint() {
+  if (over) return;
+  const w = cur();
+  if (!dist.has(w) && !settings.any) return toast("No way to POOP from here. Undo!", 2000);
+  if (!dist.has(w)) return toast("That made-up word is a dead end. Undo!", 2000);
+  if (!hintWord) hintWord = nextStep(w);
+  const pos = [0, 1, 2, 3].find(i => hintWord[i] !== w[i]);
+  hints++;
+  if (hintPos !== pos) {
+    hintPos = pos; typed = "";
+    toast(`Change the ${["1st", "2nd", "3rd", "4th"][pos]} letter`, 1800);
+  } else {
+    typed = hintWord;
+    toast("Try " + hintWord.toUpperCase(), 1800);
+  }
+  sfx("point");
+  render(true);
+}
+
+// ---------- keyboard ----------
+const ROWS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
+(function () {
+  const kb = $("kb");
+  ROWS.forEach((r, i) => {
+    const row = el("div", "krow");
+    if (i === 1) row.append(el("div", "spacer"));
+    if (i === 2) { const b = el("button", "key wide", "Enter"); b.dataset.k = "enter"; row.append(b); }
+    for (const c of r) { const b = el("button", "key" + ("pop".includes(c) ? " goal" : ""), c); b.dataset.k = c; row.append(b); }
+    if (i === 2) { const b = el("button", "key wide", "⌫"); b.dataset.k = "back"; b.title = "Backspace"; row.append(b); }
+    if (i === 1) row.append(el("div", "spacer"));
+    kb.append(row);
+  });
+  kb.addEventListener("click", e => { const b = e.target.closest("[data-k]"); if (b) { press(b.dataset.k); b.blur(); } });
+})();
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === "Escape") return closeModals();
+  if (document.querySelector(".modal.show")) { if (e.key === "Enter" && $("endModal").classList.contains("show")) { e.preventDefault(); newGame(); } return; }
+  const k = e.key === "Enter" ? "enter" : e.key === "Backspace" ? "back" : e.key.toLowerCase();
+  if (k === "enter" || k === "back" || /^[a-z]$/.test(k)) { e.preventDefault(); press(k); }
+});
+
+// ---------- modals and settings ----------
+function closeModals() { document.querySelectorAll(".modal.show").forEach(m => m.classList.remove("show")); }
+document.querySelectorAll(".modal").forEach(m => m.addEventListener("click", e => { if (e.target === m || e.target.closest("[data-close]")) m.classList.remove("show"); }));
+$("helpBtn").onclick = () => $("helpModal").classList.add("show");
+$("setBtn").onclick = () => { syncSettings(); $("setModal").classList.add("show"); };
+$("statBtn").onclick = () => { fillStats($("stats2")); $("statModal").classList.add("show"); };
+$("newBtn").onclick = () => { if (!over && ladder.length > 1) { stats.streak = 0; save("poople-stats", stats); } newGame(); };
+$("againBtn").onclick = () => newGame();
+$("undoBtn").onclick = undo;
+$("hintBtn").onclick = hint;
+$("giveBtn").onclick = giveUp;
+$("resetBtn").onclick = () => { stats = { played: 0, won: 0, perfect: 0, streak: 0, best: 0 }; save("poople-stats", stats); fillStats($("stats2")); toast("Stats cleared"); };
+function syncSettings() {
+  $("farT").setAttribute("aria-pressed", settings.far);
+  $("anyT").setAttribute("aria-pressed", settings.any);
+  $("diffSeg").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.d === settings.diff));
+}
+$("farT").onclick = () => { settings.far = !settings.far; save("poople-settings", settings); syncSettings(); render(); };
+$("anyT").onclick = () => { settings.any = !settings.any; save("poople-settings", settings); syncSettings(); };
+$("diffSeg").onclick = e => {
+  const b = e.target.closest("button"); if (!b || b.dataset.d === settings.diff) return;
+  settings.diff = b.dataset.d; save("poople-settings", settings); syncSettings();
+  if (ladder.length < 2 || over) { newGame(); $("setModal").classList.add("show"); toast("New " + b.textContent.toLowerCase() + " word"); }
+  else toast("Next word will be " + b.textContent.toLowerCase());
+};
+
+newGame();
+try { if (!localStorage.getItem("poople-seen-help")) { $("helpModal").classList.add("show"); localStorage.setItem("poople-seen-help", "1"); } } catch (e) {}
+</script>
+</body>
+</html>
