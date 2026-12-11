@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en-us">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, user-scalable=no">
+    <title>DFAC</title>
+    <style>
+      html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: black; }
+      .game { position: fixed; left: 0; top: 0; width: 100%; height: 100%; display: block; border: 0; outline: none; background: black; }
+      .loading { position: fixed; left: 50%; top: 50%; width: 40%; max-width: 400px; height: 10px; transform: translate(-50%, -50%); border: 2px solid white; pointer-events: none; }
+      .loading div { width: 0; height: 100%; background: white; }
+      .message { position: fixed; left: 0; top: 0; width: 100%; font-family: sans-serif; text-align: center; }
+      .message div { padding: 10px; color: black; background: yellow; }
+      .message div.error { color: white; background: red; }
+    </style>
+  </head>
+  <body>
+    <canvas id="unity-canvas" class="game" tabindex="-1"></canvas>
+    <div id="loading" class="loading"><div id="progress"></div></div>
+    <div id="message" class="message"></div>
+    <script>
+      var canvas = document.getElementById("unity-canvas");
+      var loading = document.getElementById("loading");
+      var progressBar = document.getElementById("progress");
+      var message = document.getElementById("message");
+
+      // Right click is used by the game, so don't open the browser's menu.
+      canvas.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+      canvas.addEventListener("mousedown", function () { window.focus(); canvas.focus(); });
+
+      // Errors stay on screen. Warnings go away after 5 seconds.
+      function showMessage(text, type) {
+        var div = document.createElement("div");
+        div.textContent = text;
+        if (type == "error") div.className = "error";
+        else setTimeout(function () { message.removeChild(div); }, 5000);
+        message.appendChild(div);
+      }
+
+      var config = {
+        dataUrl: "Build/DFAC Build.data.unityweb",
+        frameworkUrl: "Build/DFAC Build.framework.js.unityweb",
+        codeUrl: "Build/DFAC Build.wasm.unityweb",
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: "Moldy Games",
+        productName: "DFAC",
+        productVersion: "1.1.5",
+        showBanner: showMessage,
+      };
+
+      var script = document.createElement("script");
+      script.src = "Build/DFAC Build.loader.js";
+      script.onload = function () {
+        createUnityInstance(canvas, config, function (progress) {
+          progressBar.style.width = 100 * progress + "%";
+        }).then(function () {
+          loading.style.display = "none";
+          canvas.focus();
+        }).catch(function (error) {
+          loading.style.display = "none";
+          showMessage(String(error), "error");
+        });
+      };
+      script.onerror = function () {
+        loading.style.display = "none";
+        showMessage("The game files could not be loaded.", "error");
+      };
+      document.body.appendChild(script);
+    </script>
+  </body>
+</html>

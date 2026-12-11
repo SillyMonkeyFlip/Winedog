@@ -128,6 +128,14 @@
                       "folder":  "Baldis Basics + Mods"
                   },
                   {
+                      "name":  "Baldi\u0027s Basics Plus",
+                      "path":  "Baldis Basics + Mods/BB+ Build",
+                      "icon":  "cover.png",
+                      "iconAuto":  false,
+                      "special":  true,
+                      "folder":  "Baldis Basics + Mods"
+                  },
+                  {
                       "name":  "Baldis Basics The Ultra Decompile",
                       "path":  "Baldis Basics + Mods/Baldis Basics The Ultra Decompile",
                       "icon":  "513238-bp6qspst-v4.png",
@@ -161,14 +169,6 @@
                       "icon":  "thumb.jpg",
                       "iconAuto":  true,
                       "folder":  ".Io"
-                  },
-                  {
-                      "name":  "Baldi\u0027s Basics Plus",
-                      "path":  "Baldis Basics + Mods/BB+ Build",
-                      "icon":  "cover.png",
-                      "iconAuto":  false,
-                      "special":  true,
-                      "folder":  "Baldis Basics + Mods"
                   },
                   {
                       "name":  "Bloxorz",
@@ -265,6 +265,13 @@
                       "icon":  "images(3).png",
                       "iconAuto":  true,
                       "folder":  "Nintendo or Sega"
+                  },
+                  {
+                      "name":  "Dave\u0027s FUN Algebra Class Remastered",
+                      "path":  "Baldis Basics + Mods/DFAC Build",
+                      "icon":  "cover.png",
+                      "iconAuto":  false,
+                      "folder":  "Baldis Basics + Mods"
                   },
                   {
                       "name":  "DDLC",
