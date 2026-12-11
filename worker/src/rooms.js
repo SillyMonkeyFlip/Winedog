@@ -4,7 +4,7 @@
 //   grapevine  Grapevine: write a prompt, the next person draws it, the next describes the drawing...
 //   sniff      Sniff It Out: one person draws a secret word, everyone else guesses in the chat
 //   race       Zoomies (Games tab): typing race, everyone types the same passage
-//   wordle     Wordle Vs (Games tab, Wordle Unlimited): 1v1, same random word or pick a word for each other
+//   wordle     Wordle Vs (Games tab, Wordle Unlimited): up to 8 players, same random word or pick a word for each other
 //
 //   POST /api/rooms        { kind }   makes a room, answers { code }
 //   GET  /api/rooms/ws?code=ABCDE&t=<sign-in key>   WebSocket into the room
@@ -17,6 +17,7 @@ import { WORDLE_ANSWERS } from './wordle-words.js';
 const KINDS = ['canvas', 'grapevine', 'sniff', 'race', 'wordle'];
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const MAX_PLAYERS = 16;
+const WORDLE_MAX = 8;            // Wordle Vs: players in one room
 const WORDLE_BACK_SEC = 60;       // Wordle Vs: how long someone who dropped out mid-game has to come back
 const MAX_POINTS = 400_000;       // shared canvas: total stroke points before the board is full
 const MAX_IMAGE = 600_000;        // grapevine drawing (data: URL characters)
@@ -82,7 +83,7 @@ export class Room {
     this.chat = [];
     this.strokes = [];           // { id, by, c, s, e, p: [x,y,...], done }
     this.points = 0;
-    this.game = { phase: 'lobby', opts: kind === 'grapevine' ? { drawSec: 90, writeSec: 45 } : kind === 'race' ? { len: 'medium' } : kind === 'wordle' ? { mode: 'same' } : { rounds: 3, drawSec: 80 } };
+    this.game = { phase: 'lobby', opts: kind === 'grapevine' ? { drawSec: 90, writeSec: 45 } : kind === 'race' ? { len: 'medium' } : kind === 'wordle' ? { mode: 'same', free: false } : { rounds: 3, drawSec: 80 } };
     this.colorN = 0;
     this.clearTimers();
   }
@@ -122,9 +123,10 @@ export class Room {
   join(ws, user) {
     let p = this.players.get(user.id);
     if (!p) {
-      const most = this.kind === 'wordle' ? 2 : MAX_PLAYERS;
-      if ((this.kind === 'wordle' ? this.players.size : this.onlineCount()) >= most) {
-        send(ws, { t: 'error', fatal: true, msg: this.kind === 'wordle' ? 'This Wordle Vs room already has 2 players.' : `This room is full (${MAX_PLAYERS} people).` });
+      const most = this.kind === 'wordle' ? WORDLE_MAX : MAX_PLAYERS;
+      const wdBusy = this.kind === 'wordle' && this.game.phase !== 'lobby' && this.game.phase !== 'done';
+      if (wdBusy || (this.kind === 'wordle' ? this.players.size : this.onlineCount()) >= most) {
+        send(ws, { t: 'error', fatal: true, msg: wdBusy ? 'This Wordle Vs game has already started. Join when it\u2019s over.' : `This room is full (${most} people).` });
         ws.close(4003, 'Full');
         return;
       }
@@ -229,14 +231,14 @@ export class Room {
       case 'sb': case 'sp': case 'se': case 'undo': case 'clear':
         return this.onStroke(ws, p, msg);
       case 'start':
-        if (this.kind === 'wordle') return this.wdStart(p, msg.opts || {});
         if (p.id !== this.host) return;
+        if (this.kind === 'wordle') return this.wdStart(p, msg.opts || {});
         if (this.kind === 'grapevine') return this.gvStart(msg.opts || {});
         if (this.kind === 'sniff') return this.snStart(msg.opts || {});
         if (this.kind === 'race') return this.raceStart(msg.opts || {});
         return;
       case 'lobby':
-        if ((p.id !== this.host && this.kind !== 'wordle') || this.kind === 'canvas') return;
+        if (p.id !== this.host || this.kind === 'canvas') return;
         return this.toLobby();
       case 'submit':
         if (this.kind === 'grapevine') this.gvSubmit(p, msg);
@@ -257,8 +259,7 @@ export class Room {
         if (this.kind === 'wordle') this.wdGuess(ws, p, msg.w);
         return;
       case 'opts':
-        // Wordle Vs is just two people, so either of them can change the mode.
-        if ((p.id !== this.host && this.kind !== 'wordle') || g.phase !== 'lobby') return;
+        if (p.id !== this.host || g.phase !== 'lobby') return;
         g.opts = cleanOpts(this.kind, msg.opts || {});
         this.sendGame();
         return;
@@ -727,65 +728,80 @@ export class Room {
     return v;
   }
 
-  // ------------------------------------------------------------------ Wordle Vs (1v1)
-  // mode 'same': both get the same random word, first to solve it wins.
-  // mode 'pick': each player picks a word for the other. Fewest guesses wins; a tie goes to whoever
-  //              solved it faster. The page checks words against its dictionary; the server keeps the
-  //              answers and scores every guess, so nobody can peek at the word.
+  // ------------------------------------------------------------------ Wordle Vs (2 to 8 players)
+  // mode 'same': everyone gets the same random word, first to solve it wins.
+  // mode 'pick': everyone picks a word, and each player guesses the word of the next player in a
+  //              shuffled circle. Fewest guesses wins; a tie goes to whoever solved it faster.
+  //              With opts.free the words can be made up and 3 to 8 letters long (no dictionary).
+  // The page checks guesses against its dictionary (unless free); the server keeps the answers and
+  // scores every guess, so nobody can peek at a word.
 
   wdStart(p, opts) {
     const g = this.game;
     if (g.phase !== 'lobby' && g.phase !== 'done') return;
     for (const [id, x] of this.players) if (!x.socks.size) this.players.delete(id);
-    const order = [...this.players.values()].map((x) => x.id);
-    if (order.length < 2) return this.sys('Wordle Vs needs 2 players. Send your friend the room code!', [p.id]);
+    const order = shuffle([...this.players.values()].map((x) => x.id));
+    if (order.length < 2) return this.sys('Wordle Vs needs at least 2 players. Send your friends the room code!', [p.id]);
     const o = cleanOpts('wordle', { ...g.opts, ...opts });
     this.clearTimers();
-    this.game = { phase: o.mode === 'pick' ? 'pick' : 'play', opts: o, order, picks: {}, words: {}, start: 0,
+    this.game = { phase: o.mode === 'pick' ? 'pick' : 'play', opts: o, order, picks: {}, words: {}, from: {}, start: 0, gone: {},
       boards: Object.fromEntries(order.map((id) => [id, { g: [], r: [], solved: 0, t: 0 }])) };
     if (o.mode === 'same') {
       const n = WORDLE_ANSWERS.length / 5;
       const w = WORDLE_ANSWERS.substr(((Math.random() * n) | 0) * 5, 5);
       for (const id of order) this.game.words[id] = w;
       this.game.start = Date.now();
-      this.sys('Go! Same word for both of you. First to get it wins.');
+      this.sys('Go! Same word for everyone. First to get it wins.');
     } else {
-      this.sys('Pick a word for your opponent to guess.');
+      this.sys(o.free ? 'Pick a word for the next player. Made-up words are fine, 3 to 8 letters.' : 'Pick a word for the next player to guess.');
     }
     this.sendPlayers();
     this.sendGame();
   }
 
+  // Who guesses the word you pick: the next player in the circle.
+  wdTarget(g, id) { const i = g.order.indexOf(id); return g.order[(i + 1) % g.order.length]; }
+
   wdPick(p, w) {
     const g = this.game;
     if (g.phase !== 'pick' || !g.order.includes(p.id) || g.picks[p.id]) return;
     w = String(w || '').toLowerCase();
-    if (!/^[a-z]{5}$/.test(w)) return;
+    if (!(g.opts.free ? /^[a-z]{3,8}$/ : /^[a-z]{5}$/).test(w)) return;
     g.picks[p.id] = w;
-    const [a, b] = g.order;
-    if (g.picks[a] && g.picks[b]) {
-      g.words[a] = g.picks[b];
-      g.words[b] = g.picks[a];
-      g.phase = 'play';
-      g.start = Date.now();
-      this.sys('Both words are in. Go!');
-    } else {
-      this.sys(`${p.name} picked a word.`);
-    }
+    this.sys(`${p.name} picked a word.`);
+    this.wdPickCheck();
     this.sendGame();
+  }
+
+  // Everyone still here has picked: hand the words out and go.
+  wdPickCheck() {
+    const g = this.game;
+    if (g.phase !== 'pick') return;
+    if (!g.order.every((id) => g.picks[id] || g.gone[id])) return;
+    // Anyone who left without picking is dropped from the circle.
+    g.order = g.order.filter((id) => g.picks[id]);
+    if (g.order.length < 2) return this.wdEnd(g.order[0] || 0, 'left');
+    for (const id of g.order) {
+      const to = this.wdTarget(g, id);
+      g.words[to] = g.picks[id];
+      g.from[to] = id;
+    }
+    g.phase = 'play';
+    g.start = Date.now();
+    this.sys('All the words are in. Go!');
   }
 
   wdGuess(ws, p, w) {
     const g = this.game;
     if (g.phase !== 'play') return;
-    const me = g.boards[p.id];
-    if (!me || me.solved || me.g.length >= 6) return;
+    const me = g.boards[p.id], ans = g.words[p.id];
+    if (!me || !ans || me.solved || me.g.length >= 6 || g.gone[p.id]) return;
     w = String(w || '').toLowerCase();
-    if (!/^[a-z]{5}$/.test(w)) return;
-    const r = wordleScore(w, g.words[p.id]);
+    if (!/^[a-z]+$/.test(w) || w.length !== ans.length) return;
+    const r = wordleScore(w, ans);
     me.g.push(w);
     me.r.push(r);
-    if (w === g.words[p.id]) { me.solved = me.g.length; me.t = Date.now() - g.start; }
+    if (w === ans) { me.solved = me.g.length; me.t = Date.now() - g.start; }
     send(ws, { t: 'wg', i: me.g.length - 1, w, r });
     this.wdCheck();
     if (this.game === g && g.phase === 'play') this.sendGame();
@@ -794,23 +810,18 @@ export class Room {
   wdCheck() {
     const g = this.game;
     if (g.phase !== 'play') return;
-    const [a, b] = g.order.map((id) => ({ id, ...g.boards[id] }));
-    const over = (x) => x.solved || x.g.length >= 6;
+    const all = g.order.map((id) => ({ id, ...g.boards[id], out: !!g.gone[id] }));
+    const over = (x) => x.out || x.solved || x.g.length >= 6;
+    const solvers = all.filter((x) => x.solved);
     if (g.opts.mode === 'same') {
-      const solvers = [a, b].filter((x) => x.solved).sort((x, y) => x.t - y.t);
-      if (solvers.length) return this.wdEnd(solvers[0].id, 'solved');
-      if (over(a) && over(b)) return this.wdEnd(0, 'nobody');
+      if (solvers.length) return this.wdEnd(solvers.sort((x, y) => x.t - y.t)[0].id, 'solved');
+    } else if (solvers.length) {
+      // Fewest guesses wins. Someone still playing can only win by solving in fewer than the best.
+      const best = solvers.sort((x, y) => x.solved - y.solved || x.t - y.t)[0];
+      if (all.every((x) => over(x) || x.g.length >= best.solved - 1)) return this.wdEnd(best.id, 'fewer');
       return;
     }
-    // Pick mode: fewest guesses wins, a tie goes to the faster one.
-    for (const [x, y] of [[a, b], [b, a]]) {
-      // y can only still win by solving in fewer guesses than x did.
-      if (x.solved && !y.solved && (y.g.length >= x.solved - 1 || over(y))) return this.wdEnd(x.id, 'fewer');
-    }
-    if (!(over(a) && over(b))) return;
-    if (!a.solved && !b.solved) return this.wdEnd(0, 'nobody');
-    const best = [a, b].filter((x) => x.solved).sort((x, y) => x.solved - y.solved || x.t - y.t)[0];
-    this.wdEnd(best.id, 'fewer');
+    if (all.every(over)) this.wdEnd(0, 'nobody');
   }
 
   wdEnd(winner, why) {
@@ -821,44 +832,50 @@ export class Room {
     g.why = why;
     const w = this.players.get(winner);
     if (w) w.score++;
-    if (why === 'left') this.sys(`${w ? w.name : 'Someone'} wins: the other player left.`);
+    if (why === 'left') this.sys(`${w ? w.name : 'Someone'} wins: everyone else left.`);
     else if (w) this.sys(`🏆 ${w.name} wins!`);
     else this.sys('Nobody got it. It’s a draw.');
     this.sendPlayers();
     this.sendGame();
   }
 
-  // Someone dropped out mid-game: give them a minute to come back before the other player wins.
+  // Someone dropped out mid-game: give them a minute to come back, then count them out.
   wdLeft(p) {
     const g = this.game;
     if ((g.phase !== 'pick' && g.phase !== 'play') || !g.order.includes(p.id)) return;
     this.sys(`${p.name} dropped out. They have ${WORDLE_BACK_SEC} seconds to come back.`);
-    clearTimeout(this.timer);
-    this.timer = setTimeout(() => {
-      const gg = this.game;
-      if (gg !== g || (g.phase !== 'pick' && g.phase !== 'play')) return;
-      const gone = g.order.filter((id) => !this.players.get(id)?.socks.size);
-      if (gone.length === 1) this.wdEnd(g.order.find((id) => id !== gone[0]), 'left');
+    clearTimeout(p.wdT);
+    p.wdT = setTimeout(() => {
+      if (this.game !== g || (g.phase !== 'pick' && g.phase !== 'play') || p.socks.size) return;
+      g.gone[p.id] = true;
+      this.sys(`${p.name} is out.`);
+      const left = g.order.filter((id) => !g.gone[id]);
+      if (left.length < 2) return this.wdEnd(left[0] || 0, 'left');
+      if (g.phase === 'pick') this.wdPickCheck();
+      else this.wdCheck();
+      this.sendGame();
     }, WORDLE_BACK_SEC * 1000);
   }
 
-  wdBack(p) {
-    const g = this.game;
-    if ((g.phase !== 'pick' && g.phase !== 'play') || !g.order.includes(p.id) || !this.timer) return;
-    if (g.order.every((id) => id === p.id || this.players.get(id)?.socks.size)) this.clearTimers();
-  }
+  wdBack(p) { clearTimeout(p.wdT); p.wdT = 0; }
 
   wdView(pid) {
     const g = this.game;
     const v = { phase: g.phase, opts: g.opts };
     if (g.phase === 'lobby') return v;
     const done = g.phase === 'done';
-    const opp = g.order.find((id) => id !== pid);
-    const mine = g.boards[pid], theirs = opp ? g.boards[opp] : null;
-    Object.assign(v, { order: g.order, start: g.start, picked: Object.keys(g.picks).map(Number), winner: g.winner || 0, why: g.why || '' });
-    if (mine) v.me = { g: mine.g, r: mine.r, solved: mine.solved, t: mine.t, picked: g.picks[pid] || '' };
-    // Your opponent's colors are shown live; their letters only once the game is over.
-    if (theirs) v.opp = { id: opp, r: theirs.r, g: done ? theirs.g : [], solved: theirs.solved, t: theirs.t };
+    Object.assign(v, { order: g.order, start: g.start, picked: Object.keys(g.picks).map(Number), gone: Object.keys(g.gone).map(Number),
+      winner: g.winner || 0, why: g.why || '' });
+    const mine = g.boards[pid];
+    if (mine) {
+      v.me = { g: mine.g, r: mine.r, solved: mine.solved, t: mine.t, picked: g.picks[pid] || '', len: g.words[pid] ? g.words[pid].length : 5,
+        pickFor: g.order.includes(pid) && g.opts.mode === 'pick' ? this.wdTarget(g, pid) : 0, from: g.from[pid] || 0 };
+    }
+    // Everyone else's colors are shown live; their letters only once the game is over.
+    v.opps = g.order.filter((id) => id !== pid).map((id) => {
+      const b = g.boards[id];
+      return { id, r: b.r, g: done ? b.g : [], solved: b.solved, t: b.t, len: g.words[id] ? g.words[id].length : 5, from: g.from[id] || 0 };
+    });
     if (done) v.words = g.words;
     return v;
   }
@@ -899,14 +916,14 @@ function pickFrom(v, list, def) { v = Number(v); return list.includes(v) ? v : d
 function cleanOpts(kind, o) {
   if (kind === 'grapevine') return { drawSec: pickFrom(o.drawSec, [60, 90, 120, 180], 90), writeSec: pickFrom(o.writeSec, [30, 45, 60, 90], 45) };
   if (kind === 'race') return { len: RACE_LEN[o.len] ? o.len : 'medium' };
-  if (kind === 'wordle') return { mode: o.mode === 'pick' ? 'pick' : 'same' };
+  if (kind === 'wordle') return { mode: o.mode === 'pick' ? 'pick' : 'same', free: o.free === true };
   return { rounds: pickFrom(o.rounds, [1, 2, 3, 4, 5], 3), drawSec: pickFrom(o.drawSec, [60, 80, 100, 120], 80) };
 }
 // Same scoring as the Wordle page: 'c' right spot, 'p' in the word, 'a' not in it (repeats counted).
 function wordleScore(guess, ans) {
-  const res = Array(5).fill('a'), left = {};
-  for (let i = 0; i < 5; i++) { if (guess[i] === ans[i]) res[i] = 'c'; else left[ans[i]] = (left[ans[i]] || 0) + 1; }
-  for (let i = 0; i < 5; i++) if (res[i] !== 'c' && left[guess[i]]) { res[i] = 'p'; left[guess[i]]--; }
+  const n = ans.length, res = Array(n).fill('a'), left = {};
+  for (let i = 0; i < n; i++) { if (guess[i] === ans[i]) res[i] = 'c'; else left[ans[i]] = (left[ans[i]] || 0) + 1; }
+  for (let i = 0; i < n; i++) if (res[i] !== 'c' && left[guess[i]]) { res[i] = 'p'; left[guess[i]]--; }
   return res.join('');
 }
 function shuffle(a) {
