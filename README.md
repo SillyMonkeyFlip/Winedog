@@ -304,22 +304,27 @@ a small call window, the chat box and the radio bar. The page is `assets/dogchat
 ## VR mode (only on VR headsets)
 
 Open WineDog in the browser on a VR headset (Meta Quest, Pico, or a computer with a VR headset set up) and a **VR**
-tab shows up next to Games. On a phone or a normal computer it stays hidden.
+button shows in the side rail, under Games. On a phone or a normal computer it stays hidden.
 
-- **VR games:** real WebXR games. To add one, put it in `Games` like any other game, add an empty file named `vr.txt`
-  to its folder (or tick **VR** for it in the WineDog Panel), and run **Update Games.bat**. VR games get a VR badge,
-  show in the VR tab, and on a headset they open on their own page so their **Enter VR** button works.
-  `Games/Bubble Pop VR` is a small one to try it with.
-- **Big screen:** pick any normal game in the VR tab (or press the headset button in the game player) and press
-  **Enter VR**. The game shows on a giant screen. Point a controller or your hand at it and pull the trigger (or pinch)
-  to click. Left stick is W A S D, right stick is the arrow keys, A is Space, B is Enter, X is Z, Y is X, grips are Shift.
-  The panel by your hands makes the screen bigger, smaller, closer or farther, restarts the game, and leaves VR.
-  Tick **See my room** for passthrough. Only the game's canvas goes on the screen, so games made of page buttons
-  (some word and card games) don't show there.
-- **Trying it without a headset:** open `/1/?vr=1` to show the tab anyway, and `/1/?vr=0` to go back to automatic.
+Pressing it opens **WineDog VR Home**, set up like a VR dashboard:
 
-The code is `assets/vr.js` (the tab and the big screen) and `assets/game-hook.js` (keeps a big screen game running while
-the headset is in VR). The 3D side uses three.js from cdn.jsdelivr.net.
+- **Library:** every game, with All, Favorites, Recent and VR games tabs and a search box. Point and pull the trigger
+  (or pinch) to pick. Flick a stick to turn pages.
+- **Giant screen:** a normal game plays on a huge screen in front of you. The laser is the mouse. Left stick is
+  W A S D, right stick is the arrow keys, A is Space, B is Enter, X is Z, Y is X, grips are Shift.
+  **Now Playing** on the dashboard has Resume, Restart, Close game, and screen size and distance.
+  Only the game's canvas goes on the screen, so games made of page buttons (some word and card games) don't show there.
+- **Bottom bar:** Library, Now Playing, Keyboard, Exit VR and a clock. Press a thumbstick in to open or close the dashboard
+  while you play, or point at the Dashboard button under the screen.
+- **VR keyboard:** types into the game (including its text boxes) or into the library search.
+- **VR games:** real WebXR games. Put an empty file named `vr.txt` in the game's folder (or tick **VR** for it in the
+  WineDog Panel) and run **Update Games.bat**. They get a VR badge and a VR games tab. Picking one leaves VR Home and
+  opens the game, so its own **Enter VR** button starts it. `Games/Bubble Pop VR` is a small one to try.
+- **From the game player:** the headset button next to the star opens the game you're playing on the giant screen.
+- **Trying it without a headset:** open `/1/?vr=1` to show the button anyway, and `/1/?vr=0` to go back to automatic.
+
+The code is `assets/vr.js` and `assets/game-hook.js` (keeps a giant screen game running while the headset is in VR).
+The 3D side uses three.js and its controller models from cdn.jsdelivr.net.
 
 ## WineDog Panel (Windows app) and game categories
 

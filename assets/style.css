@@ -828,17 +828,12 @@ dialog.pfp-ed { width: min(720px, calc(100vw - 20px)); padding: 20px; }
 .dev-cat-name { font-weight: 600; min-width: 120px; }
 .dev-cat select { width: auto; }
 
-/* ---------- VR tab (assets/vr.js, only on VR headsets) ---------- */
+/* ---------- VR (assets/vr.js, only on VR headsets) ---------- */
 .game-vr {
   position: absolute; top: 14px; left: 14px; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 700;
   letter-spacing: .05em; background: var(--accent); color: var(--accent-text); box-shadow: 0 1px 4px rgba(0,0,0,.5);
 }
-.vr-wrap { max-width: 1100px; }
-.vr-stage { margin-bottom: 18px; }
-.vr-stage-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
-.vr-stage-head b { font-size: 16px; }
-.vr-frame-wrap { aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #000; border: 1px solid var(--line); margin-bottom: 10px; }
-.vr-frame-wrap iframe { width: 100%; height: 100%; border: 0; display: block; }
-.vr-help summary { cursor: pointer; font-size: 13px; color: var(--muted); }
-.vr-help ul { margin: 8px 0 0; padding-left: 20px; }
-.vr-search { margin: 0 0 14px; }
+/* The game shown on the giant VR screen runs here, out of sight but still laid out at a normal size. */
+.vr-host { position: fixed; left: 0; top: 0; width: 1280px; height: 720px; opacity: 0; pointer-events: none; z-index: -1; overflow: hidden; }
+.vr-host iframe { width: 100%; height: 100%; border: 0; display: block; }
+.rail .vr-rail-btn { color: var(--accent); }
