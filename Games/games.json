@@ -203,6 +203,13 @@
                       "iconAuto":  true
                   },
                   {
+                      "name":  "Content Warning",
+                      "path":  "Content Warning Build",
+                      "icon":  "cover.png",
+                      "iconAuto":  false,
+                      "special":  true
+                  },
+                  {
                       "name":  "Cookie Clicker",
                       "path":  "cookie-clicker",
                       "icon":  "cookie-clicker.jpg",
@@ -562,6 +569,13 @@
                       "special":  true
                   },
                   {
+                      "name":  "Lethal Company",
+                      "path":  "Lethal Company",
+                      "icon":  "cover.png",
+                      "iconAuto":  false,
+                      "special":  true
+                  },
+                  {
                       "name":  "Little Alchemy 2",
                       "path":  "Little Alchemy 2",
                       "icon":  "images(1).png",
@@ -809,6 +823,13 @@
                       "path":  "SansBossfight",
                       "icon":  "images.jpg",
                       "iconAuto":  true
+                  },
+                  {
+                      "name":  "Slime Ranncher VR",
+                      "path":  "Slime Ranncher VR",
+                      "icon":  "cover-2.png",
+                      "iconAuto":  false,
+                      "special":  true
                   },
                   {
                       "name":  "Slope",
