@@ -1,10 +1,50 @@
-// Runs inside each game page (added by sw.js). Lets the WineDog player mute the game.
+// Runs inside each game page (added by sw.js). Lets the WineDog player mute the game,
+// and lets the VR big screen (assets/vr.js) drive the game while the headset is in VR.
 (() => {
   if (window.__wdHook) return;
   window.__wdHook = true;
 
   let muted = false;
   try { muted = !!window.top.__wdMuted; } catch {}
+
+  // VR big screen (assets/vr.js). A game shown on the big screen sits in an iframe marked
+  // data-wd-big. While the headset is in VR the browser stops normal animation frames, so
+  // here the game's requestAnimationFrame is queued and the VR page runs it once per VR frame
+  // (window.__wdFrame). Outside VR the browser's own frames are used as usual.
+  let bigScreen = false;
+  try {
+    for (let w = window; w !== w.top; w = w.parent) {
+      if (w.frameElement && w.frameElement.hasAttribute('data-wd-big')) { bigScreen = true; break; }
+    }
+  } catch {}
+  if (bigScreen && window.requestAnimationFrame) {
+    const nativeRaf = window.requestAnimationFrame.bind(window);
+    const inVR = () => { try { return !!window.top.__wdXR; } catch { return false; } };
+    let queue = new Map();
+    let nextId = 1;
+    let nativeId = 0;
+    const run = () => {
+      nativeId = 0;
+      const due = queue;
+      queue = new Map();
+      const t = performance.now();
+      for (const cb of due.values()) {
+        try { cb(t); } catch (e) { setTimeout(() => { throw e; }); }
+      }
+    };
+    const kick = () => { if (!nativeId && queue.size && !inVR()) nativeId = nativeRaf(run); };
+    window.requestAnimationFrame = (cb) => { const id = nextId++; queue.set(id, cb); kick(); return id; };
+    window.cancelAnimationFrame = (id) => { queue.delete(id); };
+    window.__wdFrame = () => { if (queue.size) run(); };
+    window.__wdKick = kick;
+    try { (window.top.__wdBigFrames ||= new Set()).add(window); } catch {}
+    // Keep WebGL pictures readable after drawing, so the big screen can copy them.
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, attrs) {
+      if (/webgl/i.test(type)) attrs = Object.assign({}, attrs, { preserveDrawingBuffer: true });
+      return getContext.call(this, type, attrs);
+    };
+  }
 
   const masters = new Set();
   const mutedByUs = new Set();

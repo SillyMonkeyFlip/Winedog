@@ -121,6 +121,7 @@
       thumb(g),
       el('span', { class: 'game-name', textContent: g.name }),
       fav ? el('span', { class: 'game-star', textContent: '★', title: 'Favorite' }) : null,
+      g.vr ? el('span', { class: 'game-vr', textContent: 'VR', title: 'VR game' }) : null,
     );
   }
 
@@ -300,6 +301,8 @@
   }
 
   async function play(g) {
+    // On a VR headset, VR games open on their own (not inside the player) so they can start VR.
+    if (g.vr && window.WDVR?.active) { window.WDVR.launchVRGame(g, { replace: true }); return; }
     current = g;
     $('player-title').textContent = g.name;
     // The back button returns to the folder the game is in.
@@ -379,7 +382,7 @@
     d.body.style.cssText = 'margin:0;height:100vh;background:#000;overflow:hidden';
     const f = d.createElement('iframe');
     f.src = location.origin + gameUrl(g);
-    f.allow = 'fullscreen; autoplay; gamepad; clipboard-read; clipboard-write';
+    f.allow = 'fullscreen; autoplay; gamepad; clipboard-read; clipboard-write; xr-spatial-tracking';
     f.allowFullscreen = true;
     f.style.cssText = 'border:0;width:100%;height:100%;display:block';
     d.body.append(f);
@@ -555,6 +558,12 @@
     },
     // Used by people.js so blocked games don't show in Playing now or on person cards.
     isHidden: (p) => !!p && isHidden(p),
+    // Used by vr.js: the games this person can see, the open game, and closing it.
+    list: async () => { await loadGames(); return games.slice(); },
+    current: () => current,
+    close: stopGame,
+    url: gameUrl,
+    icon: iconUrl,
     stop() {
       started = false;
       hiddenPaths = new Set();

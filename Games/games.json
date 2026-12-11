@@ -177,6 +177,13 @@
                       "iconAuto":  true
                   },
                   {
+                      "name":  "Bubble Pop VR",
+                      "path":  "Bubble Pop VR",
+                      "icon":  "cover.svg",
+                      "iconAuto":  true,
+                      "vr":  true
+                  },
+                  {
                       "name":  "Capuchin",
                       "path":  "Capuchin",
                       "icon":  "images(1).png",

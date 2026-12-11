@@ -215,7 +215,7 @@ function Local-Route($m, $path, $q, $body) {
       return @{ images = $list }
     }
     '^POST /local/game$' {
-      # Change one game or game folder: name, picture, Special.
+      # Change one game or game folder: name, picture, Special, VR.
       $data = Read-Games
       $isFolder = [bool]$body.folder
       $list = if ($isFolder) { $data.folders } else { $data.games }
@@ -239,6 +239,16 @@ function Local-Route($m, $path, $q, $body) {
         } else {
           if (Test-Path -LiteralPath $flag) { Remove-Item -LiteralPath $flag -Force }
           $g.PSObject.Properties.Remove('special')
+        }
+      }
+      if (-not $isFolder -and $null -ne $body.vr) {
+        $flag = Join-Path (Inside $gamesDir $g.path) 'vr.txt'
+        if ($body.vr) {
+          if (-not (Test-Path -LiteralPath $flag)) { [IO.File]::WriteAllText($flag, "This is a VR (WebXR) game. On a VR headset it shows in the VR tab.`r`n", $utf8) }
+          Set-Prop $g 'vr' $true
+        } else {
+          if (Test-Path -LiteralPath $flag) { Remove-Item -LiteralPath $flag -Force }
+          $g.PSObject.Properties.Remove('vr')
         }
       }
       Write-Games $data
