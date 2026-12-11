@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bubble Pop VR</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #0c0816; color: #f0eafb; font-family: system-ui, sans-serif; overflow: hidden; }
+    canvas { display: block; }
+    #menu {
+      position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+      background: radial-gradient(circle at 50% 35%, #3b1f5c, #0c0816 70%); text-align: center; padding: 20px;
+    }
+    #menu[hidden] { display: none; }
+    h1 { margin: 0; font-size: 40px; }
+    p { margin: 0; color: #b9acd4; max-width: 460px; line-height: 1.5; }
+    button { font: 600 18px system-ui, sans-serif; padding: 12px 26px; border-radius: 12px; border: 0; cursor: pointer; background: #d8456f; color: #fff; }
+    button.alt { background: #2a1f3d; }
+    #hud { position: fixed; top: 12px; left: 0; right: 0; text-align: center; font-size: 22px; font-weight: 600; pointer-events: none; text-shadow: 0 2px 6px #000; }
+  </style>
+</head>
+<body>
+  <div id="menu">
+    <h1>Bubble Pop VR</h1>
+    <p>Pop as many bubbles as you can in 60 seconds. Smack them with your controllers or hands, or point and pull the trigger.
+       Gold bubbles are worth 5. Stay away from the red ones!</p>
+    <button id="vr" hidden>Enter VR</button>
+    <button id="flat" class="alt">Play with mouse</button>
+    <p id="note" style="font-size:13px"></p>
+  </div>
+  <div id="hud" hidden></div>
+
+  <script type="module">
+    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js';
+
+    const ROUND = 60;
+    const $ = (id) => document.getElementById(id);
+
+    // ---------------------------------------------------------------- scene
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.xr.enabled = true;
+    renderer.xr.setReferenceSpaceType('local-floor');
+    document.body.prepend(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0c0816);
+    scene.fog = new THREE.Fog(0x0c0816, 8, 30);
+    const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 100);
+    // Mouse play: stand back a little so the bubbles in front of you are on screen.
+    camera.position.set(0, 1.25, 1.1);
+    camera.lookAt(0, 1.2, -0.6);
+    scene.add(new THREE.HemisphereLight(0xbfa8ff, 0x201030, 1.4));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.2);
+    sun.position.set(2, 5, 3);
+    scene.add(sun);
+
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(20, 64), new THREE.MeshStandardMaterial({ color: 0x1a1028, roughness: 1 }));
+    floor.rotation.x = -Math.PI / 2;
+    scene.add(floor);
+    const grid = new THREE.GridHelper(40, 80, 0x4a2c6a, 0x2a1a3c);
+    grid.position.y = 0.002;
+    scene.add(grid);
+
+    addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    });
+
+    // ---------------------------------------------------------------- sound
+    let audio;
+    function blip(freq, len = 0.12, type = 'sine', vol = 0.25) {
+      try {
+        audio ||= new AudioContext();
+        const o = audio.createOscillator(), g = audio.createGain();
+        o.type = type;
+        o.frequency.setValueAtTime(freq, audio.currentTime);
+        o.frequency.exponentialRampToValueAtTime(freq * 1.8, audio.currentTime + len);
+        g.gain.setValueAtTime(vol, audio.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + len);
+        o.connect(g).connect(audio.destination);
+        o.start(); o.stop(audio.currentTime + len);
+      } catch {}
+    }
+
+    // ---------------------------------------------------------------- scoreboard (a floating sign)
+    const signCanvas = document.createElement('canvas');
+    signCanvas.width = 1024; signCanvas.height = 256;
+    const sctx = signCanvas.getContext('2d');
+    const signTex = new THREE.CanvasTexture(signCanvas);
+    signTex.colorSpace = THREE.SRGBColorSpace;
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(2, 0.5), new THREE.MeshBasicMaterial({ map: signTex, transparent: true }));
+    sign.position.set(0, 2.7, -3);
+    scene.add(sign);
+    function drawSign(top, bottom) {
+      sctx.clearRect(0, 0, 1024, 256);
+      sctx.fillStyle = 'rgba(20,12,34,.8)';
+      sctx.beginPath(); sctx.roundRect(0, 0, 1024, 256, 40); sctx.fill();
+      sctx.fillStyle = '#fff'; sctx.textAlign = 'center'; sctx.textBaseline = 'middle';
+      sctx.font = '700 90px system-ui, sans-serif'; sctx.fillText(top, 512, 95);
+      sctx.fillStyle = '#c9b8ff'; sctx.font = '500 48px system-ui, sans-serif'; sctx.fillText(bottom, 512, 195);
+      signTex.needsUpdate = true;
+      $('hud').textContent = `${top} · ${bottom}`;
+    }
+
+    // ---------------------------------------------------------------- bubbles
+    const bubbleGeo = new THREE.SphereGeometry(1, 32, 16);
+    const KINDS = {
+      blue: { color: 0x8fdcff, points: 1, chance: 0.75 },
+      gold: { color: 0xffc94a, points: 5, chance: 0.12 },
+      red:  { color: 0xff4a5e, points: -3, chance: 0.13 },
+    };
+    const bubbles = [];
+    const bursts = [];
+
+    function spawn() {
+      const r = Math.random();
+      const kind = r < KINDS.gold.chance ? 'gold' : r < KINDS.gold.chance + KINDS.red.chance ? 'red' : 'blue';
+      const mat = new THREE.MeshPhysicalMaterial({
+        color: KINDS[kind].color, roughness: 0.05, metalness: 0, transmission: 0.4, transparent: true, opacity: 0.7,
+        emissive: KINDS[kind].color, emissiveIntensity: 0.25, clearcoat: 1,
+      });
+      const m = new THREE.Mesh(bubbleGeo, mat);
+      const size = 0.08 + Math.random() * 0.1;
+      m.scale.setScalar(size);
+      // In front of you, in a half circle, within arm's reach or a little past it.
+      const a = (Math.random() - 0.5) * Math.PI * 1.2;
+      const dist = 0.45 + Math.random() * 1.1;
+      m.position.set(Math.sin(a) * dist, 0.5, -Math.cos(a) * dist);
+      m.userData = { kind, size, vy: 0.12 + Math.random() * 0.18, wob: Math.random() * 6, age: 0 };
+      scene.add(m);
+      bubbles.push(m);
+    }
+
+    function pop(m, i) {
+      const k = KINDS[m.userData.kind];
+      state.score += k.points;
+      blip(k.points < 0 ? 140 : k.points > 1 ? 880 : 520 + Math.random() * 200, 0.14, k.points < 0 ? 'sawtooth' : 'sine');
+      // A little burst of droplets.
+      const pts = [];
+      for (let j = 0; j < 14; j++) pts.push(new THREE.Vector3().randomDirection().multiplyScalar(0.02));
+      const g = new THREE.BufferGeometry().setFromPoints(pts);
+      const p = new THREE.Points(g, new THREE.PointsMaterial({ color: k.color, size: 0.03, transparent: true }));
+      p.position.copy(m.position);
+      p.userData = { life: 0, dirs: pts.map((v) => v.clone().normalize()) };
+      scene.add(p);
+      bursts.push(p);
+      scene.remove(m);
+      m.material.dispose();
+      bubbles.splice(i, 1);
+      buzz(k.points < 0 ? 0.8 : 0.3);
+    }
+
+    // ---------------------------------------------------------------- controllers and hands
+    const ctrls = [0, 1].map((i) => {
+      const c = renderer.xr.getController(i);
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 8), new THREE.MeshStandardMaterial({ color: 0xd8456f, emissive: 0xd8456f, emissiveIntensity: 0.6 }));
+      c.add(tip);
+      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35 }));
+      line.scale.z = 4;
+      c.add(line);
+      c.userData = { source: null };
+      c.addEventListener('connected', (e) => { c.userData.source = e.data; });
+      c.addEventListener('disconnected', () => { c.userData.source = null; });
+      c.addEventListener('selectstart', () => shoot(c));
+      scene.add(c);
+      return c;
+    });
+
+    function buzz(strength) {
+      for (const c of ctrls) {
+        const h = c.userData.source?.gamepad?.hapticActuators?.[0];
+        try { h?.pulse?.(strength, 60); } catch {}
+      }
+    }
+
+    const ray = new THREE.Raycaster();
+    const tmp = new THREE.Vector3();
+    function shoot(c) {
+      if (!state.playing) { start(); return; }
+      tmp.setFromMatrixPosition(c.matrixWorld);
+      const dir = new THREE.Vector3(0, 0, -1).transformDirection(c.matrixWorld);
+      ray.set(tmp, dir);
+      const hit = ray.intersectObjects(bubbles, false)[0];
+      if (hit) pop(hit.object, bubbles.indexOf(hit.object));
+    }
+
+    // Mouse play (no headset).
+    const mouse = new THREE.Vector2();
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      if (renderer.xr.isPresenting) return;
+      if (!state.playing) { start(); return; }
+      mouse.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+      ray.setFromCamera(mouse, camera);
+      const hit = ray.intersectObjects(bubbles, false)[0];
+      if (hit) pop(hit.object, bubbles.indexOf(hit.object));
+    });
+
+    // ---------------------------------------------------------------- game loop
+    const state = { playing: false, score: 0, left: ROUND, spawnIn: 0, best: Number(localStorage.getItem('bubblepop_best') || 0) };
+
+    function start() {
+      for (const m of bubbles.splice(0)) { scene.remove(m); m.material.dispose(); }
+      state.playing = true; state.score = 0; state.left = ROUND; state.spawnIn = 0;
+      blip(660, 0.25);
+    }
+
+    function finish() {
+      state.playing = false;
+      if (state.score > state.best) { state.best = state.score; localStorage.setItem('bubblepop_best', String(state.best)); }
+      blip(330, 0.5, 'triangle');
+    }
+
+    drawSign('Bubble Pop', 'Pull the trigger to start');
+    let last = performance.now();
+    let lastSign = '';
+
+    renderer.setAnimationLoop(() => {
+      const now = performance.now();
+      const dt = Math.min((now - last) / 1000, 0.05);
+      last = now;
+      if (state.playing) {
+        state.left -= dt;
+        state.spawnIn -= dt;
+        // Faster as the round goes on.
+        if (state.spawnIn <= 0) { spawn(); state.spawnIn = 0.9 - (1 - state.left / ROUND) * 0.55; }
+        if (state.left <= 0) finish();
+      }
+      for (let i = bubbles.length - 1; i >= 0; i--) {
+        const m = bubbles[i], u = m.userData;
+        u.age += dt;
+        m.position.y += u.vy * dt;
+        m.position.x += Math.sin(u.age * 1.7 + u.wob) * 0.05 * dt;
+        m.scale.setScalar(u.size * (1 + Math.sin(u.age * 4 + u.wob) * 0.04));
+        if (m.position.y > 3.2) { scene.remove(m); m.material.dispose(); bubbles.splice(i, 1); continue; }
+        // Touching a bubble with a controller pops it.
+        for (const c of ctrls) {
+          if (!c.userData.source) continue;
+          tmp.setFromMatrixPosition(c.matrixWorld);
+          if (tmp.distanceTo(m.position) < u.size + 0.04) { pop(m, i); break; }
+        }
+      }
+      for (let i = bursts.length - 1; i >= 0; i--) {
+        const p = bursts[i];
+        p.userData.life += dt;
+        p.scale.setScalar(1 + p.userData.life * 12);
+        p.material.opacity = 1 - p.userData.life / 0.5;
+        if (p.userData.life > 0.5) { scene.remove(p); p.geometry.dispose(); p.material.dispose(); bursts.splice(i, 1); }
+      }
+      const text = state.playing
+        ? [`Score ${state.score}`, `${Math.ceil(state.left)} seconds left`]
+        : state.left <= 0 ? [`Score ${state.score}`, `Best ${state.best} · trigger to play again`] : ['Bubble Pop', 'Pull the trigger to start'];
+      const key = text.join('|');
+      if (key !== lastSign) { drawSign(...text); lastSign = key; }
+      renderer.render(scene, camera);
+    });
+
+    // ---------------------------------------------------------------- menu
+    let session = null;
+    async function enterVR() {
+      try {
+        session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'hand-tracking'] });
+        await renderer.xr.setSession(session);
+        $('menu').hidden = true;
+        $('hud').hidden = true;
+        session.addEventListener('end', () => { session = null; $('menu').hidden = false; state.playing = false; });
+      } catch (e) {
+        $('note').textContent = "VR couldn't start: " + (e?.message || e);
+      }
+    }
+    $('vr').addEventListener('click', enterVR);
+    $('flat').addEventListener('click', () => { $('menu').hidden = true; $('hud').hidden = false; start(); });
+    if (navigator.xr?.isSessionSupported) {
+      navigator.xr.isSessionSupported('immersive-vr').then((ok) => {
+        $('vr').hidden = !ok;
+        if (!ok) $('note').textContent = 'No VR headset found. Open WineDog on a headset to play in VR.';
+      }).catch(() => {});
+    } else {
+      $('note').textContent = 'No VR headset found. Open WineDog on a headset to play in VR.';
+    }
+  </script>
+</body>
+</html>

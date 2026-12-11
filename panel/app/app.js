@@ -159,6 +159,7 @@
     const folders = filter ? [] : data.folders.filter(match).map((f) => ({ kind: 'folder', item: f }));
     const games = data.games.filter(match).filter((g) => {
       if (filter === 'special') return !!g.special;
+      if (filter === 'vr') return !!g.vr;
       if (filter === 'nocat') return catsOf(g.path).length === 0;
       return true;
     }).map((g) => ({ kind: 'game', item: g }));
@@ -171,6 +172,7 @@
           el('div', { class: 'item-sub muted' },
             kind === 'folder' ? el('span', { class: 'tag', textContent: 'Folder' }) : null,
             item.special ? el('span', { class: 'tag special', textContent: 'Special' }) : null,
+            item.vr ? el('span', { class: 'tag vr', textContent: 'VR' }) : null,
             item.folder ? el('span', { textContent: 'in ' + folderName(item.folder) }) : null,
             kind === 'game' ? catsOf(item.path).map((c) => el('span', { class: 'tag cat' + (c.blockedDefault ? ' blocked' : ''), textContent: catLabel(c) })) : null)));
     });
@@ -267,6 +269,9 @@
       isFolder ? null : field('Special', el('label', { class: 'check' },
         el('input', { type: 'checkbox', checked: !!g.special, onchange: (e) => saveGame({ special: e.target.checked }, e.target.checked ? 'Now a Special game' : 'No longer a Special game') }),
         ' Only accounts with Special games switched on in /dev see it')),
+      isFolder ? null : field('VR', el('label', { class: 'check' },
+        el('input', { type: 'checkbox', checked: !!g.vr, onchange: (e) => saveGame({ vr: e.target.checked }, e.target.checked ? 'Now a VR game' : 'No longer a VR game') }),
+        ' A WebXR game: shows in the VR tab on headsets and opens on its own page')),
       field(isFolder ? 'Inside' : 'Folder', move),
       el('div', { class: 'row danger-row' },
         el('button', { class: 'danger', textContent: isFolder ? 'Delete folder and its games' : 'Delete game', onclick: () => removeItem(g, isFolder) }),

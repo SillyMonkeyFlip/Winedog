@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="35%" r="75%"><stop offset="0" stop-color="#3b1f5c"/><stop offset="1" stop-color="#0c0816"/></radialGradient>
+    <radialGradient id="b" cx="35%" cy="30%" r="70%"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".25" stop-color="#9fe8ff" stop-opacity=".55"/><stop offset="1" stop-color="#6a5cff" stop-opacity=".25"/></radialGradient>
+    <radialGradient id="g" cx="35%" cy="30%" r="70%"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".3" stop-color="#ffd76a" stop-opacity=".7"/><stop offset="1" stop-color="#e08a00" stop-opacity=".35"/></radialGradient>
+  </defs>
+  <rect width="256" height="256" rx="36" fill="url(#bg)"/>
+  <circle cx="92" cy="104" r="56" fill="url(#b)" stroke="#bdf3ff" stroke-opacity=".6" stroke-width="2"/>
+  <circle cx="176" cy="70" r="30" fill="url(#g)" stroke="#ffe7a3" stroke-opacity=".7" stroke-width="2"/>
+  <circle cx="186" cy="150" r="40" fill="url(#b)" stroke="#bdf3ff" stroke-opacity=".6" stroke-width="2"/>
+  <circle cx="60" cy="190" r="18" fill="url(#b)" stroke="#bdf3ff" stroke-opacity=".6" stroke-width="2"/>
+  <rect x="58" y="200" width="140" height="40" rx="12" fill="#d8456f"/>
+  <text x="128" y="228" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700" font-size="24" fill="#fff">BUBBLE VR</text>
+</svg>

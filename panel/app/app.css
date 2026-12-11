@@ -73,6 +73,7 @@ main { flex: 1; min-width: 0; overflow: auto; }
 .big.letter { font-size: 24px; }
 .tag { font-size: 11px; padding: 0 7px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); color: var(--muted); }
 .tag.special { color: #d2a8ff; border-color: #6e40c9; }
+.tag.vr { color: #7ee2b8; border-color: #2f8f68; }
 .tag.cat { color: var(--text); }
 .tag.cat.blocked { border-color: var(--warn); }
 

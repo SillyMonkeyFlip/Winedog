@@ -8,6 +8,7 @@
 # the games inside it.
 # Names and icons you've edited in games.json are kept.
 # A game with a file named special.txt in its folder only shows for accounts with "Special games" switched on in /dev.
+# A game with a file named vr.txt in its folder is a VR (WebXR) game: it gets a VR badge and shows in the VR tab on headsets.
 
 # -NoPause is used by the WineDog Panel app, which shows the output itself.
 param([switch]$NoPause)
@@ -149,6 +150,9 @@ function Add-Game($d, $name, $folderRel) {
   }
   # A game with a file named special.txt in its folder is only shown to Special and Admin accounts.
   if (Test-Path -LiteralPath (Join-Path $d.FullName 'special.txt')) { $entry.special = $true }
+  # A game with a file named vr.txt in its folder is a VR (WebXR) game. On a VR headset it shows in the
+  # VR tab and opens on its own page, so it can start VR. A "vr": true set by hand in games.json is kept too.
+  if ((Test-Path -LiteralPath (Join-Path $d.FullName 'vr.txt')) -or ($g -and $g.PSObject.Properties.Name -contains 'vr' -and $g.vr)) { $entry.vr = $true }
   if ($folderRel) { $entry.folder = $folderRel }
   [void]$list.Add($entry)
 }
@@ -207,6 +211,7 @@ Write-Host "  $found games listed ($added new, $($gone.Count) removed), $($folde
 Write-Host "  Pictures: drop an image straight into a game's folder and run this again; it's picked first."
 Write-Host "  Game folders: put a file named folder.txt and a cover picture in a folder, then move games into it."
 Write-Host "  To rename a game or force a picture, edit Games\games.json (set iconAuto to false to keep your picture)."
+Write-Host "  VR games: put an empty file named vr.txt in a WebXR game's folder."
 
 Write-Host "  Commit and push in GitHub Desktop to put the changes online."
 Write-Host ""
