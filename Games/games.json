@@ -842,7 +842,8 @@
                       "path":  "Slime Ranncher VR",
                       "icon":  "cover-2.png",
                       "iconAuto":  false,
-                      "special":  true
+                      "special":  true,
+                      "vr":  true
                   },
                   {
                       "name":  "Slope",
