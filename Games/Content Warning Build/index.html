@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Content Warning</title>
+    <link rel="shortcut icon" href="TemplateData/favicon.ico">
+    <style>
+      html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: Arial, Helvetica, sans-serif; }
+      #unity-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+      #load { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; color: #fff; background: #0b0d12; }
+      #load h1 { margin: 0; font-size: 32px; text-align: center; }
+      #bar { width: min(320px, 70vw); height: 14px; border-radius: 7px; background: #0004; overflow: hidden; }
+      #fill { height: 100%; width: 0; background: #fff; }
+      #status { white-space: pre-wrap; max-width: 80vw; text-align: center; }
+      #help { position: fixed; left: 12px; bottom: 12px; z-index: 4; padding: 8px 12px; font-size: 14px; line-height: 1.5; color: #fff; background: #0007; border-radius: 8px; display: none; pointer-events: none; }
+    </style>
+  </head>
+  <body>
+    <canvas id="unity-canvas" tabindex="-1"></canvas>
+    <div id="load"><h1>Content Warning</h1><div id="bar"><div id="fill"></div></div><div id="status">Loading. This is a big game, so the first time can take a few minutes.</div></div>
+    <div id="help">WASD move &middot; Shift run &middot; Space jump &middot; E use &middot; Left mouse use item &middot; Right mouse aim camera &middot; 1-3 items &middot; G drop &middot; Esc menu</div>
+    <script>
+      const buildUrl = "Build";
+      // Filled in after the build: big files that were cut into parts, as name: [parts, bytes].
+      const PARTS = {"Content Warning Build.data.unityweb":[4,168689407]};
+      const realFetch = window.fetch.bind(window);
+      async function getPart(url) {
+        for (let tries = 0; ; tries++) {
+          try {
+            const r = await realFetch(url);
+            if (!r.ok) throw new Error("HTTP " + r.status);
+            return new Uint8Array(await r.arrayBuffer());
+          } catch (e) {
+            if (tries >= 3) throw e;
+            await new Promise(res => setTimeout(res, 1500 * (tries + 1)));
+          }
+        }
+      }
+      window.fetch = (input, init) => {
+        const url = typeof input === "string" ? input : (input && (input.url || input.href)) || "";
+        const part = PARTS[decodeURIComponent(url.split("?")[0].split("/").pop())];
+        if (!part) return realFetch(input, init);
+        let i = 0;
+        const body = new ReadableStream({
+          async pull(c) {
+            if (i >= part[0]) { c.close(); return; }
+            try { c.enqueue(await getPart(url.split("?")[0] + ".part" + i++)); } catch (e) { c.error(e); }
+          }
+        });
+        return Promise.resolve(new Response(body, { status: 200, headers: { "Content-Type": "application/octet-stream", "Content-Length": String(part[1]) } }));
+      };
+      const config = {
+        dataUrl: buildUrl + "/Content Warning Build.data.unityweb",
+        frameworkUrl: buildUrl + "/Content Warning Build.framework.js.unityweb",
+        codeUrl: buildUrl + "/Content Warning Build.wasm.unityweb",
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: "Landfall Games",
+        productName: "Content Warning",
+        productVersion: "1.24.0",
+        autoSyncPersistentDataPath: true,
+      };
+      const canvas = document.getElementById("unity-canvas");
+      const load = document.getElementById("load");
+      const status = document.getElementById("status");
+      const help = document.getElementById("help");
+      let unityInstance = null;
+
+      canvas.addEventListener("mousedown", () => { canvas.focus(); setTimeout(() => help.style.display = "none", 8000); });
+      canvas.addEventListener("contextmenu", e => e.preventDefault());
+
+      const script = document.createElement("script");
+      script.src = buildUrl + "/Content Warning Build.loader.js";
+      script.onload = () => {
+        createUnityInstance(canvas, config, p => { document.getElementById("fill").style.width = 100 * p + "%"; })
+          .then(instance => {
+            unityInstance = window.unityInstance = instance;
+            load.style.display = "none";
+            help.style.display = "block";
+            canvas.focus();
+          })
+          .catch(message => { status.textContent = "Could not start: " + message; });
+      };
+      script.onerror = () => { status.textContent = "Could not download the game files."; };
+      document.body.appendChild(script);
+    </script>
+  </body>
+</html>
