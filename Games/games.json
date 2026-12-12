@@ -838,14 +838,6 @@
                       "iconAuto":  true
                   },
                   {
-                      "name":  "Slime Ranncher VR",
-                      "path":  "Slime Ranncher VR",
-                      "icon":  "cover-2.png",
-                      "iconAuto":  false,
-                      "special":  true,
-                      "vr":  true
-                  },
-                  {
                       "name":  "Slope",
                       "path":  "slope",
                       "icon":  "slope.jpg",

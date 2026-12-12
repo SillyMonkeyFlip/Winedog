@@ -1,1 +1,0 @@
-Only accounts with Special games switched on in /dev see this game.

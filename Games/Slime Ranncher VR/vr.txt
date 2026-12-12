@@ -1,1 +1,0 @@
-This is a VR (WebXR) game. On a VR headset it shows in the VR tab.
