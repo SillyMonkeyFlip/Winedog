@@ -1,7 +1,11 @@
 // WineDog VR. Only on a VR headset (Quest, Pico, a computer with a VR headset set up) a VR button shows
 // in the side rail. It opens WineDog VR Home, laid out like a VR dashboard:
 //  - a floating dashboard with the game library (All, Favorites, Recent, VR games, and search),
-//  - a bottom bar (Library, Now Playing, Keyboard, Exit VR, and a clock),
+//  - a bottom bar (Library, Now Playing, Keyboard, the app windows, game sound on/off, Exit VR, and a clock),
+//  - app windows for the Videos, Music, Chat, Maps and Draw tabs (assets/vr-apps.js),
+//  - a grab bar under every window, the dashboard, the keyboard and the giant screen: point at it, hold the
+//    trigger and move your hand to put it anywhere (push the stick forward or back to move it away or closer),
+//    and its ✕ closes it. The Videos window can also dock to a hand.
 //  - a giant screen that normal games play on. Controller lasers are the mouse, sticks and buttons are keys,
 //  - a VR keyboard that types into the game or the library search,
 //  - VR (WebXR) games (vr.txt in the game folder, see update-games.ps1) leave WineDog VR Home and start their own VR.
@@ -63,6 +67,16 @@
     toast.timer = setTimeout(() => { t.hidden = true; }, 4000);
   }
 
+  // Game sound: the same switch as the mute button in the normal game player (assets/game-hook.js does the muting).
+  const isMuted = () => !!read('wd_muted', false);
+  function applyMute() {
+    const m = isMuted();
+    window.__wdMuted = m;
+    const f = $('vr-frame');
+    try { f?.contentWindow?.postMessage({ __wdMute: m }, location.origin); } catch {}
+    try { f?.contentDocument?.querySelectorAll('audio,video').forEach((el) => { el.muted = m; }); } catch {}
+  }
+
   function launchVRGame(g, { replace = false } = {}) {
     const url = gameUrl(g);
     if (replace) location.replace(url); else location.assign(url);
@@ -77,6 +91,51 @@
     let t = text;
     while (t.length > 1 && ctx.measureText(t + '…').width > maxW) t = t.slice(0, -1);
     return t + '…';
+  }
+  function text(ctx, str, x, y, { size = 28, weight = 500, color = C.text, align = 'left', base = 'middle' } = {}) {
+    ctx.font = `${weight} ${size}px system-ui, sans-serif`;
+    ctx.fillStyle = color;
+    ctx.textAlign = align;
+    ctx.textBaseline = base;
+    ctx.fillText(str, x, y);
+  }
+  // Splits text into lines that fit maxW (uses the current font). The last line gets … if it's cut.
+  function wrap(ctx, str, maxW, maxLines = 99) {
+    const out = [];
+    for (const para of String(str || '').split('\n')) {
+      let line = '';
+      for (const word of para.split(/\s+/)) {
+        const t = line ? line + ' ' + word : word;
+        if (ctx.measureText(t).width <= maxW || !line) line = t;
+        else { out.push(line); line = word; }
+        while (ctx.measureText(line).width > maxW && line.length > 1) {
+          let cut = line.length - 1;
+          while (cut > 1 && ctx.measureText(line.slice(0, cut)).width > maxW) cut--;
+          out.push(line.slice(0, cut));
+          line = line.slice(cut);
+        }
+      }
+      out.push(line);
+    }
+    if (out.length > maxLines) { const keep = out.slice(0, maxLines); keep[maxLines - 1] = fitText(ctx, keep[maxLines - 1] + '…', maxW); return keep; }
+    return out;
+  }
+  // Pictures from other sites for the VR windows. They must allow being drawn (CORS), or the headset
+  // couldn't show the window at all, so ones that don't are left out.
+  const pics = new Map();
+  let onPic = null;
+  function img(src) {
+    let im = pics.get(src);
+    if (!im) {
+      if (pics.size > 300) pics.delete(pics.keys().next().value);
+      im = new Image();
+      im.crossOrigin = 'anonymous';
+      im.decoding = 'async';
+      im.onload = () => { im.ok = true; onPic?.(); };
+      im.src = src;
+      pics.set(src, im);
+    }
+    return im.ok && im.naturalWidth ? im : null;
   }
   function hue(name) { let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360; return h; }
 
@@ -101,6 +160,7 @@
     host.innerHTML = '<iframe id="vr-frame" data-wd-big title="Game" allow="fullscreen; autoplay; gamepad; clipboard-read; clipboard-write"></iframe>';
     document.body.append(host);
     $('vr-frame').addEventListener('load', () => {
+      if (xr.session) applyMute();
       // If the service worker didn't add the game helper (first visit), add it now.
       try {
         const w = $('vr-frame').contentWindow;
@@ -273,6 +333,9 @@
     }
 
     const scene = new T.Scene();
+    // Keeps the Videos and Music players laid out (out of sight) while their tabs are closed, so they keep playing.
+    document.documentElement.classList.add('wd-xr-on');
+    const inView = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
     const disposables = [];
     const track = (x) => { disposables.push(x); return x; };
 
@@ -322,6 +385,7 @@
 
     // ---------- canvas panels with buttons
     const panels = [];
+    const windows = []; // the app windows (assets/vr-apps.js)
     function panel(wm, hm, pxW, pxH, draw) {
       const canvas = document.createElement('canvas');
       canvas.width = pxW; canvas.height = pxH;
@@ -333,7 +397,8 @@
       const p = {
         canvas, ctx, tex, mesh, hits: [], hover: null, pxW, pxH,
         redraw() { p.hits = []; ctx.clearRect(0, 0, pxW, pxH); draw(p, ctx); tex.needsUpdate = true; },
-        hit(x, y, w, h, id, act) { p.hits.push({ x, y, w, h, id, act }); return p.hover === id; },
+        hit(x, y, w, h, id, act, extra) { p.hits.push({ x, y, w, h, id, act, ...extra }); return p.hover === id; },
+        px(uv) { return [uv.x * pxW, (1 - uv.y) * pxH]; },
         at(uv) {
           const x = uv.x * pxW, y = (1 - uv.y) * pxH;
           for (let i = p.hits.length - 1; i >= 0; i--) { const b = p.hits[i]; if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return b; }
@@ -528,6 +593,8 @@
       button(p, ctx, 400, 240, 300, 84, 'Resume', 'resume', () => setDashboard(false), { primary: true, size: 38 });
       button(p, ctx, 720, 240, 260, 84, 'Restart', 'restart', restartGame, { size: 38 });
       button(p, ctx, 1000, 240, 300, 84, 'Close game', 'close', () => { closeGame(); view = 'library'; dash.redraw(); bar.redraw(); }, { danger: true, size: 38 });
+      const m = isMuted();
+      button(p, ctx, 1320, 240, 320, 84, m ? '🔇  Unmute' : '🔊  Mute', 'mute', () => setMuted(!m), { primary: m, size: 38 });
 
       ctx.fillStyle = C.muted;
       ctx.font = '600 30px system-ui, sans-serif';
@@ -553,12 +620,12 @@
       [
         'Point at the screen and pull the trigger (or pinch) to click.',
         'Left stick: W A S D.  Right stick: arrow keys.  A: Space.  B: Enter.  X: Z.  Y: X.  Grips: Shift.',
-        'Press a thumbstick in to open or close this dashboard.  The keyboard is on the bar below.',
+        'Press a thumbstick in to open or close this dashboard.  Hold the trigger on a grab bar to move things.',
       ].forEach((t, i) => ctx.fillText(t, 60, 830 + i * 46));
     }
 
-    // ---------- the bottom bar
-    const bar = panel(1.7, 0.17, 1700, 170, (p, ctx) => {
+    // ---------- the bottom bar: Library, Now Playing, Keyboard | app windows | game sound, Exit VR, clock
+    const bar = panel(2.2, 0.17, 2200, 170, (p, ctx) => {
       ctx.fillStyle = C.panel;
       rr(ctx, 0, 0, p.pxW, p.pxH, 40);
       ctx.fill();
@@ -566,30 +633,35 @@
       ctx.lineWidth = 3;
       ctx.stroke();
       const items = [
-        ['library', 'Library', () => { view = 'library'; setDashboard(true); }, dashOpen && view === 'library', false],
-        ['playing', 'Now Playing', () => { view = 'playing'; setDashboard(true); }, dashOpen && view === 'playing' && !!xr.game, !xr.game],
-        ['keyboard', 'Keyboard', () => { kb.target = xr.game && view === 'playing' ? 'game' : xr.game ? 'game' : 'search'; showKeyboard(!kb.visible); dash.redraw(); }, kb.visible, false],
+        ['library', 'Library', 190, () => { view = 'library'; setDashboard(true); }, dashOpen && view === 'library', false],
+        ['playing', 'Now Playing', 250, () => { view = 'playing'; setDashboard(true); }, dashOpen && view === 'playing' && !!xr.game, !xr.game],
+        ['keyboard', 'Keyboard', 200, () => { kb.target = xr.game ? 'game' : 'search'; showKeyboard(!kb.visible); dash.redraw(); }, kb.visible, false],
       ];
-      let x = 30;
-      for (const [id, label, act, on, disabled] of items) {
-        const w = 300;
+      let x = 24;
+      const tab = (id, label, w, act, on, disabled, icon) => {
         const hov = !disabled && p.hit(x, 25, w, 120, id, act);
         ctx.fillStyle = on ? 'rgba(79,179,255,.22)' : hov ? C.hover : 'rgba(0,0,0,0)';
         rr(ctx, x, 25, w, 120, 26);
         ctx.fill();
-        if (on) { ctx.fillStyle = C.accent; rr(ctx, x + 100, 132, 100, 8, 4); ctx.fill(); }
-        ctx.fillStyle = disabled ? '#566278' : C.text;
-        ctx.font = '600 40px system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(label, x + w / 2, 85);
-        x += w + 14;
-      }
-      button(p, ctx, 1000, 35, 260, 100, 'Exit VR', 'exit', () => session.end(), { danger: true, size: 40, radius: 26 });
-      ctx.fillStyle = C.text;
-      ctx.font = '600 52px system-ui, sans-serif';
-      ctx.textAlign = 'right';
-      ctx.fillText(new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), p.pxW - 50, 85);
+        if (on) { ctx.fillStyle = C.accent; rr(ctx, x + w / 2 - 40, 132, 80, 8, 4); ctx.fill(); }
+        const col = disabled ? '#566278' : C.text;
+        if (icon) {
+          text(ctx, icon, x + w / 2, 66, { size: 44, align: 'center', color: col });
+          text(ctx, label, x + w / 2, 116, { size: 24, weight: 600, align: 'center', color: col });
+        } else text(ctx, label, x + w / 2, 86, { size: 34, weight: 600, align: 'center', color: col });
+        x += w + 10;
+      };
+      for (const it of items) tab(...it);
+      ctx.fillStyle = C.line;
+      ctx.fillRect(x + 2, 40, 3, 90);
+      x += 16;
+      for (const w of windows) tab('app-' + w.def.id, w.def.label, 140, () => toggleWindow(w), w.open, false, w.def.icon);
+      ctx.fillRect(x + 2, 40, 3, 90);
+      x += 16;
+      const m = isMuted();
+      tab('mute', m ? 'Sound off' : 'Sound on', 150, () => setMuted(!m), m, false, m ? '🔇' : '🔊');
+      button(p, ctx, x + 6, 35, 210, 100, 'Exit VR', 'exit', () => session.end(), { danger: true, size: 36, radius: 26 });
+      text(ctx, new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), p.pxW - 40, 86, { size: 48, weight: 600, align: 'right' });
     });
 
     // ---------- the VR keyboard
@@ -612,7 +684,7 @@
       ctx.font = '500 24px system-ui, sans-serif';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(kb.target === 'search' ? 'Typing in: Library search' : `Typing in: ${xr.game?.name || 'game'}`, 30, 26);
+      ctx.fillText(typeof kb.target === 'object' ? `Typing in: ${kb.target.name}` : kb.target === 'search' ? 'Typing in: Library search' : `Typing in: ${xr.game?.name || 'game'}`, 30, 26);
       const unit = 92, gap = 8, top = 48, kh = 84;
       ROWS.forEach((row, r) => {
         const widths = row.map((k) => (Array.isArray(k) ? k[2] : 1));
@@ -643,7 +715,22 @@
       let k = key;
       if (k.length === 1 && k !== ' ' && kb.shift) k = SHIFT_MAP[k] || k.toUpperCase();
       if (kb.shift && k.length === 1) { kb.shift = false; keyboard.redraw(); }
-      if (kb.target === 'search') {
+      if (typeof kb.target === 'object') {
+        // Typing into a VR window (assets/vr-apps.js): a text buffer that the window shows.
+        const t = kb.target;
+        if (k === 'Backspace') t.value = t.value.slice(0, -1);
+        else if (k === 'Escape') { showKeyboard(false); refreshWindows(); return; }
+        else if (k === 'Enter') {
+          const v = t.value;
+          if (t.keepOpen) t.value = ''; else showKeyboard(false);
+          t.change?.(t.value);
+          t.enter?.(v);
+          refreshWindows();
+          return;
+        } else if (k.length === 1) t.value += k;
+        t.change?.(t.value);
+        refreshWindows();
+      } else if (kb.target === 'search') {
         if (k === 'Backspace') lib.q = lib.q.slice(0, -1);
         else if (k === 'Enter' || k === 'Escape') showKeyboard(false);
         else if (k.length === 1) lib.q += k;
@@ -671,19 +758,23 @@
     glow.rotation.x = -Math.PI / 2;
     rig.add(bezel, screen, glow);
     let aspect = 16 / 9;
-    const pill = panel(0.5, 0.09, 500, 90, (p, ctx) => {
-      const hov = p.hit(0, 0, p.pxW, p.pxH, 'dash', () => { view = 'playing'; setDashboard(true); });
+    // Under the screen: open the dashboard, and turn the game's sound on or off.
+    const pill = panel(0.68, 0.09, 680, 90, (p, ctx) => {
+      const hov = p.hit(0, 0, 480, p.pxH, 'dash', () => { view = 'playing'; setDashboard(true); });
       ctx.fillStyle = hov ? C.hover : 'rgba(23,28,38,.85)';
-      rr(ctx, 0, 0, p.pxW, p.pxH, 45);
+      rr(ctx, 0, 0, 480, p.pxH, 45);
       ctx.fill();
-      ctx.fillStyle = C.text;
-      ctx.font = '600 36px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('☰  Dashboard', p.pxW / 2, p.pxH / 2 + 1);
+      text(ctx, '☰  Dashboard', 240, p.pxH / 2 + 1, { size: 36, weight: 600, align: 'center' });
+      const m = isMuted();
+      const hm = p.hit(500, 0, 180, p.pxH, 'mute', () => setMuted(!m));
+      ctx.fillStyle = hm ? C.hover : m ? 'rgba(224,86,107,.85)' : 'rgba(23,28,38,.85)';
+      rr(ctx, 500, 0, 180, p.pxH, 45);
+      ctx.fill();
+      text(ctx, m ? '🔇' : '🔊', 590, p.pxH / 2 + 2, { size: 40, align: 'center' });
     });
     pill.mesh.visible = false;
     rig.add(pill.mesh);
+    let screenGrab = null; // the giant screen's grab bar (made with the others below)
 
     function layoutScreen() {
       const s = screenCfg();
@@ -698,6 +789,10 @@
       const ps = Math.max(1, s.distance / 2.5);
       pill.mesh.scale.setScalar(ps);
       pill.mesh.position.set(0, y - h / 2 - 0.08 - 0.045 * ps, -s.distance + 0.02);
+      if (screenGrab) {
+        screenGrab.bar.mesh.scale.setScalar(ps * 1.5);
+        screenGrab.bar.mesh.position.set(0, pill.mesh.position.y - 0.1 * ps, -s.distance + 0.03);
+      }
     }
 
     // Where the person's head is, and which way they face (yaw only).
@@ -745,11 +840,23 @@
       pill.mesh.visible = !open && !!xr.game;
       if (kb.visible) showKeyboard(true);
     }
-    function showKeyboard(on) {
+    function showKeyboard(on, near) {
+      const was = kb.visible;
       kb.visible = on;
-      if (on) {
-        // Under the dashboard if it's open, otherwise low in front of you, tilted like a real keyboard.
-        if (dashOpen) {
+      if (!on) kb.moved = false;
+      // Once you've moved the keyboard yourself, it stays where you put it until it's hidden.
+      if (on && (near || !was || !kb.moved)) {
+        kb.moved = false;
+        const nearPos = near ? near.getWorldPosition(new T.Vector3()) : null;
+        if (nearPos) {
+          // Under the window you're typing into.
+          headYaw();
+          const yaw = Math.atan2(-(nearPos.x - headPos.x), -(nearPos.z - headPos.z));
+          kbGroup.position.set(nearPos.x, Math.max(0.8, nearPos.y - near.scale.y * (near.userData.halfH || 0.5) - 0.35), nearPos.z);
+          kbGroup.rotation.set(0, yaw, 0);
+          kbGroup.translateZ(0.4);
+        } else if (dashOpen) {
+          // Under the dashboard if it's open, otherwise low in front of you, tilted like a real keyboard.
           kbGroup.position.copy(dashGroup.position);
           kbGroup.rotation.set(0, dashGroup.rotation.y, 0);
           kbGroup.translateY(-1.05);
@@ -760,10 +867,170 @@
           kbGroup.rotation.set(0, yaw, 0);
         }
         keyboard.mesh.rotation.x = -0.6;
-        keyboard.redraw();
       }
+      if (on) keyboard.redraw();
       kbGroup.visible = on;
       bar.redraw();
+    }
+
+    // ---------- grab bars: hold the trigger on one to move what it's under
+    const grabs = [];
+    function grabBar(group, { y, z = 0.01, onClose, onGrab, yawOnly = false }) {
+      const g = { group, active: null, yawOnly, onGrab };
+      g.bar = panel(0.6, 0.07, 600, 70, (p, ctx) => {
+        const hov = p.hit(140, 0, 320, 70, 'grab', () => {}, { grab: g });
+        ctx.fillStyle = g.active ? C.accent : hov ? '#e3efff' : 'rgba(205,216,232,.72)';
+        rr(ctx, 160, 22, 280, 26, 13);
+        ctx.fill();
+        if (onClose) {
+          const hc = p.hit(486, 5, 60, 60, 'close', onClose);
+          ctx.fillStyle = hc ? C.danger : 'rgba(23,28,38,.9)';
+          ctx.beginPath(); ctx.arc(516, 35, 28, 0, Math.PI * 2); ctx.fill();
+          text(ctx, '✕', 516, 37, { size: 30, weight: 700, align: 'center' });
+        }
+      });
+      g.bar.mesh.position.set(0, y, z);
+      g.bar.mesh.userData.grab = g;
+      group.add(g.bar.mesh);
+      g.bar.redraw();
+      grabs.push(g);
+      return g;
+    }
+    function startGrab(h, g, hit) {
+      if (g.active) return;
+      g.onGrab?.();
+      g.active = h;
+      h.grab = g;
+      h.grabDist = hit.distance;
+      g.bar.redraw();
+    }
+    function endGrab(h) {
+      const g = h.grab;
+      h.grab = null;
+      if (!g) return;
+      g.active = null;
+      g.bar.redraw();
+    }
+    const grabPoint = new T.Vector3();
+    const grabOff = new T.Vector3();
+    // Keeps the grab bar on the end of the laser, with the thing turned to face you.
+    function moveGrab(h) {
+      const g = h.grab;
+      const ay = h.source?.gamepad?.axes?.[3] ?? 0;
+      if (Math.abs(ay) > 0.25) h.grabDist = Math.min(12, Math.max(0.35, h.grabDist - ay * 0.04));
+      grabPoint.copy(origin).addScaledVector(dir, h.grabDist);
+      headYaw();
+      const grp = g.group;
+      if (g.yawOnly) grp.rotation.set(0, Math.atan2(headPos.x - grabPoint.x, headPos.z - grabPoint.z), 0);
+      else { grp.position.copy(grabPoint); grp.lookAt(headPos); }
+      grabOff.copy(g.bar.mesh.position).multiply(grp.scale).applyQuaternion(grp.quaternion);
+      grp.position.copy(grabPoint).sub(grabOff);
+    }
+    grabBar(dashGroup, { y: -0.81, z: 0.08, onClose: () => setDashboard(false) });
+    grabBar(kbGroup, { y: -0.29, z: 0.18, onClose: () => { showKeyboard(false); dash.redraw(); }, onGrab: () => { kb.moved = true; } });
+    screenGrab = grabBar(rig, { y: 0, yawOnly: true });
+
+    // ---------- app windows: Videos, Music, Chat, Maps, Draw (assets/vr-apps.js)
+    const DOCK_SCALE = 0.3;
+    function refreshWindows() { for (const w of windows) if (w.open) w.dirty = true; }
+    onPic = refreshWindows;
+    function makeKit(win) {
+      return {
+        T, C, rr, fitText, hue, text, wrap, img, button,
+        // Opens the VR keyboard on a text box: { id, name, value, enter(v), change(v), keepOpen }.
+        type(t) { kb.target = { ...t, win, value: t.value || '' }; showKeyboard(true, win.docked ? null : win.group); refreshWindows(); },
+        typing(id) { return kb.visible && typeof kb.target === 'object' && kb.target.id === id ? kb.target.value : null; },
+        clearTyping(id) { if (typeof kb.target === 'object' && kb.target.id === id) kb.target.value = ''; },
+      };
+    }
+    function applyScale(win) { win.group.scale.setScalar(win.scale * (win.docked ? DOCK_SCALE : 1)); }
+    for (const def of window.WDVRApps || []) {
+      const win = { def, open: false, docked: null, dirty: true, scale: 1, group: new T.Group() };
+      const self = {
+        redraw: () => { win.dirty = true; },
+        close: () => closeWindow(win),
+        dock: (h) => dockWindow(win, h),
+        undock: () => undockWindow(win, true),
+        get docked() { return !!win.docked; },
+        scale: (f) => { win.scale = Math.min(3, Math.max(0.4, win.scale * f)); applyScale(win); },
+      };
+      try { win.api = def.create(makeKit(win), self); } catch (e) { console.error(e); continue; }
+      win.content = panel(def.w, def.h, def.pxW, def.pxH, (p, ctx) => {
+        ctx.fillStyle = C.panel;
+        rr(ctx, 0, 0, p.pxW, p.pxH, 36);
+        ctx.fill();
+        ctx.strokeStyle = C.line;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        try { win.api.draw(p, ctx); } catch (e) { console.error(e); }
+      });
+      win.content.mesh.userData.win = win;
+      win.group.add(win.content.mesh);
+      win.grab = grabBar(win.group, { y: -def.h / 2 - 0.06, onClose: () => closeWindow(win), onGrab: () => { if (win.docked) undockWindow(win, false); } });
+      win.group.visible = false;
+      win.group.userData.halfH = def.h / 2;
+      scene.add(win.group);
+      windows.push(win);
+    }
+    function placeWindow(win) {
+      const base = headYaw();
+      // Side by side around you, next to the dashboard if it's open.
+      const n = windows.filter((w) => w.open && w !== win && !w.docked).length;
+      const offs = dashOpen ? [0.95, -0.95, 1.8, -1.8, 0] : [0, 0.95, -0.95, 1.8, -1.8];
+      const yaw = base + offs[n % offs.length];
+      const d = 1.6;
+      win.group.position.set(headPos.x - Math.sin(yaw) * d, Math.max(1.1, headPos.y - 0.05), headPos.z - Math.cos(yaw) * d);
+      win.group.rotation.set(0, yaw, 0);
+    }
+    function openWindow(win) {
+      win.open = true;
+      win.group.visible = true;
+      if (!win.docked) placeWindow(win);
+      try { win.api.open?.(); } catch (e) { console.error(e); }
+      win.dirty = true;
+      bar.redraw();
+    }
+    function closeWindow(win) {
+      if (!win.open) return;
+      for (const h of hands) { if (h.grab === win.grab) endGrab(h); if (h.drag?.win === win) h.drag = null; }
+      try { win.api.close?.(); } catch (e) { console.error(e); }
+      if (win.docked) undockWindow(win, false);
+      win.open = false;
+      win.group.visible = false;
+      if (kb.visible && typeof kb.target === 'object' && kb.target.win === win) showKeyboard(false);
+      bar.redraw();
+    }
+    function toggleWindow(win) { if (win.open) closeWindow(win); else openWindow(win); }
+    // Docks a window just above the other hand (not the one pointing): it follows that hand and turns to face you.
+    function dockWindow(win, h) {
+      const other = hands.find((x) => x !== h && x.source) || hands[h ? 1 - h.i : 0];
+      for (const w of windows) if (w !== win && w.docked === other) undockWindow(w, true);
+      win.docked = other;
+      applyScale(win);
+      followHand(win);
+      win.dirty = true;
+    }
+    function undockWindow(win, place) {
+      if (!win.docked) return;
+      win.docked = null;
+      applyScale(win);
+      if (place) placeWindow(win);
+      win.dirty = true;
+    }
+    const handPos = new T.Vector3();
+    function followHand(win) {
+      grips[win.docked.i].getWorldPosition(handPos);
+      headYaw();
+      const s = win.group.scale.y;
+      win.group.position.set(handPos.x, handPos.y + 0.06 + (win.def.h / 2 + 0.1) * s, handPos.z);
+      win.group.lookAt(headPos);
+    }
+    function setMuted(m) {
+      try { localStorage.setItem('wd_muted', JSON.stringify(!!m)); } catch {}
+      applyMute();
+      bar.redraw();
+      pill.redraw();
+      if (view === 'playing') dash.redraw();
     }
 
     // ---------- games
@@ -784,6 +1051,7 @@
       aspect = 16 / 9;
       pic.width = 1280; pic.height = 720;
       drawMessage(`Loading ${g.name}…`);
+      applyMute();
       $('vr-frame').src = gameUrl(g);
       try {
         const recent = read('wd_recent', []);
@@ -833,6 +1101,7 @@
     const ray = new T.Raycaster();
     const cmf = CMF?.XRControllerModelFactory ? new CMF.XRControllerModelFactory() : null;
     const hmf = HMF?.XRHandModelFactory ? new HMF.XRHandModelFactory() : null;
+    const grips = [];
     const hands = [0, 1].map((i) => {
       const c = renderer.xr.getController(i);
       const line = new T.Line(
@@ -843,11 +1112,14 @@
       const dot = new T.Mesh(track(new T.SphereGeometry(0.01, 12, 8)), track(new T.MeshBasicMaterial({ color: 0xffffff })));
       dot.visible = false;
       scene.add(c, dot);
+      const grip = renderer.xr.getControllerGrip(i);
+      grips[i] = grip;
+      scene.add(grip);
       try {
-        if (cmf) { const grip = renderer.xr.getControllerGrip(i); grip.add(cmf.createControllerModel(grip)); scene.add(grip); }
+        if (cmf) grip.add(cmf.createControllerModel(grip));
         if (hmf) { const hand = renderer.xr.getHand(i); hand.add(hmf.createHandModel(hand, 'mesh')); scene.add(hand); }
       } catch {}
-      const h = { i, c, line, dot, source: null, pressed: false, hit: null, lastUV: null, downOnScreen: false, stick: {}, btn: {} };
+      const h = { i, c, line, dot, source: null, pressed: false, hit: null, lastUV: null, downOnScreen: false, stick: {}, btn: {}, grab: null, drag: null };
       c.addEventListener('connected', (e) => { h.source = e.data; });
       c.addEventListener('disconnected', () => { h.source = null; });
       c.addEventListener('selectstart', () => {
@@ -857,12 +1129,24 @@
         if (!hit) return;
         if (hit.object === screen) sendPointer('down', true, hit.uv.x, hit.uv.y);
         else {
-          const b = hit.object.userData.panel?.at(hit.uv);
-          if (b?.act) { b.act(); pulse(h, 0.25, 25); }
+          const p = hit.object.userData.panel;
+          const b = p?.at(hit.uv);
+          if (b?.grab) { startGrab(h, b.grab, hit); pulse(h, 0.3, 30); return; }
+          const [x, y] = p ? p.px(hit.uv) : [0, 0];
+          if (b?.act) { b.act(x, y, h); pulse(h, 0.25, 25); return; }
+          // Dragging on a window (the map, the drawing).
+          const win = hit.object.userData.win;
+          try { if (win?.api.pointer?.('down', x, y, h)) h.drag = { win, mesh: hit.object, x, y }; } catch (e) { console.error(e); }
         }
       });
       c.addEventListener('selectend', () => {
         h.pressed = false;
+        if (h.grab) endGrab(h);
+        if (h.drag) {
+          const d = h.drag;
+          h.drag = null;
+          try { d.win.api.pointer?.('up', d.x, d.y, h); } catch (e) { console.error(e); }
+        }
         if (!h.downOnScreen) return;
         h.downOnScreen = false;
         const uv = h.hit?.object === screen ? h.hit.uv : h.lastUV;
@@ -901,7 +1185,11 @@
         }
         h.btn.page = any;
       }
-      const toGame = !dashOpen && !!xr.game;
+      // Pointing at a window that uses the stick (the map zooms, the chat scrolls), or holding a grab bar
+      // (the stick moves it nearer or farther), keeps the stick away from the game.
+      const win = h.hit?.object?.userData?.win;
+      if (!h.grab && win?.api.stick) { try { win.api.stick(ax, ay, h); } catch (e) { console.error(e); } }
+      const toGame = !dashOpen && !!xr.game && !h.grab && !win?.api.stick;
       const [L, R, U, D] = STICK[side] || STICK.right;
       const who = 'stick' + side;
       setKey(L, toGame && st.L, who); setKey(R, toGame && st.R, who);
@@ -909,8 +1197,13 @@
       for (const [idx, key] of Object.entries(BTN[side] || {})) setKey(key, toGame && !!gp.buttons[idx]?.pressed, side + idx);
     }
 
+    // For testing in a headset emulator: /1/?vr=1&vrdebug shows the 3D side as window.WDVR.debug.
+    if (new URLSearchParams(location.search).has('vrdebug')) {
+      window.WDVR.debug = { T, scene, renderer, panels, windows, grabs, hands, dash, bar, keyboard, kbGroup, dashGroup, rig, screen, pill, kb, setDashboard, openGame, openWindow, closeWindow };
+    }
+
     // ---------- the frame loop
-    dash.redraw(); bar.redraw();
+    for (const p of panels) p.redraw(); // draw everything once (the screen pill was blank until something redrew it)
     let frames = 0;
     let lastClock = '';
     renderer.setAnimationLoop(() => {
@@ -945,17 +1238,21 @@
           }
         }
       }
+      for (const w of windows) if (w.open && w.docked) followHand(w);
       // 2. Lasers, hover, clicks and buttons.
       const targets = [];
       if (dashGroup.visible) targets.push(dash.mesh, bar.mesh);
       if (kbGroup.visible) targets.push(keyboard.mesh);
       if (rig.visible) { targets.push(screen); if (pill.mesh.visible) targets.push(pill.mesh); }
+      for (const w of windows) if (w.open) targets.push(w.content.mesh);
+      for (const g of grabs) if (inView(g.bar.mesh)) targets.push(g.bar.mesh);
       const hovers = new Map();
       for (const h of hands) {
         if (!h.source || h.source.targetRayMode === 'gaze') { h.dot.visible = false; h.line.visible = false; continue; }
         h.line.visible = true;
         origin.setFromMatrixPosition(h.c.matrixWorld);
         dir.set(0, 0, -1).transformDirection(h.c.matrixWorld);
+        if (h.grab) moveGrab(h);
         ray.set(origin, dir);
         const hit = ray.intersectObjects(targets, false)[0] || null;
         h.hit = hit;
@@ -963,6 +1260,13 @@
           h.dot.visible = true;
           h.dot.position.copy(hit.point);
           h.line.scale.z = hit.distance;
+          if (h.drag && hit.object === h.drag.mesh) {
+            const [x, y] = hit.object.userData.panel.px(hit.uv);
+            if (Math.abs(x - h.drag.x) > 0.5 || Math.abs(y - h.drag.y) > 0.5) {
+              h.drag.x = x; h.drag.y = y;
+              try { h.drag.win.api.pointer?.('move', x, y, h); } catch (e) { console.error(e); }
+            }
+          }
           if (hit.object === screen) {
             const last = h.lastUV;
             if (!last || Math.abs(last.x - hit.uv.x) > 0.0008 || Math.abs(last.y - hit.uv.y) > 0.0008) {
@@ -990,7 +1294,14 @@
         const id = hovers.get(p) ?? null;
         if (p.hover !== id) { p.hover = id; p.redraw(); }
       }
-      // 3. The clock on the bar.
+      // 3. The windows: let them update, and redraw the ones that changed.
+      const now = performance.now();
+      for (const w of windows) {
+        if (!w.open) continue;
+        try { w.api.tick?.(now); } catch (e) { console.error(e); }
+        if (w.dirty) { w.dirty = false; w.content.redraw(); }
+      }
+      // 4. The clock on the bar.
       const clock = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
       if (clock !== lastClock) { lastClock = clock; bar.redraw(); }
       renderer.render(scene, renderer.xr.getCamera());
@@ -998,6 +1309,9 @@
 
     session.addEventListener('end', () => {
       renderer.setAnimationLoop(null);
+      for (const w of windows) { try { if (w.open) w.api.close?.(); } catch {} }
+      onPic = null;
+      document.documentElement.classList.remove('wd-xr-on');
       closeGame();
       window.__wdXR = false;
       xr.session = null;
