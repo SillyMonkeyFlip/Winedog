@@ -836,4 +836,9 @@ dialog.pfp-ed { width: min(720px, calc(100vw - 20px)); padding: 20px; }
 /* The game shown on the giant VR screen runs here, out of sight but still laid out at a normal size. */
 .vr-host { position: fixed; left: 0; top: 0; width: 1280px; height: 720px; opacity: 0; pointer-events: none; z-index: -1; overflow: hidden; }
 .vr-host iframe { width: 100%; height: 100%; border: 0; display: block; }
+/* In VR the Videos and Music players keep playing for the VR windows (assets/vr-apps.js), so their tabs stay laid out, out of sight. */
+html.wd-xr-on #view-videos[hidden], html.wd-xr-on #view-music[hidden] {
+  display: block !important; position: fixed; left: 0; top: 0; width: 1280px; height: 720px;
+  opacity: 0; pointer-events: none; z-index: -1; overflow: hidden;
+}
 .rail .vr-rail-btn { color: var(--accent); }

@@ -547,5 +547,33 @@
     },
     pause() { try { player?.pauseVideo?.(); } catch {} },
     parse,
+    // For the Videos window in VR (assets/vr-apps.js).
+    vr: {
+      state() {
+        let st = -1, dur = 0;
+        try { st = player?.getPlayerState?.() ?? -1; dur = player?.getDuration?.() || 0; } catch {}
+        const t = now();
+        const i = current && lines.length ? lineAt(t) : -1;
+        const line = i >= 0 && t < lines[i].start + Math.max(lines[i].dur, 1.2) + 0.4 ? lines[i].text : '';
+        return {
+          current, title: current ? titles[keyOf(current)] || '' : '', playing: st === 1, buffering: st === 3,
+          time: t, dur, line, queue: read(LS.queue, []), history: read(LS.history, []), error: $('vid-error').textContent,
+        };
+      },
+      title(v) { const k = keyOf(v); if (!titles[k]) titleFor(v); return titles[k] || ''; },
+      play(v) { play({ id: v.id, list: v.list || null, start: v.start || 0 }); },
+      toggle() {
+        try {
+          if (player?.getPlayerState?.() === 1) player.pauseVideo();
+          else if (player?.playVideo) player.playVideo();
+          else if (current) play(current, { addToHistory: false });
+        } catch {}
+      },
+      seek(t) { seek(Math.max(0, t)); },
+      next() { playNext(false); },
+      queue(v) { write(LS.queue, [...read(LS.queue, []), { id: v.id, list: v.list || null }]); renderLists(); },
+      unqueue(i) { const a = read(LS.queue, []); a.splice(i, 1); write(LS.queue, a); renderLists(); },
+      thumb, keyOf,
+    },
   };
 })();

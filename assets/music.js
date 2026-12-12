@@ -559,7 +559,9 @@
   audio.addEventListener('pause', () => { if (using === 'audio' && !audio.ended) setState('paused'); });
   audio.addEventListener('ended', () => { if (using === 'audio') ended(); });
 
+  let muState = 'paused';
   function setState(st) {
+    muState = st;
     playing = st === 'playing';
     $('mu-toggle').innerHTML = st === 'playing' ? PAUSE : st === 'loading' ? LOADING : PLAY;
     $('mu-toggle').title = st === 'playing' ? 'Pause' : 'Play';
@@ -635,16 +637,33 @@
 
   // ---------------------------------------------------------------- tab
 
-  M.register('music', {
-    show() {
-      if (started) { syncPlaylists(); return; }
-      started = true;
-      syncPlaylists();
-      renderToggles();
-      setState('paused');
-      showList('Top songs', topSongs);
-      const last = read(LS.last, null);
-      if (last) { current = last; renderNow(); }
-    },
-  });
+  function showTab() {
+    if (started) { syncPlaylists(); return; }
+    started = true;
+    syncPlaylists();
+    renderToggles();
+    setState('paused');
+    showList('Top songs', topSongs);
+    const last = read(LS.last, null);
+    if (last) { current = last; renderNow(); }
+  }
+  M.register('music', { show: showTab });
+
+  // For the Music window in VR (assets/vr-apps.js).
+  window.WDMusic = {
+    init: () => { if (!started) showTab(); },
+    state: () => ({
+      current, playing, loading: muState === 'loading', list, listTitle, pos: pos(), dur: dur(), mode, shuffle, repeat,
+      liked: read(LS.liked, []), recent: read(LS.recent, []), preview: using === 'audio',
+    }),
+    search(q) { q = (q || '').trim(); if (q) showList(`Results for "${q}"`, () => searchSongs(q)); else showList('Top songs', topSongs); },
+    playFrom(items, i) { queue = items.slice(); qi = i; start(queue[qi]); },
+    toggle() { if (playing) pause(); else resume(); },
+    next: () => next(false), prev, seek: seekTo,
+    like: toggleLike,
+    isLiked: (s) => !!s && read(LS.liked, []).some((x) => x.id === s.id),
+    setMode(m) { if (m === mode) return; mode = m; write(LS.mode, mode); renderToggles(); if (current && (playing || using)) start(current); },
+    toggleShuffle() { shuffle = !shuffle; write(LS.shuffle, shuffle); renderToggles(); },
+    toggleRepeat() { repeat = !repeat; write(LS.repeat, repeat); renderToggles(); },
+  };
 })();

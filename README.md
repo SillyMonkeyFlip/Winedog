@@ -312,18 +312,34 @@ Pressing it opens **WineDog VR Home**, set up like a VR dashboard:
   (or pinch) to pick. Flick a stick to turn pages.
 - **Giant screen:** a normal game plays on a huge screen in front of you. The laser is the mouse. Left stick is
   W A S D, right stick is the arrow keys, A is Space, B is Enter, X is Z, Y is X, grips are Shift.
-  **Now Playing** on the dashboard has Resume, Restart, Close game, and screen size and distance.
+  **Now Playing** on the dashboard has Resume, Restart, Close game, Mute, and screen size and distance.
   Only the game's canvas goes on the screen, so games made of page buttons (some word and card games) don't show there.
-- **Bottom bar:** Library, Now Playing, Keyboard, Exit VR and a clock. Press a thumbstick in to open or close the dashboard
-  while you play, or point at the Dashboard button under the screen.
+- **Bottom bar:** Library, Now Playing, Keyboard, the app windows (Videos, Music, Chat, Maps, Draw), game sound on/off,
+  Exit VR and a clock. Press a thumbstick in to open or close the dashboard while you play, or point at the Dashboard
+  button under the screen. The speaker button next to it mutes and unmutes the game (the same setting as the player's mute button).
+- **App windows:** Videos, Music, Chat, Maps and Draw open as floating windows that stay up while you play or open
+  other windows. They're drawn for VR, not copies of the tabs:
+  - **Videos:** your queue and history, play/pause, skip, captions from the transcript, and **Dock to hand** (the window
+    follows your other hand, like a watch screen). YouTube doesn't let other pages copy its moving picture, so in VR
+    you get the sound, the cover picture, captions and controls, not the video itself.
+  - **Music:** top songs, search, liked and recent songs, and the usual player buttons.
+  - **Chat:** your friends and groups, the messages, and sending with the VR keyboard.
+  - **Maps:** search a place, drag the map, stick up/down or +/− to zoom, Map or Satellite, and your saved and recent places
+    (OpenStreetMap and Esri tiles, because Google's map can't be drawn in VR).
+  - **Draw:** brush, pencil, eraser and fill with colors and sizes on the same picture as the Draw tab. Pull the trigger
+    harder for a thicker line.
+- **Grab bars:** every window, the dashboard, the keyboard and the giant screen have a bar under them. Point at it, hold
+  the trigger and move your hand to put it anywhere; push the stick forward or back while holding to move it farther or closer.
+  The ✕ next to the bar closes it.
 - **VR keyboard:** types into the game (including its text boxes) or into the library search.
 - **VR games:** real WebXR games. Put an empty file named `vr.txt` in the game's folder (or tick **VR** for it in the
   WineDog Panel) and run **Update Games.bat**. They get a VR badge and a VR games tab. Picking one leaves VR Home and
   opens the game, so its own **Enter VR** button starts it. `Games/Bubble Pop VR` is a small one to try.
 - **From the game player:** the headset button next to the star opens the game you're playing on the giant screen.
 - **Trying it without a headset:** open `/1/?vr=1` to show the button anyway, and `/1/?vr=0` to go back to automatic.
+  Add `&vrdebug` to reach the 3D scene from the console as `WDVR.debug` (used for testing with a headset emulator).
 
-The code is `assets/vr.js` and `assets/game-hook.js` (keeps a giant screen game running while the headset is in VR).
+The code is `assets/vr.js`, `assets/vr-apps.js` (the app windows) and `assets/game-hook.js` (keeps a giant screen game running while the headset is in VR).
 The 3D side uses three.js and its controller models from cdn.jsdelivr.net.
 
 ## WineDog Panel (Windows app) and game categories
