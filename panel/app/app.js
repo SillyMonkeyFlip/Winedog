@@ -308,13 +308,13 @@
       selected = data.games.some((x) => x.path === r.path) ? { kind: 'game', path: r.path }
         : (data.games.find((x) => x.path.startsWith(r.path + '/')) ? { kind: 'game', path: data.games.find((x) => x.path.startsWith(r.path + '/')).path } : null);
       renderGames(); renderEditor(); refreshChanges();
-      toast(into ? `Game added to ${folderName(into)}` : 'Game added');
+      toast(into ? `Game added to ${folderName(into)}` : 'Game added') + (r.link ? ' as a link' : '');
     } catch (e) { toast(e.message, true); }
   }));
 
   $('add-github').addEventListener('click', () => {
     $('gh-error').textContent = '';
-    $('gh-url').value = ''; $('gh-name').value = ''; $('gh-vr').checked = false;
+    $('gh-url').value = ''; $('gh-name').value = ''; $('gh-vr').checked = false; $('gh-link').checked = false;
     $('gh').showModal();
   });
   $('gh-go').addEventListener('click', (e) => {
@@ -323,14 +323,14 @@
     if (!url) { $('gh-error').textContent = 'Paste a GitHub link first.'; return; }
     const into = intoFolder();
     $('gh').close();   // the busy screen can't show over the dialog
-    busy('Downloading the game from GitHub…', async () => {
+    busy($('gh-link').checked ? 'Looking at the game on GitHub…' : 'Downloading the game from GitHub…', async () => {
       try {
-        const r = await local('games/github', { url, name: $('gh-name').value.trim(), vr: $('gh-vr').checked, into });
+        const r = await local('games/github', { url, name: $('gh-name').value.trim(), vr: $('gh-vr').checked, link: $('gh-link').checked, into });
         showOutput(r.output);
         await loadGames();
         if (data.games.some((x) => x.path === r.path)) selected = { kind: 'game', path: r.path };
         renderGames(); renderEditor(); refreshChanges();
-        toast((into ? `Game added to ${folderName(into)}` : 'Game added') +
+        toast((into ? `Game added to ${folderName(into)}` : 'Game added') + (r.link ? ' as a link' : '') +
           (r.vrFound ? ' (found it\'s a VR game)' : r.vr ? ' as a VR game' : '') + '. Publish to put it online.');
       } catch (err) { $('gh-error').textContent = err.message; $('gh').showModal(); }
     });

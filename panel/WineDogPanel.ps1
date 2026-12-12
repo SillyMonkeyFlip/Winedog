@@ -506,22 +506,70 @@ function Local-Route($m, $path, $q, $body) {
         if (-not $game) { Fail 400 ($(if ($sub) { "The folder $sub" } else { 'That repository' }) + ' has no index.html, so it isn''t a web game that can run in the browser. (Games that need building first have to be built, then added with "Add game".)') }
         $files = @(Get-ChildItem -LiteralPath $game -Recurse -File -Force | Where-Object { $_.FullName -notmatch '\\\.git(hub)?\\' })
         $big = @($files | Where-Object { $_.Length -gt 100MB })
-        if ($big.Count) { Fail 400 ("GitHub can't hold files over 100 MB, so this game couldn't be published. Too big: " + (($big | ForEach-Object { $_.Name }) -join ', ')) }
+        if ($big.Count -and -not $body.link) { Fail 400 ("GitHub can't hold files over 100 MB, so this game couldn't be published. Too big: " + (($big | ForEach-Object { $_.Name }) -join ', ')) }
         # VR: a game that asks for WebXR (navigator.xr, immersive-vr, A-Frame, three.js renderer.xr, Unity WebXR).
         $vrFound = $false
         foreach ($f in ($files | Where-Object { $_.Extension -match '^\.(html?|js|mjs)$' -and $_.Length -lt 8MB } | Select-Object -First 300)) {
           $t = [IO.File]::ReadAllText($f.FullName)
           if ($t -match "navigator\.xr|immersive-vr|<a-scene|aframe(\.min)?\.js|renderer\.xr|\.xr\.enabled|WebXRManager|webxr") { $vrFound = $true; break }
         }
-        New-Item -ItemType Directory -Path $dest | Out-Null
-        Get-ChildItem -LiteralPath $game -Force | Where-Object { $_.Name -notin '.git', '.github' } |
-          ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $dest -Recurse -Force }
         $vr = $vrFound -or [bool]$body.vr
+        $linkUrl = $null
+        if ($body.link) {
+          # Link only: the game stays on GitHub. Its folder here just holds a small index.html that opens it
+          # from there, so it works like any other game on the site (categories, VR, Special).
+          $inRepo = ''
+          if ($game.Length -gt $top.FullName.Length) { $inRepo = $game.Substring($top.FullName.Length + 1) -replace '\\', '/' }
+          $webPath = (@($inRepo -split '/' | Where-Object { $_ } | ForEach-Object { [Uri]::EscapeDataString($_) }) -join '/')
+          if ($webPath) { $webPath += '/' }
+          # Its GitHub Pages site if it has one (that follows the owner's updates), otherwise the files
+          # straight from the repository through githack, fixed to today's version.
+          $low = $owner.ToLower()
+          $pages = if ($repo -ieq "$low.github.io") { "https://$low.github.io/$webPath" } else { "https://$low.github.io/$repo/$webPath" }
+          try {
+            $q = [Net.HttpWebRequest]::Create($pages + 'index.html'); $q.Method = 'HEAD'; $q.UserAgent = 'WineDogPanel'; $q.Timeout = 15000
+            $res = $q.GetResponse(); if ([int]$res.StatusCode -eq 200) { $linkUrl = $pages }; $res.Close()
+          } catch { }
+          if (-not $linkUrl) {
+            $sha = $null
+            try {
+              $wc2 = New-Object Net.WebClient; $wc2.Headers['User-Agent'] = 'WineDogPanel'
+              $sha = ($wc2.DownloadString("https://api.github.com/repos/$owner/$repo/commits/$ref") | ConvertFrom-Json).sha
+            } catch { }
+            if (-not $sha) { Fail 502 'Couldn''t ask GitHub which version to link to. Try again in a minute, or add it without "Link only".' }
+            $linkUrl = "https://rawcdn.githack.com/$owner/$repo/$sha/${webPath}index.html"
+          }
+          New-Item -ItemType Directory -Path $dest | Out-Null
+          $title = [Net.WebUtility]::HtmlEncode($name); $src = [Net.WebUtility]::HtmlEncode($linkUrl)
+          # VR games go to the game's own page (WebXR is happiest there); the rest open inside this one.
+          $open = if ($vr) { "<script>location.replace(document.querySelector('iframe').src)</script>" } else { "<script>document.querySelector('iframe').focus()</script>" }
+          $html = @"
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>$title</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Made by WineDog Panel. This game isn't stored on WineDog: it loads from GitHub (github.com/$owner/$repo). -->
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}iframe{border:0;width:100%;height:100%;display:block}</style>
+</head><body>
+<iframe src="$src" allow="fullscreen; autoplay; gamepad; clipboard-read; clipboard-write; xr-spatial-tracking" allowfullscreen></iframe>
+$open
+</body></html>
+"@
+          [IO.File]::WriteAllText((Join-Path $dest 'index.html'), $html, $utf8)
+          [IO.File]::WriteAllText((Join-Path $dest 'link.txt'), "This game loads from $linkUrl`r`n(github.com/$owner/$repo). Only its picture is kept here.`r`n", $utf8)
+          # Its picture, for the tile on the Games page.
+          $pic = Get-ChildItem -LiteralPath $game -File | Where-Object { $imageExt -contains $_.Extension.ToLower() -and $_.Length -lt 3MB } |
+            Sort-Object { if ($_.BaseName -match '^(cover|icon|logo|thumb)') { 0 } elseif ($_.BaseName -match 'favicon') { 2 } else { 1 } } | Select-Object -First 1
+          if ($pic) { Copy-Cover $pic.FullName $dest | Out-Null }
+        } else {
+          New-Item -ItemType Directory -Path $dest | Out-Null
+          Get-ChildItem -LiteralPath $game -Force | Where-Object { $_.Name -notin '.git', '.github' } |
+            ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $dest -Recurse -Force }
+        }
         if ($vr) { [IO.File]::WriteAllText((Join-Path $dest 'vr.txt'), "This is a VR (WebXR) game. On a VR headset it shows in the VR tab.`r`n", $utf8) }
         [IO.File]::WriteAllText((Join-Path $dest 'source.txt'), "Added from https://github.com/$owner/$repo with WineDog Panel.`r`n", $utf8)
       } finally { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
       $rel = $dest.Substring($gamesDir.Length + 1) -replace '\\', '/'
-      return @{ ok = $true; path = $rel; vr = $vr; vrFound = $vrFound; output = (Update-Games) }
+      return @{ ok = $true; path = $rel; vr = $vr; vrFound = $vrFound; link = $linkUrl; output = (Update-Games) }
     }
     '^POST /local/games/folder$' {
       # A new game folder: a folder with folder.txt in it, and a cover picture if one is picked.

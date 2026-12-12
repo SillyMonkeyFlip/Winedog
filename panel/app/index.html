@@ -132,6 +132,8 @@
         Only add games you have the right to share.</p>
       <input id="gh-url" placeholder="https://github.com/someone/some-game" autocomplete="off" spellcheck="false" required>
       <input id="gh-name" placeholder="Name on WineDog (optional, the repository's name if empty)" maxlength="80" autocomplete="off">
+      <label class="check"><input type="checkbox" id="gh-link"> Link only: don't download it, the game loads from GitHub</label>
+      <p class="muted small">Link only keeps just a small page and the game's picture in your Winedog folder. The game breaks if its owner deletes the repository.</p>
       <label class="check"><input type="checkbox" id="gh-vr"> It's a VR game</label>
       <p class="muted small">VR (WebXR) games are found by themselves. Tick this if it's VR and isn't marked VR after adding.</p>
       <div class="error" id="gh-error"></div>
