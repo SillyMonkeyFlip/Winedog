@@ -1065,6 +1065,14 @@
                       "iconAuto":  true
                   },
                   {
+                      "name":  "TRES",
+                      "path":  "TRES",
+                      "icon":  "cover.webp",
+                      "iconAuto":  false,
+                      "vr":  true,
+                      "special":  true
+                  },
+                  {
                       "name":  "Typing Test",
                       "path":  "Typing Test",
                       "icon":  "cover.png",
