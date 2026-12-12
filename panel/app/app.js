@@ -36,7 +36,7 @@
     t.classList.toggle('bad', !!bad);
     t.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { t.hidden = true; }, bad ? 6000 : 3000);
+    toastTimer = setTimeout(() => { t.hidden = true; }, bad ? 12000 : 3000);
   }
   function showOutput(text) {
     if (!text) return;
@@ -540,30 +540,54 @@
       const r = await local('changes');
       gitOk = r.git;
       const n = r.files.length;
-      $('change-count').hidden = !n;
-      $('change-count').textContent = n;
+      const ahead = r.ahead || 0;
+      $('change-count').hidden = !(n || ahead);
+      $('change-count').textContent = n || ahead;
+      const waiting = ahead ? el('div', { textContent: `${ahead} saved change${ahead === 1 ? ' is' : 's are'} waiting to go online (a publish that didn't finish). Publish sends ${ahead === 1 ? 'it' : 'them'}.` }) : null;
       if (!r.git) {
         $('changes').textContent = 'git wasn\'t found on this computer. Use GitHub Desktop to commit and push instead.';
-      } else if (!n) {
+      } else if (!n && !ahead) {
         $('changes').textContent = 'Nothing to publish. Everything is online.';
+      } else if (!n) {
+        $('changes').replaceChildren(waiting);
       } else {
         $('changes').replaceChildren(el('div', { textContent: `${n} changed file${n === 1 ? '' : 's'}:` }),
-          el('ul', {}, r.files.slice(0, 40).map((f) => el('li', { textContent: f })), n > 40 ? el('li', { textContent: `…and ${n - 40} more` }) : null));
+          el('ul', {}, r.files.slice(0, 40).map((f) => el('li', { textContent: f })), n > 40 ? el('li', { textContent: `…and ${n - 40} more` }) : null), waiting);
       }
-      $('publish').disabled = !r.git || !n;
+      $('publish').disabled = !r.git || !(n || ahead);
+      if (r.running && !publishing) watchPublish();
     } catch (e) { $('changes').textContent = e.message; }
   }
-  $('publish').addEventListener('click', () => busy('Publishing…', async () => {
+
+  // Publishing runs in the background on the app's side: this follows it until it's done.
+  let publishing = false;
+  const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  function watchPublish() {
+    publishing = true;
+    return busy('Publishing…', async () => {
+      try {
+        let s;
+        for (;;) {
+          try { s = await local('publish/status'); }
+          catch (e) { if (e.status === 404) { s = { running: false, result: { ok: false, message: 'Restart WineDog Panel to finish updating it, then Publish again.' } }; break; } await wait(2000); continue; }
+          if (s.text) $('busy-text').textContent = s.text;
+          if (!s.running) break;
+          await wait(1000);
+        }
+        const r = s.result || { ok: false, message: 'Publishing stopped without saying why.' };
+        $('pub-log').hidden = !(r.message || r.output);
+        $('pub-log').textContent = (r.message ? r.message + '\n\n' : '') + (r.output || '');
+        if (r.ok) { toast((r.message || 'Published.') + ' The site updates in a minute or two.'); $('pub-msg').value = ''; }
+        else toast(r.message || 'Publishing didn\'t work. See the details below.', true);
+      } finally { publishing = false; refreshChanges(); }
+    });
+  }
+  $('publish').addEventListener('click', async () => {
     try {
-      const r = await local('publish', { message: $('pub-msg').value });
-      $('pub-log').hidden = false;
-      $('pub-log').textContent = r.output || '';
-      if (r.ok) { toast('Published. The site updates in a minute or two.'); $('pub-msg').value = ''; }
-      else if (r.step === 'push') toast('Saved as a commit, but it couldn\'t push. GitHub Desktop is opening: click Push origin there.', true);
-      else toast('Publishing didn\'t work. See the details below.', true);
-      refreshChanges();
+      await local('publish', { message: $('pub-msg').value });
+      await watchPublish();
     } catch (e) { toast(e.message, true); }
-  }));
+  });
   $('open-ghd').addEventListener('click', () => local('github-desktop', {}).catch((e) => toast(e.message, true)));
 
   // ---------------------------------------------------------------- views

@@ -192,7 +192,176 @@ function Git([string[]]$a) {
     return @{ code = $LASTEXITCODE; out = $out.TrimEnd() }
   } finally { $ErrorActionPreference = $old }
 }
+# How big each commit part is, and how many tries each push gets. (WINEDOG_PART_MB and WINEDOG_PUSH_TRIES change them, for testing.)
+$PartMB = 40; if ($env:WINEDOG_PART_MB) { $PartMB = [double]$env:WINEDOG_PART_MB }
+$PushTries = 4; if ($env:WINEDOG_PUSH_TRIES) { $PushTries = [int]$env:WINEDOG_PUSH_TRIES }
 $publishPaths = @('Games', 'Tab Presets')
+
+# ------------------------------------------------------------------ publishing
+# Publishing runs in the background so a big push can take as long as it needs while the panel shows
+# how far it got. Big changes are committed in parts of about $PartMB MB, and each part is pushed on its
+# own, with a few tries if the connection drops. Parts that made it stay online, so "Publish" again
+# carries on from where it stopped.
+$pub = [hashtable]::Synchronized(@{ running = $false; text = ''; result = $null })
+$pubPs = $null
+$publishJob = {
+  param($git, $root, $msg, $st, $paths, $PartMB, $Tries)
+  $ErrorActionPreference = 'Stop'
+  $utf8 = New-Object System.Text.UTF8Encoding $false
+  $log = New-Object System.Collections.Generic.List[string]
+  function Say($t) { $st.text = $t }
+  function Quote($s) {
+    if ($s -and $s -notmatch '[\s"]') { return $s }
+    return '"' + (($s -replace '(\\*)"', '$1$1\"') -replace '(\\+)$', '$1$1') + '"'
+  }
+  # Runs git and returns its exit code and output (UTF-8, so names with accents come through right).
+  function G([string[]]$a, [switch]$Quiet) {
+    $psi = New-Object Diagnostics.ProcessStartInfo $git
+    $psi.Arguments = (@('-C', $root) + $a | ForEach-Object { Quote $_ }) -join ' '
+    $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+    $psi.StandardOutputEncoding = $utf8; $psi.StandardErrorEncoding = $utf8
+    $psi.EnvironmentVariables['GIT_TERMINAL_PROMPT'] = '0'
+    $p = [Diagnostics.Process]::Start($psi)
+    $err = $p.StandardError.ReadToEndAsync()
+    $out = $p.StandardOutput.ReadToEnd()
+    $p.WaitForExit()
+    $text = ($out + $err.Result).TrimEnd()
+    if (-not $Quiet -and $text) { $log.Add($text) }
+    return @{ code = $p.ExitCode; out = $out; text = $text }
+  }
+  function MB($n) { return ('{0:0.#} MB' -f ($n / 1MB)) }
+  # What kind of push failure this is. Only connection trouble is worth trying again.
+  function Why($t) {
+    if ($t -match "GH001|exceeds GitHub's file size limit|Large files detected") { return 'bigfile' }
+    if ($t -match 'Authentication failed|could not read Username|Permission to .* denied|returned error: 403|terminal prompts disabled|Invalid username or password') { return 'auth' }
+    if ($t -match '\[rejected\]|non-fast-forward|fetch first|Updates were rejected') { return 'behind' }
+    if ($t -match "couldn't find remote ref") { return 'noref' }
+    if ($t -match 'Repository not found|does not appear to be a git repository') { return 'remote' }
+    return 'net'
+  }
+  function Finish($ok, $step, $message) {
+    $st.result = @{ ok = $ok; step = $step; message = $message; output = ($log -join "`n") }
+  }
+  $netOpts = @('-c', 'http.version=HTTP/1.1', '-c', 'http.postBuffer=524288000', '-c', 'http.lowSpeedLimit=1000', '-c', 'http.lowSpeedTime=60')
+  # Runs a network git command up to $Tries times, waiting longer after each dropped try.
+  function With-Tries($what, [string[]]$a) {
+    $waits = @(10, 30, 60, 120)
+    for ($i = 1; $i -le $Tries; $i++) {
+      Say ($what + $(if ($i -gt 1) { " (try $i of $Tries)" } else { '' }) + '...')
+      $r = G ($netOpts + $a)
+      if ($r.code -eq 0) { return @{ ok = $true } }
+      $why = Why $r.text
+      if ($why -ne 'net' -or $i -eq $Tries) { return @{ ok = $false; why = $why; text = $r.text } }
+      $w = $waits[[Math]::Min($i - 1, $waits.Count - 1)]
+      for ($s = $w; $s -gt 0; $s--) { Say "$what didn't go through (the connection dropped). Trying again in $s s..."; Start-Sleep 1 }
+    }
+  }
+
+  try {
+    # ---- 1. commit the changes, in parts
+    Say 'Looking at what changed...'
+    $r = G (@('--literal-pathspecs', 'status', '--porcelain', '-z', '-uall', '--no-renames', '--') + $paths) -Quiet
+    if ($r.code -ne 0) { $log.Add($r.text); Finish $false 'commit' "git couldn't read the changes. See the details below."; return }
+    $units = @()
+    foreach ($e in ($r.out -split "`0")) {
+      if ($e.Length -lt 4) { continue }
+      $rel = $e.Substring(3)
+      $full = Join-Path $root $rel
+      $size = 0
+      if (Test-Path -LiteralPath $full -PathType Leaf) { $size = (Get-Item -LiteralPath $full -Force).Length }
+      # staged: the deletion is already in git's list, so 'git add' has nothing to match for it.
+      $units += [pscustomobject]@{ path = $rel; size = [long]$size; staged = ($e[0] -eq 'D') }
+    }
+    $big = @($units | Where-Object { $_.size -gt 100MB })
+    if ($big.Count) {
+      Finish $false 'check' ("GitHub doesn't take files over 100 MB, so nothing was published. Make these smaller or remove them, then Publish again:`n" +
+        (($big | ForEach-Object { "  $($_.path) ($(MB $_.size))" }) -join "`n"))
+      return
+    }
+    $parts = New-Object System.Collections.Generic.List[object]
+    $cur = New-Object System.Collections.Generic.List[object]; $curSize = 0
+    foreach ($u in ($units | Sort-Object path)) {
+      if ($cur.Count -and ($curSize + $u.size) -gt ($PartMB * 1MB)) { $parts.Add($cur); $cur = New-Object System.Collections.Generic.List[object]; $curSize = 0 }
+      $cur.Add($u); $curSize += $u.size
+    }
+    if ($cur.Count) { $parts.Add($cur) }
+    $list = Join-Path ([IO.Path]::GetTempPath()) ('winedog-publish-' + [guid]::NewGuid().ToString('N') + '.txt')
+    try {
+      for ($i = 0; $i -lt $parts.Count; $i++) {
+        $part = $parts[$i]
+        $n = $parts.Count
+        $size = ($part | Measure-Object size -Sum).Sum
+        Say $(if ($n -gt 1) { "Saving part $($i + 1) of $n ($(MB $size))..." } else { 'Saving the changes...' })
+        $spec = @("--pathspec-from-file=$list", '--pathspec-file-nul')
+        $add = @($part | Where-Object { -not $_.staged } | ForEach-Object { $_.path })
+        if ($add.Count) {
+          [IO.File]::WriteAllText($list, (($add -join "`0") + "`0"), $utf8)
+          $r = G (@('--literal-pathspecs', 'add', '-A') + $spec)
+          if ($r.code -ne 0) { Finish $false 'commit' "git couldn't save the changes. See the details below."; return }
+        }
+        [IO.File]::WriteAllText($list, ((@($part | ForEach-Object { $_.path }) -join "`0") + "`0"), $utf8)
+        $m = if ($n -gt 1) { "$msg (part $($i + 1) of $n)" } else { $msg }
+        $r = G (@('--literal-pathspecs', 'commit', '-m', $m) + $spec)
+        if ($r.code -ne 0 -and $r.text -notmatch 'nothing to commit|no changes added|nothing added') { Finish $false 'commit' "git couldn't save the changes. See the details below."; return }
+      }
+    } finally { Remove-Item -LiteralPath $list -ErrorAction SilentlyContinue }
+
+    # ---- 2. push the saved commits one at a time
+    $branch = (G @('symbolic-ref', '--short', '-q', 'HEAD') -Quiet).out.Trim()
+    if (-not $branch) { Finish $false 'push' 'The Winedog folder isn''t on a branch right now, so there''s nowhere to push. Open GitHub Desktop and switch to main.'; return }
+    $remote = (G @('config', "branch.$branch.remote") -Quiet).out.Trim(); if (-not $remote) { $remote = 'origin' }
+    $merge = (G @('config', "branch.$branch.merge") -Quiet).out.Trim(); if (-not $merge) { $merge = "refs/heads/$branch" }
+    $name = $merge -replace '^refs/heads/', ''
+    $f = With-Tries 'Checking GitHub' @('fetch', '--no-tags', $remote, $name)
+    # A branch GitHub doesn't have yet ('noref') just gets pushed whole.
+    if (-not $f.ok) {
+      if ($f.why -eq 'net') { Finish $false 'push' "Couldn't reach GitHub after $Tries tries. Your changes are saved on this computer. Check the internet connection and click Publish again."; return }
+    } else {
+      $behind = (G @('rev-list', '--count', "HEAD..FETCH_HEAD") -Quiet).out.Trim()
+      if ($behind -and [int]$behind -gt 0) {
+        Finish $false 'behind' "GitHub has newer changes than this computer, so it won't take the push yet. Your changes are saved. In GitHub Desktop click Fetch origin, then Pull origin, then Publish again here."
+        return
+      }
+    }
+    $tracking = "refs/remotes/$remote/$name"
+    $hasTracking = (G @('rev-parse', '-q', '--verify', $tracking) -Quiet).code -eq 0
+    $todo = @()
+    if ($hasTracking) { $todo = @((G @('rev-list', '--reverse', "$tracking..HEAD") -Quiet).out -split "`n" | Where-Object { $_.Trim() } | ForEach-Object { $_.Trim() }) }
+    else { $todo = @('HEAD') }
+    if (-not $todo.Count) { Finish $true 'done' 'Everything is already online.'; return }
+    for ($i = 0; $i -lt $todo.Count; $i++) {
+      $what = if ($todo.Count -gt 1) { "Pushing part $($i + 1) of $($todo.Count) to GitHub" } else { 'Pushing to GitHub' }
+      $p = With-Tries $what @('push', $remote, "$($todo[$i]):refs/heads/$name")
+      if (-not $p.ok) {
+        $done = if ($i) { " $i of $($todo.Count) parts are already online." } else { '' }
+        switch ($p.why) {
+          'auth'    { Finish $false 'push' "GitHub didn't accept the sign-in from this computer.$done GitHub Desktop is opening: click Push origin there (sign in again in GitHub Desktop if it asks)." }
+          'behind'  { Finish $false 'behind' "GitHub has newer changes than this computer.$done In GitHub Desktop click Fetch origin, then Pull origin, then Publish again here." }
+          'bigfile' { Finish $false 'push' "GitHub turned the push down because a file is over 100 MB.$done See the details below for which file." }
+          'remote'  { Finish $false 'push' "GitHub couldn't find the Winedog repository. Check you're signed in to the right account in GitHub Desktop." }
+          default   { Finish $false 'push' "The connection to GitHub kept dropping, even after $Tries tries.$done The rest is saved on this computer: check the internet connection and click Publish again to carry on." }
+        }
+        return
+      }
+    }
+    if ($hasTracking) { G @('update-ref', $tracking, 'HEAD') -Quiet | Out-Null }
+    Finish $true 'done' $(if ($todo.Count -gt 1) { "Published in $($todo.Count) parts." } else { 'Published.' })
+  } catch {
+    $log.Add($_.Exception.Message)
+    Finish $false 'error' "Publishing stopped because of an error. See the details below."
+  } finally { $st.running = $false }
+}
+function Start-Publish($msg) {
+  if ($pub.running) { return }
+  if ($script:pubPs) { try { $script:pubPs.Dispose() } catch { } }
+  $pub.running = $true; $pub.text = 'Starting...'; $pub.result = $null
+  $ps = [powershell]::Create()
+  $ps.Runspace = [runspacefactory]::CreateRunspace(); $ps.Runspace.Open()
+  [void]$ps.AddScript($publishJob.ToString()).AddArgument((Find-Git)).AddArgument($root).AddArgument($msg).AddArgument($pub).AddArgument($publishPaths).AddArgument($PartMB).AddArgument($PushTries)
+  [void]$ps.BeginInvoke()
+  $script:pubPs = $ps
+}
 
 # ------------------------------------------------------------------ local routes
 
@@ -366,25 +535,29 @@ function Local-Route($m, $path, $q, $body) {
 
     # ---------------- publish (commit and push the Games and Tab Presets changes)
     '^GET /local/changes$' {
-      if (-not (Find-Git)) { return @{ git = $false; files = @() } }
-      $r = Git (@('status', '--porcelain', '-uall', '--') + $publishPaths)
+      if (-not (Find-Git)) { return @{ git = $false; files = @(); ahead = 0 } }
+      $r = Git (@('-c', 'core.quotepath=false', 'status', '--porcelain', '-uall', '--') + $publishPaths)
       $files = @($r.out -split "`n" | Where-Object { $_.Trim() } | ForEach-Object { $_.TrimEnd().Substring(3).Trim('"') })
-      return @{ git = $true; files = $files }
+      # Commits saved here that aren't on GitHub yet (from a publish that couldn't finish).
+      $ahead = 0
+      $a = Git @('rev-list', '--count', '@{u}..HEAD')
+      if ($a.code -eq 0) { $ahead = [int]($a.out.Trim()) }
+      return @{ git = $true; files = $files; ahead = $ahead; running = $pub.running }
     }
     '^POST /local/publish$' {
+      if (-not (Find-Git)) { Fail 500 'git was not found.' }
       $msg = ([string]$body.message).Trim()
       if (-not $msg) { $msg = 'Update games and tabs from WineDog Panel' }
-      $log = @()
-      $r = Git (@('add', '-A', '--') + $publishPaths); $log += $r.out
-      $r = Git @('commit', '-m', $msg, '--', 'Games', 'Tab Presets'); $log += $r.out
-      if ($r.code -ne 0 -and $r.out -notmatch 'nothing to commit|no changes added|nothing added') { return @{ ok = $false; step = 'commit'; output = ($log -join "`n") } }
-      $r = Git @('push'); $log += $r.out
-      if ($r.code -ne 0) {
-        # git here can't sign in to GitHub: let GitHub Desktop do the push.
+      Start-Publish $msg
+      return @{ started = $true }
+    }
+    '^GET /local/publish/status$' {
+      $res = $pub.result
+      if (-not $pub.running -and $res -and -not $res.ok -and $res.step -eq 'push' -and $res.message -match 'GitHub Desktop is opening' -and -not $res.opened) {
+        $res.opened = $true
         try { Start-Process ('x-github-client://openLocalRepo/' + [Uri]::EscapeDataString($root)) } catch { }
-        return @{ ok = $false; step = 'push'; output = ($log -join "`n") }
       }
-      return @{ ok = $true; output = ($log -join "`n") }
+      return @{ running = $pub.running; text = $pub.text; result = $res }
     }
     '^POST /local/github-desktop$' {
       Start-Process ('x-github-client://openLocalRepo/' + [Uri]::EscapeDataString($root))
@@ -490,6 +663,7 @@ while ($listener.IsListening) {
   $pending = $listener.BeginGetContext($null, $null)
   while (-not $pending.AsyncWaitHandle.WaitOne(1000)) {
     $quiet = ((Get-Date) - $lastSeen).TotalSeconds
+    if ($pub.running) { continue }  # don't stop in the middle of a publish
     if (($byeAt -and ((Get-Date) - $byeAt).TotalSeconds -gt 8) -or $quiet -gt 180) { $listener.Stop(); break }
   }
   if (-not $listener.IsListening) { break }
