@@ -1,0 +1,9 @@
+{
+  "name": "WineDog.XR.Editor",
+  "references": ["Unity.XR.Management", "Unity.XR.Management.Editor"],
+  "includePlatforms": ["Editor"],
+  "autoReferenced": false,
+  "versionDefines": [
+    { "name": "com.unity.xr.management", "expression": "4.0.0", "define": "WINEDOG_XR_MANAGEMENT" }
+  ]
+}

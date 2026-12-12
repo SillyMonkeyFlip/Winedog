@@ -1,0 +1,9 @@
+{
+  "name": "com.winedog.xr",
+  "version": "1.2.1",
+  "displayName": "WineDog XR",
+  "description": "Builds Unity games that play in VR on WineDog. Sets up WebXR Export, adds a VR camera rig, and builds a WebGL game folder ready for WineDog's Games folder (big files split, Enter VR screen, vr.txt).",
+  "unity": "2021.3",
+  "author": { "name": "WineDog" },
+  "keywords": ["webxr", "vr", "webgl", "winedog"]
+}
