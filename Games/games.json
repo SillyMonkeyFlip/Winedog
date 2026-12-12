@@ -883,6 +883,12 @@
                       "iconAuto":  true
                   },
                   {
+                      "name":  "Squillion",
+                      "path":  "Squillion",
+                      "icon":  "cover.png",
+                      "iconAuto":  false
+                  },
+                  {
                       "name":  "Stickman Hook",
                       "path":  "Stickman Hook",
                       "icon":  "stickman-hook-logo.png",
