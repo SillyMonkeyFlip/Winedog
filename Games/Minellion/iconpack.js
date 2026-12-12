@@ -1,0 +1,3 @@
+const I={u:"up",n:"north",s:"south",e:"east",w:"west"};export function decodeIcons(n){const c=n.k?n.k.split(`
+`):[],a=n.t?n.t.split(`
+`):[],h=t=>t.slice(t.indexOf(":")+1),f=(t,r)=>{const p=h(r),e=s=>a[s].replace("*",()=>p);if(typeof t=="number")return t<0?f(n.e[-1-t],c[-1-t]):{f:[[e(t),null]]};if(!Array.isArray(t))return{f:t.f.map(([s,o])=>[e(s),o])};const l=typeof t[0]=="number";return{y:l?t[0]:225,b:t.slice(l?1:0).map(([s,o,...b])=>{const[d,w,x,...g]=n.g[s],u={};return[...x].forEach((A,y)=>{const[m,E]=g[y];u[I[A]]=[e(typeof o=="string"?b[o[y]]:o),m?m.slice():null,E||null]}),{f:d.slice(),t:w.slice(),faces:u}})}},i={};return c.forEach((t,r)=>{i[t]=f(n.e[r],t)}),i}
