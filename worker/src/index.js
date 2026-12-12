@@ -41,6 +41,8 @@ export default {
     if (new URL(request.url).pathname.startsWith('/p/')) return gameFile(request, cors);
     // Squillion (Games tab): a friend's game whose answers are checked by squillion.ink. See squillionApi.
     if (new URL(request.url).pathname.startsWith('/api/squillion/')) return squillionApi(request, cors);
+    // Minellion (Games tab): a friend's game whose prompts and answers live on minellion.io. See minellionApi.
+    if (new URL(request.url).pathname.startsWith('/api/minellion/')) return minellionApi(request, cors);
     // Draw tab live rooms (Shared Canvas, Grapevine, Sniff It Out). See rooms.js.
     if (new URL(request.url).pathname === '/api/rooms/ws') return roomsSocket(request, env, { requireUser, profileOf });
     // Draw tab Corkboard: the shared pixel board. See wall.js.
@@ -142,6 +144,57 @@ async function squillionApi(request, cors) {
   }
   const out = new Headers({ 'Content-Type': upstream.headers.get('Content-Type') || 'application/json', 'Cache-Control': 'no-store' });
   for (const [k, v] of Object.entries(cors)) out.set(k, v);
+  return new Response(upstream.body, { status: upstream.status, headers: out });
+}
+
+// ---------------------------------------------------------------- minellion
+// Minellion (Games/Minellion) is Hydro's daily Minecraft trivia game, copied into WineDog with
+// permission. Its prompts, answers, parties and friends live on minellion.io, which doesn't allow
+// calls from other sites, so the game's page sends /api/... here as /api/minellion/... and this
+// passes it on. Players are known by the id the game keeps in the browser, so no cookies are needed.
+// Google sign-in, payments and push reminders only work on minellion.io itself, so they're turned
+// off here, along with minellion.io's ads and analytics (they belong to that site).
+
+const MINELLION_BLOCKED = /^(admin|auth|checkout|account\/delete|reminder)(\/|$)/;
+
+async function minellionApi(request, cors) {
+  const url = new URL(request.url);
+  // Only for WineDog's own pages, so it isn't an open relay.
+  if (!cors['Access-Control-Allow-Origin']) return new Response('Forbidden', { status: 403 });
+  if (request.method !== 'GET' && request.method !== 'POST') return new Response('Method not allowed', { status: 405, headers: cors });
+  const rest = url.pathname.slice('/api/minellion/'.length);
+  if (!/^[a-z0-9_-][a-z0-9_.-]*(\/[a-z0-9_.-]+){0,3}$/.test(rest) || rest.includes('..') || MINELLION_BLOCKED.test(rest)) {
+    return new Response(JSON.stringify({ error: 'Not available on WineDog' }), { status: 404, headers: { ...cors, 'Content-Type': 'application/json' } });
+  }
+
+  const headers = { 'x-minellion': '1' };
+  for (const k of ['Content-Type', 'Accept', 'x-minellion-lang']) {
+    const v = request.headers.get(k);
+    if (v) headers[k] = v;
+  }
+  let upstream;
+  try {
+    upstream = await fetch(`https://minellion.io/api/${rest}${url.search}`, {
+      method: request.method,
+      headers,
+      body: request.method === 'POST' ? await request.text() : undefined,
+    });
+  } catch {
+    return new Response(JSON.stringify({ error: 'Could not reach Minellion' }), { status: 502, headers: { ...cors, 'Content-Type': 'application/json' } });
+  }
+  const type = upstream.headers.get('Content-Type') || 'application/json';
+  const out = new Headers({ 'Content-Type': type, 'Cache-Control': 'no-store' });
+  for (const [k, v] of Object.entries(cors)) out.set(k, v);
+
+  if (rest === 'config' && upstream.ok && type.includes('json')) {
+    const cfg = await upstream.json().catch(() => null);
+    if (cfg && typeof cfg === 'object') {
+      Object.assign(cfg, { ads: null, analytics: null, signIn: false, payments: false });
+      return new Response(JSON.stringify(cfg), { status: 200, headers: out });
+    }
+    return new Response('{}', { status: 502, headers: out });
+  }
+  // Party updates are a live event stream: pass it through as it comes.
   return new Response(upstream.body, { status: upstream.status, headers: out });
 }
 
@@ -1586,7 +1639,7 @@ function corsHeaders(request, env) {
   const allowed = (env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
   const h = {
     'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Authorization, Content-Type, Range',
+    'Access-Control-Allow-Headers': 'Authorization, Content-Type, Range, X-Minellion, X-Minellion-Lang',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',
   };

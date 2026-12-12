@@ -629,6 +629,12 @@
                       "iconAuto":  true
                   },
                   {
+                      "name":  "Minellion",
+                      "path":  "Minellion",
+                      "icon":  "cover.png",
+                      "iconAuto":  false
+                  },
+                  {
                       "name":  "Minesweeper",
                       "path":  "Minesweeper",
                       "icon":  "cover.png",

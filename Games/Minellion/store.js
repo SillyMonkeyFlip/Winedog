@@ -1,0 +1,1 @@
+const e=new Map;export const store={get(t){if(e.has(t))return e.get(t);try{return localStorage.getItem(t)}catch{return null}},set(t,r){try{return localStorage.setItem(t,r),e.delete(t),!0}catch{return e.set(t,String(r)),!1}},remove(t){e.delete(t);try{localStorage.removeItem(t)}catch{}}};
