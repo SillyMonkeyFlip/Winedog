@@ -14,6 +14,10 @@
       #fill { height: 100%; width: 0; background: #fff; }
       #status { white-space: pre-wrap; max-width: 80vw; text-align: center; }
       #entervr { position: fixed; right: 20px; bottom: 20px; z-index: 5; padding: 16px 30px; font-size: 22px; font-weight: bold; color: #fff; background: #e0457b; border: 3px solid #fff; border-radius: 34px; cursor: pointer; display: none; }
+      #vrgate { position: fixed; inset: 0; z-index: 6; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 18px; color: #fff; background: #000a; text-align: center; cursor: pointer; }
+      #vrgate b { padding: 26px 60px; font-size: 40px; background: #e0457b; border: 4px solid #fff; border-radius: 60px; }
+      #vrgate span { font-size: 20px; max-width: 80vw; }
+      #vrgate a { color: #fff; font-size: 18px; }
       #help { position: fixed; left: 12px; bottom: 12px; z-index: 4; padding: 8px 12px; font-size: 14px; line-height: 1.5; color: #fff; background: #0007; border-radius: 8px; display: none; pointer-events: none; }
     </style>
   </head>
@@ -22,6 +26,7 @@
     <div id="load"><h1>Slime Rancher VR Playground</h1><div id="bar"><div id="fill"></div></div><div id="status">Loading</div></div>
     <div id="help">Click to look around &middot; WASD move &middot; Space jump &middot; Right mouse vacuum &middot; Left mouse shoot &middot; Tab menu &middot; Esc frees the mouse</div>
     <button id="entervr">Enter VR</button>
+    <div id="vrgate"><b>Enter VR</b><span id="vrmsg">Tap anywhere to play in VR</span><a href="#" id="vrflat">Play on the screen instead</a></div>
     <script>
       const buildUrl = "Build";
       // Filled in after the build: big files that were cut into parts, as name: [parts, bytes].
@@ -68,10 +73,33 @@
       const help = document.getElementById("help");
       let unityInstance = null, vrSupported = false;
 
-      function showVR() { vr.style.display = (unityInstance && vrSupported) ? "block" : "none"; }
+      const gate = document.getElementById("vrgate");
+      const vrmsg = document.getElementById("vrmsg");
+      let gateUsed = false;
+      // On a headset, cover the game with a big Enter VR screen so it's easy to find.
+      function showVR() {
+        const ok = unityInstance && vrSupported;
+        vr.style.display = ok ? "block" : "none";
+        if (ok && !gateUsed) gate.style.display = "flex";
+      }
+      // Show why VR didn't start instead of failing silently.
+      if (navigator.xr && navigator.xr.requestSession) {
+        const realRequest = navigator.xr.requestSession.bind(navigator.xr);
+        navigator.xr.requestSession = (mode, opts) => realRequest(mode, opts).then(s => {
+          gate.style.display = "none";
+          return s;
+        }, e => {
+          gateUsed = false;
+          gate.style.display = "flex";
+          vrmsg.textContent = "VR didn't start: " + (e && e.message || e) + ". Tap to try again.";
+          throw e;
+        });
+      }
+      function enterVR() { gateUsed = true; gate.style.display = "none"; vrmsg.textContent = "Starting VR…"; unityInstance.Module.WebXR.toggleVR(); }
+      gate.addEventListener("click", e => { if (e.target.id === "vrflat") { e.preventDefault(); gateUsed = true; gate.style.display = "none"; return; } enterVR(); });
       document.addEventListener("onVRSupportedCheck", e => { vrSupported = e.detail.supported; showVR(); });
       if (navigator.xr) navigator.xr.isSessionSupported("immersive-vr").then(ok => { vrSupported = vrSupported || ok; showVR(); }).catch(() => {});
-      vr.addEventListener("click", () => unityInstance.Module.WebXR.toggleVR());
+      vr.addEventListener("click", enterVR);
       canvas.addEventListener("mousedown", () => { canvas.focus(); setTimeout(() => help.style.display = "none", 8000); });
       canvas.addEventListener("contextmenu", e => e.preventDefault());
 
