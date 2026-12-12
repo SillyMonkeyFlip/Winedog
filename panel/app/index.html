@@ -38,6 +38,7 @@
           <option value="vr">VR games</option>
         </select>
         <button id="add-game" class="primary">Add game</button>
+        <button id="add-github" title="Add a game from a public GitHub repository">From GitHub</button>
         <button id="add-folder">New game folder</button>
         <button id="rescan" title="Run Update Games again">Rescan</button>
       </header>
@@ -119,6 +120,24 @@
       <div class="row end">
         <button value="cancel" formnovalidate>Not now</button>
         <button class="primary" id="login-go" value="ok">Sign in</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Add a game from GitHub -->
+  <dialog id="gh">
+    <form method="dialog" id="gh-form">
+      <h2>Add a game from GitHub</h2>
+      <p class="muted small">Paste the link to a public GitHub repository with a web game in it (one with an index.html).
+        Only add games you have the right to share.</p>
+      <input id="gh-url" placeholder="https://github.com/someone/some-game" autocomplete="off" spellcheck="false" required>
+      <input id="gh-name" placeholder="Name on WineDog (optional, the repository's name if empty)" maxlength="80" autocomplete="off">
+      <label class="check"><input type="checkbox" id="gh-vr"> It's a VR game</label>
+      <p class="muted small">VR (WebXR) games are found by themselves. Tick this if it's VR and isn't marked VR after adding.</p>
+      <div class="error" id="gh-error"></div>
+      <div class="row end">
+        <button value="cancel" formnovalidate>Cancel</button>
+        <button class="primary" id="gh-go" value="ok">Add game</button>
       </div>
     </form>
   </dialog>
