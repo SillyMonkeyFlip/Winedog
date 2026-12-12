@@ -452,6 +452,77 @@ function Local-Route($m, $path, $q, $body) {
       $rel = $dest.Substring($gamesDir.Length + 1) -replace '\\', '/'
       return @{ ok = $true; path = $rel; output = (Update-Games) }
     }
+    '^POST /local/games/github$' {
+      # Add a game from a public GitHub repository: downloads it as a zip, finds the folder with the
+      # game's index.html in it and copies that into Games. A game that uses WebXR is marked VR by
+      # itself; "vr" marks it VR when that isn't found.
+      $u = ([string]$body.url).Trim()
+      $m = [regex]::Match($u, '^(?:https?://)?(?:www\.)?github\.com/([\w.-]+)/([\w.-]+?)(?:\.git)?(?:/(?:tree|blob)/([^/?#]+)(/[^?#]*)?)?/?(?:[?#].*)?$')
+      if (-not $m.Success) { Fail 400 'That isn''t a GitHub repository link. It should look like https://github.com/someone/some-game' }
+      $owner = $m.Groups[1].Value; $repo = $m.Groups[2].Value
+      $ref = if ($m.Groups[3].Success) { $m.Groups[3].Value } else { 'HEAD' }
+      $sub = if ($m.Groups[4].Success) { [Uri]::UnescapeDataString($m.Groups[4].Value.Trim('/')) } else { '' }
+      if ($sub -and [IO.Path]::GetFileName($sub) -match '\.html?$') { $sub = Split-Path -Parent $sub }
+      $name = Clean-Name $(if ($body.name -and ([string]$body.name).Trim()) { $body.name } else { $repo })
+      $into = if ($body.into) { Inside $gamesDir $body.into } else { $gamesDir }
+      $dest = Join-Path $into $name
+      if (Test-Path -LiteralPath $dest) { Fail 409 "There is already a folder called $name there. Type another name." }
+
+      $tmp = Join-Path ([IO.Path]::GetTempPath()) ('winedog-gh-' + [guid]::NewGuid().ToString('N'))
+      New-Item -ItemType Directory -Path $tmp | Out-Null
+      try {
+        $zip = Join-Path $tmp 'repo.zip'
+        $wc = New-Object Net.WebClient
+        $wc.Headers['User-Agent'] = 'WineDogPanel'
+        try { $wc.DownloadFile("https://github.com/$owner/$repo/archive/$ref.zip", $zip) }
+        catch {
+          $code = 0; try { $code = [int]$_.Exception.InnerException.Response.StatusCode } catch { }
+          if ($code -eq 404) { Fail 404 ("GitHub has no public repository at github.com/$owner/$repo" + $(if ($ref -ne 'HEAD') { " with a branch called $ref" } else { '' }) + '. Check the link, and that the repository is public.') }
+          Fail 502 "Couldn't download it from GitHub: $($_.Exception.InnerException.Message)"
+        }
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $out = Join-Path $tmp 'x'
+        [IO.Compression.ZipFile]::ExtractToDirectory($zip, $out)
+        $top = Get-ChildItem -LiteralPath $out -Directory | Select-Object -First 1
+        if (-not $top) { Fail 400 'The download from GitHub was empty.' }
+        $base = $top.FullName
+        if ($sub) {
+          $base = Join-Path $base ($sub -replace '/', '\')
+          if (-not (Test-Path -LiteralPath $base -PathType Container)) { Fail 404 "The repository has no folder called $sub." }
+        }
+        # The game's folder: this one if it has index.html, then the usual build folders, then the
+        # index.html nearest the top.
+        $game = $null
+        foreach ($c in @('', 'docs', 'dist', 'build', 'public', 'www', 'web', 'WebGL', 'Build')) {
+          $d = if ($c) { Join-Path $base $c } else { $base }
+          if (Test-Path -LiteralPath (Join-Path $d 'index.html') -PathType Leaf) { $game = $d; break }
+        }
+        if (-not $game) {
+          $found = Get-ChildItem -LiteralPath $base -Recurse -File -Filter 'index.html' -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -notmatch '\\(node_modules|\.github)\\' } |
+            Sort-Object { ($_.FullName -split '\\').Count } | Select-Object -First 1
+          if ($found) { $game = $found.DirectoryName }
+        }
+        if (-not $game) { Fail 400 ($(if ($sub) { "The folder $sub" } else { 'That repository' }) + ' has no index.html, so it isn''t a web game that can run in the browser. (Games that need building first have to be built, then added with "Add game".)') }
+        $files = @(Get-ChildItem -LiteralPath $game -Recurse -File -Force | Where-Object { $_.FullName -notmatch '\\\.git(hub)?\\' })
+        $big = @($files | Where-Object { $_.Length -gt 100MB })
+        if ($big.Count) { Fail 400 ("GitHub can't hold files over 100 MB, so this game couldn't be published. Too big: " + (($big | ForEach-Object { $_.Name }) -join ', ')) }
+        # VR: a game that asks for WebXR (navigator.xr, immersive-vr, A-Frame, three.js renderer.xr, Unity WebXR).
+        $vrFound = $false
+        foreach ($f in ($files | Where-Object { $_.Extension -match '^\.(html?|js|mjs)$' -and $_.Length -lt 8MB } | Select-Object -First 300)) {
+          $t = [IO.File]::ReadAllText($f.FullName)
+          if ($t -match "navigator\.xr|immersive-vr|<a-scene|aframe(\.min)?\.js|renderer\.xr|\.xr\.enabled|WebXRManager|webxr") { $vrFound = $true; break }
+        }
+        New-Item -ItemType Directory -Path $dest | Out-Null
+        Get-ChildItem -LiteralPath $game -Force | Where-Object { $_.Name -notin '.git', '.github' } |
+          ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $dest -Recurse -Force }
+        $vr = $vrFound -or [bool]$body.vr
+        if ($vr) { [IO.File]::WriteAllText((Join-Path $dest 'vr.txt'), "This is a VR (WebXR) game. On a VR headset it shows in the VR tab.`r`n", $utf8) }
+        [IO.File]::WriteAllText((Join-Path $dest 'source.txt'), "Added from https://github.com/$owner/$repo with WineDog Panel.`r`n", $utf8)
+      } finally { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+      $rel = $dest.Substring($gamesDir.Length + 1) -replace '\\', '/'
+      return @{ ok = $true; path = $rel; vr = $vr; vrFound = $vrFound; output = (Update-Games) }
+    }
     '^POST /local/games/folder$' {
       # A new game folder: a folder with folder.txt in it, and a cover picture if one is picked.
       $into = if ($body.into) { Inside $gamesDir $body.into } else { $gamesDir }
