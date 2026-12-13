@@ -647,12 +647,6 @@
                       "iconAuto":  true
                   },
                   {
-                      "name":  "MonkGame",
-                      "path":  "Monkgame",
-                      "icon":  "cover.jpg",
-                      "iconAuto":  true
-                  },
-                  {
                       "name":  "MotoX3M",
                       "path":  "MotoX3M Games/MotoX3M",
                       "icon":  "images(4).png",
