@@ -512,6 +512,12 @@
                       "iconAuto":  true
                   },
                   {
+                      "name":  "Granule Demo",
+                      "path":  "Granule",
+                      "icon":  "granule_icon.png",
+                      "iconAuto":  false
+                  },
+                  {
                       "name":  "Half Life",
                       "path":  "Half Life",
                       "icon":  "2133.png",
