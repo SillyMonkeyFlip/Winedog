@@ -1,0 +1,1529 @@
+ {
+  "localizations": [
+
+    {
+      "key": "Tutorial_READ_THIS_BEFORE_EDITING",
+      "value": "All you really need to know is don't translate the keys, anything marked with {}, or any tags such as <u></u>, <size></size>, or \n, keep those in English. Translating these will break the game in unpredictable ways. Everything else should be fine to translate into whatever language you desire, although languages that don't use the Latin alphabet might look weird in-game. You can also delete this message if you want, it's not used for anything in-game. Happy translating!"
+    },
+    {
+      "key": "Language",
+      "value": "Français"
+    },
+
+    {
+      "key": "Warning_Warning",
+      "value": "Attention!\n\nCe jeu contient des effets visuels violents, des bruits forts et des graphismes laids de style jeu éducatif des années 90. Vous pouvez désactiver certains effets visuels intensifs dans les paramètres de l'onglet Graphiques.\n\nVous pouvez également vérifier et modifier les commandes, et désactiver cet écran d'avertissement dans les paramètres."
+    },
+    {
+      "key": "Warning_Continue",
+      "value": "Appuyez sur n'importe quel bouton pour continuer."
+    },
+
+    {
+      "key": "Error_Text",
+      "value": "Oula!\n\nNous avons Rencontré une erreur lors du chargement de la sauvegarde."
+    },
+
+    {
+      "key": "Menu_Start",
+      "value": "COMMENCER"
+    },
+    {
+      "key": "Menu_Options",
+      "value": "OPTIONS"
+    },
+    {
+      "key": "Menu_Trophies",
+      "value": "TROPHÉES"
+    },
+    {
+      "key": "Menu_Reset",
+      "value": "RÉINITIALISATION DES DONNÉES. . ."
+    },
+
+
+    {
+      "key": "ModeSelect_MenuTitles0",
+      "value": "Modes De Jeu Principaux"
+    },
+    {
+      "key": "ModeSelect_MenuTitles1",
+      "value": "Modes De Jeu Supplémentaire"
+    },
+    {
+      "key": "ModeSelect_MenuTitles2",
+      "value": "Modes De Jeu Secret"
+    },
+    {
+      "key": "ModeSelect_NormalMode",
+      "value": "Mode Normal\nRevisitez l'école de Dave dans ce remaster de Dave's Fun Algebra Class !"
+    },
+    {
+      "key": "ModeSelect_HardMode",
+      "value": "Mode Difficile\nDave vous a invité à son cours de mathématiques avancées ! Pensez vous pouvoir le gérer ?"
+    },
+    {
+      "key": "ModeSelect_ModifiedMode",
+      "value": "Mode Modifié\nUtilisez une sélection de modificateurs qui changent le jeu de manière étrange !"
+    },
+    {
+      "key": "ModeSelect_AlgebraAntics",
+      "value": "Algèbre Quadratique\nToutes les questions sont remplacées par des équations quadratiques ! Pouvez-vous utiliser vos compétences en algèbre pour vous échapper ?"
+    },
+    {
+      "key": "ModeSelect_CheaterMode",
+      "value": "Mode Triche\nIl vous attend."
+    },
+    {
+      "key": "ModeSelect_CellMode",
+      "value": "Mode Cell\nC'est La Fin."
+    },
+
+
+    {
+      "key": "Options_Story",
+      "value": "HISTOIRE"
+    },
+    {
+      "key": "Options_Settings",
+      "value": "PARAMÈTRES"
+    },
+    {
+      "key": "Options_Credits",
+      "value": "CREDITS"
+    },
+
+
+    {
+      "key": "Story_Storyline",
+      "value": "Oh non! C'est la fin de la journée, mais votre ami a laissé ses dessins du concours d'art à l'intérieur de l'école de Dave ! Vous devez retourner les chercher. Cependant, Dave n'a pas tout à fait fini ses cours de mathématiques pour aujourd'hui... vous devez résoudre quelques problèmes de mathématiques si vous voulez les devoirs de votre ami. Résolvez quelques problèmes de mathématiques, récupérez tous les papiers et sortez. Assurez-vous cependant de ne pas commettre d'erreurs... Dave n'aime pas les erreurs."
+    },
+
+
+    {
+      "key": "Loading_LoadText",
+      "value": "CHARGEMENT"
+    },
+
+
+    {
+      "key": "Modifiers_Header",
+      "value": "Mode Modifié"
+    },
+    {
+      "key": "Modifiers_Instructions",
+      "value": "Utilisez différentes combinaisons de modificateurs qui peuvent modifier le jeu de différentes manières. Vous pouvez activer les modificateurs en cliquant dessus."
+    },
+    {
+      "key": "Modifiers_Warning",
+      "value": "Sélectionnez au moins un modificateur"
+    },
+    {
+      "key": "Modifiers_BreakingHeader",
+      "value": "Briser les fenêtres"
+    },
+    {
+      "key": "Modifiers_BreakingSubheader",
+      "value": "Tous les personnages peuvent briser les fenêtres"
+    },
+    {
+      "key": "Modifiers_NightHeader",
+      "value": "Après les heures d'ouverture"
+    },
+    {
+      "key": "Modifiers_NightSubheader",
+      "value": "Toutes les lumières de l'école ont été éteintes"
+    },
+    {
+      "key": "Modifiers_TeleportHeader",
+      "value": "Téléportation"
+    },
+    {
+      "key": "Modifiers_TeleportSubheader",
+      "value": "Dave peut utiliser un téléporteur pour se déplacer"
+    },
+
+
+    {
+      "key": "Modifiers_FailureTrophy",
+      "value": "Trophée de l'échec"
+    },
+    {
+      "key": "Modifiers_FailureTrophy_Description",
+      "value": "Répondez à toutes les questions fausse en mode normal"
+    },
+    {
+      "key": "Modifiers_RawSkillTrophy",
+      "value": "Trophée de compétence Brute"
+    },
+    {
+      "key": "Modifiers_RawSkillTrophy_Description",
+      "value": "Battre le mode Difficile"
+    },
+    {
+      "key": "Modifiers_ResilienceTrophy",
+      "value": "Trophée de la résilience"
+    },
+    {
+      "key": "Modifiers_ResilienceTrophy_Description",
+      "value": "Battre le Mode Modifié avec les trois modificateurs activés"
+    },
+    {
+      "key": "Modifiers_UnknownTrophy",
+      "value": "Trophée Mystère"
+    },
+    {
+      "key": "Modifiers_UnknownTrophy_Description",
+      "value": "Battre le mode triche"
+    },
+    {
+      "key": "Modifiers_CellTrophy",
+      "value": "Trophée de Cell"
+    },
+    {
+      "key": "Modifiers_CellTrophy_Description",
+      "value": "Battre Le Mode Cell"
+    },
+
+
+    {
+      "key": "Settings_Header",
+      "value": "PARAMÈTRES"
+    },
+    {
+      "key": "Settings_Date",
+      "value": "Date: "
+    },
+    {
+      "key": "Settings_Name",
+      "value": "Nom: "
+    },
+    {
+      "key": "Settings_Menu0",
+      "value": "General"
+    },
+    {
+      "key": "Settings_Menu1",
+      "value": "Audio"
+    },
+    {
+      "key": "Settings_Menu2",
+      "value": "Controles"
+    },
+    {
+      "key": "Settings_Menu3",
+      "value": "Graphismes"
+    },
+    {
+      "key": "Settings_Yes",
+      "value": "OUI"
+    },
+    {
+      "key": "Settings_No",
+      "value": "NON"
+    },
+
+
+    {
+      "key": "Settings_General_Sens",
+      "value": "Sensibilité de la caméra"
+    },
+    {
+      "key": "Settings_General_Cursor",
+      "value": "Vitesse du curseur"
+    },
+    {
+      "key": "Settings_General_FOV",
+      "value": "Champ de vision"
+    },
+    {
+      "key": "Settings_General_Timer",
+      "value": "Minuterie de jeu"
+    },
+    {
+      "key": "Settings_General_Stamina",
+      "value": "Barre énergétique Center"
+    },
+    {
+      "key": "Settings_General_SkipWarning",
+      "value": "Ignorer l'écran d'avertissement"
+    },
+    {
+      "key": "Settings_General_DeleteSave",
+      "value": "<size=70%>SUPPRIMER LES DONNÉES DE SAUVEGARDE"
+    },
+    {
+      "key": "Settings_General_DeleteSaveConfirmation",
+      "value": "Attend Un Peu !\n\nVous essayez de supprimer vos données de sauvegarde. Êtes-vous sûr de vouloir faire cela ? Cela ne peut pas être annulé !\n\nÀ moins que vous ayez sauvegardé autre part vos données de sauvegarde, bien sûr..."
+    },
+
+
+    {
+      "key": "Settings_Audio_Music",
+      "value": "Volume De La Musique"
+    },
+    {
+      "key": "Settings_Audio_SFX",
+      "value": "Volume des effets sonores"
+    },
+    {
+      "key": "Settings_Audio_Voices",
+      "value": "Volume des voix"
+    },
+    {
+      "key": "Settings_Audio_Visualizations",
+      "value": "Audio visuel"
+    },
+    {
+      "key": "Settings_Audio_SubtitleOpacity",
+      "value": "Opacité des sous-titres"
+    },
+    {
+      "key": "Settings_Audio_Subtitles",
+      "value": "Sous-titres"
+    },
+    {
+      "key": "Settings_Audio_Language",
+      "value": "CHANGER DE LANGUE"
+    },
+    {
+      "key": "Settings_Audio_Popup",
+      "value": "Attention!\n\nCela vous amènera à l'écran de langue, qui quittera votre jeu en cours. Êtes-vous sûr de vouloir faire cela ?"
+    },
+
+
+    {
+      "key": "Settings_Controls_Bindings",
+      "value": "GÉRER LES LIAISONS"
+    },
+
+
+    {
+      "key": "Settings_Graphics_Vsync",
+      "value": "Synchronisation Verticale"
+    },
+    {
+      "key": "Settings_Graphics_VFX",
+      "value": "Effets visuels intenses"
+    },
+    {
+      "key": "Settings_Graphics_Fullscreen",
+      "value": "Plein écran"
+    },
+    {
+      "key": "Settings_Graphics_HigherGraphics",
+      "value": "Graphiques Super Méga HD"
+    },
+    {
+      "key": "Settings_Graphics_Resolution",
+      "value": "APPLIQUER LA RÉSOLUTION"
+    },
+
+
+
+    {
+      "key": "Credits",
+      "value": "Dave's Fun Algebra Class: Remastered\n\npar Moldy Games\n\n\n\n<u>ARTISTES</u>\n\nDillon Howland\nrapparep lol\nBilly Bobbo\ncheatexp\n\n<u>COMPOSITEURS</u>\n\nDillon Howland\n\n<u>PROGRAMMEURS</u>\n\nDillon Howland\n\n<u>TRADUCTEURS</u>\n\nFoxnap\nzJoelden\nGabochto\nMaxiify\nMosto\nWindspel\n\n<u>CONTRIBUTIONS</u>\n\nsaintza4 - Shader de brouillard\nrapparep lol - Espace extérieur aménagé\nBilly Bobbo - Various concepts\ncheatexp - Programmation de jeux d'algèbre\n\nOeuvre des trophées par rapparep lol, Generic Dave Fan, BSOD444, cheatexp, and shalomeslime\n\nCuzsie - Corrections de bugs\n\nHeartlessWillow - Perssonage de Spike\nGorbini - Model du Alien Hall Monitor 3D\n\nashtonyes - Perssonage 'Gamer Kid'\n\n<u>OUTILS UTILISÉS</u>\n\npaint.net\nPaint 3D\nBlender\nFL Studio 21\nAudacity\nSplice\nWolframTones\nfreesound.org\nTexiGen\n\n<u>ASSETS UTILISÉS</u>\n\nDOTween by Demigiant\nRewired by Guavaman Enterprises\nSteamworks.NET by Riley Labrecque\n\n<u>JOUEURS DE TESTS</u>\n\nSilverEscaper\nBendy_gaming1\nCuzsie\nTangytomfoolery\nRonezkj15\nBilly Bobbo\nAwesomePancake3001\nNoitar721\nshalomeslime\nBSOD444\nrapparep lol\nAM_Erizur\nInguf341\nMissingTextureMan101\nTheBuilderXD\nFoxnap\nGeneric Dave Fan (GDF)\nVloovreen\nHeartlessWillow\nGorbini\nT5mpler\nashtonyes\nxXshadowdoge99\nSteph45\nJammy_PD\nLongDonny/JoKinman\ngleepcat\ncheatexp\nsaintza4\nGriminai\nbubswest\nfisshcakes\nsk0rbias\nRealDealMaks\nSkyFactorial\nRay Games\nWowzaboi\nZorphix_Zee\nBezieAnims\nPierre/cellslabyrinth\nMagicalLOL\nGabochto\nMaxiify\nMosto\nzJoelden\nWindspel\n\n<u>REMERCIEMENTS SPÉCIAUX</u>\n\nMicah McGonigal - Createur de Baldi's Basics\n\n\n\n\n\n\n\n\n\nMerci d'avoir joué au jeu !"
+    },
+    {
+      "key": "Credits_Skip",
+      "value": "Appuyez sur {Pause Game} pour sauter les crédits."
+    },
+
+
+    {
+      "key": "Posters_USB",
+      "value": "<u>SOUVIENS-TOI</u>\n<size=80%>Si vous trouvez une clé USB, veuillez ne l'utiliser sur aucune technologie de l'école car elle pourrait contenir un virus dangereux.\n<size=60%>(surtout toi Spike)"
+    },
+    {
+      "key": "Posters_CrimeTime",
+      "value": "C'est un\n<size=150%>CRIME</size>\n\n\n\n\n\n\n\n\n\nDe Prendre Votre\n<size=150%>TEMPS"
+    },
+    {
+      "key": "Posters_Rules",
+      "value": "<u>Règlement Intérieur</u>\n<size=70%>1. Ne pas courir\n2. Ne pas manger\n3. Ne pas boire\n4. Pas de détritus\n5. Pas d'évasion de colle\n6. Interdiction d'entrer dans les salles de professeur\n7. Pas de vandalisme\n8. Amusez vous Bien !"
+    },
+    {
+      "key": "Posters_Starving",
+      "value": "<size=80%>Attention, aucun repas n'est à finir ! Nous expédions tout ce qui reste aux enfants affamés !"
+    },
+    {
+      "key": "Posters_DetentionRules",
+      "value": "<size=80%>RÈGLES DE DÉTENTION\n<size=70%>1. Ne pas parlez\n2. Ne pas macher de chewing gum\n3. Ne pas boire\n4. Ne pas manger\n5. Pas de devoirs\n6. Interdiction de se lever de son siège\n7. Pas de cure-nez\n8. Ne pas être un fauteur de troubles\n<size=80%>Ne partez que lorsque votre temps de détention est écoulé !"
+    },
+    {
+      "key": "Posters_Glue",
+      "value": "Il y a eu un excès d’étudiants utilisant de la colle pour fermer les portes rouges.\n\nS'il vous plaît, ne faites pas cela."
+    },
+    {
+      "key": "Posters_DiamondMan",
+      "value": "AVIS IMPORTANT\n<size=70%>Si vous voyez Diamond Man tenir des aliments, NE LE DÉRANGEZ PAS !\n\nIl fait le tour des distributeurs automatiques. Ne le regardez pas, sinon il ne terminera pas le travail."
+    },
+    {
+      "key": "Posters_AlarmClock",
+      "value": "<size=90%>Gotta Sleep t'a mis dans le pétrin ?\n\n\n\n<size=120%>RÉVEILLE-TOI!</size>\n<size=90%>Restez vigilant avec le nouveau réveil"
+    },
+    {
+      "key": "Posters_Trash",
+      "value": "Rappelez Vous les Enfants!\n\n<size=80%>Jetez vos déchets !\n\n\nUn simple petit changement peut sauver toute une famille d’animaux !"
+    },
+    {
+      "key": "Posters_Calc",
+      "value": "<size=80%>SAVIEZ-VOUS?\n<size=60%>Calc est l'abréviation de calculatrice !\n\nVous rencontrez des difficultés avec un problème de mathématiques ? Essayez d'appuyer sur {Right Click} sur un tableau tout en tenant votre calculatrice !"
+    },
+
+
+    {
+      "key": "Posters_DavePoster",
+      "value": "DAVE\n<size=80%>Fondateur de cette école ! Aime l'algèbre et déteste les réponses incorrectes"
+    },
+    {
+      "key": "Posters_AlienPoster",
+      "value": "ALIEN HALL MONITOR\n<size=80%>c'est un VRAI extraterrestre venu de l'espace ! Il adore protéger l'école !"
+    },
+    {
+      "key": "Posters_DiamondPoster",
+      "value": "DIAMOND MAN\n<size=80%>L'élève le plus brillant de l'école ! Brille très fort, mais ne regarde pas..."
+    },
+    {
+      "key": "Posters_GottaSleepPoster",
+      "value": "GOTTA SLEEP\n<size=80%>Notre balai préféré ! Quand c'est l'heure de la sieste, il endort les enfants !"
+    },
+    {
+      "key": "Posters_SpikePoster",
+      "value": "SPIKE\n<size=80%>Tout nouvel élève à l'école de Dave ! C'est un peu un tyran quand même..."
+    },
+    {
+      "key": "Posters_PlayRobotPoster",
+      "value": "PLAYROBOT\n<size=80%>Rencontrez PlayRobot, notre nouveau robot ! Elle adore faire bouger les enfants !"
+    },
+    {
+      "key": "Posters_CryptPoster",
+      "value": "CRYPT\n<size=80%>Aime flâner dans les couloirs. Habituellement, n'entre jamais dans les pièces, à moins que vous ne l'y conduisiez..."
+    },
+    {
+      "key": "Posters_CrawlPoster",
+      "value": "CRAWL\n<size=80%>Déteste le mouvement en général. Ne courez pas à proximité de lui, sinon ils vous mettront en vue..."
+    },
+    {
+      "key": "Posters_CreepPoster",
+      "value": "CREEP\n<size=80%>Aime regarder dans les pièces. Leur mauvaise vue les empêche de vous voir de loin."
+    },
+    {
+      "key": "Posters_CellPoster",
+      "value": "CELL\n<size=80%>C'est la fin."
+    },
+
+
+    {
+      "key": "Chalkboard_DaveSays",
+      "value": "Dave dit :\n<size=70%>Réussissez vos quiz aujourd'hui !"
+    },
+    {
+      "key": "Chalkboard_Conference",
+      "value": "Réunion\nProffeseurs\nAujourd'hui"
+    },
+
+
+    {
+      "key": "UI_PapersText",
+      "value": "Papiers"
+    },
+    {
+      "key": "UI_Exits",
+      "value": "Sorties"
+    },
+    {
+      "key": "UI_Points",
+      "value": "Points"
+    },
+    {
+      "key": "UI_Pause_Resume",
+      "value": "Reprendre"
+    },
+    {
+      "key": "UI_Pause_Settings",
+      "value": "Paramètres"
+    },
+    {
+      "key": "UI_Pause_Restart",
+      "value": "Redémarrage"
+    },
+    {
+      "key": "UI_Pause_Quit",
+      "value": "Quitter"
+    },
+    {
+      "key": "UI_Danger_Green",
+      "value": "SÛR"
+    },
+    {
+      "key": "UI_Danger_Yellow",
+      "value": "PROCHE"
+    },
+    {
+      "key": "UI_Danger_Red",
+      "value": "DANGER"
+    },
+    {
+      "key": "UI_Health_You",
+      "value": "TOI"
+    },
+    {
+      "key": "UI_Health_Cell",
+      "value": "CELL"
+    },
+
+    {
+      "key": "UI_Tips_Items",
+      "value": "Appuyez sur {Right Click} pour utiliser un élément"
+    },
+    {
+      "key": "UI_Tips_Classroom",
+      "value": "Il semble que vous ayez quitté la classe sans répondre. Utilisez la case en surbrillance pour retrouver votre chemin vers la classe."
+    },
+    {
+      "key": "UI_Tips_HandyPaper",
+      "value": "Appuyez sur {Open Handy Paper} ouvrir le papier pratique"
+    },
+
+    {
+      "key": "UI_Score_PaperCollect",
+      "value": "Papier collecté"
+    },
+    {
+      "key": "UI_Score_Sunnies",
+      "value": "Hé! De belles lunettes de soleil !"
+    },
+    {
+      "key": "UI_Score_Correct",
+      "value": "Bonne réponse"
+    },
+    {
+      "key": "UI_Score_Incorrect",
+      "value": "Réponse incorrecte"
+    },
+    {
+      "key": "UI_Score_Detention",
+      "value": "Détention"
+    },
+    {
+      "key": "UI_Score_Snitch",
+      "value": "Être un rapporteur"
+    },
+    {
+      "key": "UI_Score_Sleep",
+      "value": "Dormir en classe"
+    },
+    {
+      "key": "UI_Score_Soda",
+      "value": "Soda orange utilisé sur le personnage"
+    },
+    {
+      "key": "UI_Score_Item",
+      "value": "Article utilisé"
+    },
+    {
+      "key": "UI_Score_CellHit",
+      "value": "Cell Touché"
+    },
+    {
+      "key": "UI_Score_CellMiss",
+      "value": "Tir manqué"
+    },
+    {
+      "key": "UI_Score_DiamondMan",
+      "value": "Attrapé par Diamond Man"
+    },
+    {
+      "key": "UI_Score_Exit",
+      "value": "Sortie atteinte"
+    },
+    {
+      "key": "UI_Score_Bullied",
+      "value": "Intimidé par Spike"
+    },
+    {
+      "key": "UI_Score_Damage",
+      "value": "Dommages subis"
+    },
+    {
+      "key": "UI_Score_RhythmFail",
+      "value": "Jeu de rythme raté"
+    },
+    {
+      "key": "UI_Score_RhythmPass",
+      "value": "Jeu de rythme terminé"
+    },
+    {
+      "key": "UI_Rhythm_Instructions",
+      "value": "JOUER LE RYTHME\nFrappez les notes dès qu'elles arrivent"
+    },
+    {
+      "key": "UI_DetentionText",
+      "value": "Alien Hall Monitor dit:"
+    },
+    {
+      "key": "UI_DetentionTime",
+      "value": "(time) secondes restantes."
+    },
+    {
+      "key": "UI_Item_Nothing",
+      "value": "Rien"
+    },
+    {
+      "key": "UI_Item_Alarm",
+      "value": "REVEILLE TOI! Réveil"
+    },
+    {
+      "key": "UI_Item_OrangeSoda",
+      "value": "Boisson Orange"
+    },
+    {
+      "key": "UI_Item_Cupcake",
+      "value": "Petit gâteau au chocolat"
+    },
+    {
+      "key": "UI_Item_Gluestick",
+      "value": "Colle résistante"
+    },
+    {
+      "key": "UI_Item_USB",
+      "value": "USB avec un VIRUS !"
+    },
+    {
+      "key": "UI_Item_Coin",
+      "value": "Pièce d'or brillante"
+    },
+    {
+      "key": "UI_Item_Hammer",
+      "value": "Marteau"
+    },
+    {
+      "key": "UI_Item_Teleporter",
+      "value": "Téléporteur pas si perfide"
+    },
+    {
+      "key": "UI_Item_EnergyBar",
+      "value": "Barre NRG"
+    },
+    {
+      "key": "UI_Item_InvisibilityCube",
+      "value": "Le majestueux cube de l'invisibilité"
+    },
+    {
+      "key": "UI_Item_Calc",
+      "value": "La calculatrice de quelqu'un"
+    },
+    {
+      "key": "UI_Item_Sunglasses",
+      "value": "Lunettes de soleil à blocage brillant"
+    },
+    {
+      "key": "UI_Item_AlienPhone",
+      "value": "Téléphone portable extraterrestre"
+    },
+    {
+      "key": "UI_Item_ThrowablePie",
+      "value": "Tarte NULL"
+    },
+
+    {
+      "key": "Paper_Idle",
+      "value": "En attendant que quelque chose d'important se produise..."
+    },
+    {
+      "key": "Paper_Error",
+      "value": "ERREUR : Impossible de résoudre le problème. Code d'erreur : QUESTION_IMPOSSIBLE"
+    },
+    {
+      "key": "Paper_Board",
+      "value": "Résolvez le problème mathématique au tableau, puis appuyez sur {Left Click} sur le tableau pour continuer."
+    },
+    {
+      "key": "Paper_Algebra",
+      "value": "Pour la réponse, séparez les deux solutions par une virgule."
+    },
+    {
+      "key": "Paper_Placeholder",
+      "value": "Entrez votre réponse..."
+    },
+    {
+      "key": "Board_AlgebraInstructions",
+      "value": "Trouvez les deux solutions du quadratique. Arrondissez les deux réponses à l’entier le plus proche."
+    },
+    {
+      "key": "Board_Correct",
+      "value": "Correct!"
+    },
+    {
+      "key": "Board_Incorrect",
+      "value": "FAUX"
+    },
+    {
+      "key": "Board_TryAgain",
+      "value": "ESSAYER À NOUVEAU"
+    },
+
+    {
+      "key": "GameOver_Papers",
+      "value": "Vous avez été attrapé avec"
+    },
+    {
+      "key": "GameOver_Retry",
+      "value": "RÉESSAYER"
+    },
+    {
+      "key": "GameOver_Exit",
+      "value": "SORTIE"
+    },
+
+
+    {
+      "key": "Dialogue_Pause",
+      "value": "..."
+    },
+
+    {
+      "key": "Dave_SecretTitle_0",
+      "value": "Oups, mauvais écran titre !"
+    },
+    {
+      "key": "Dave_SecretTitle_1",
+      "value": "Désolé pour ça."
+    },
+
+    {
+      "key": "Dave_HeyThere_0",
+      "value": "Salut! Bienvenue dans mon école !"
+    },
+    {
+      "key": "Dave_HeyThere_1",
+      "value": "Je ne reçois pas beaucoup de visiteurs, alors je suis heureux de t'avoir ici !"
+    },
+
+    {
+      "key": "Dave_MathIntro_0",
+      "value": "Oh, tu en avais besoin ?"
+    },
+    {
+      "key": "Dave_MathIntro_1",
+      "value": "C'est bon!"
+    },
+    {
+      "key": "Dave_MathIntro_2",
+      "value": "Je te le rendrai lorsque tu aura d'abord résolu ce problème mathématique au tableau."
+    },
+
+    {
+      "key": "Dave_MathInstructions_0",
+      "value": "Pour résoudre le problème, sortez votre feuille de papier pratique en appuyant sur la touche « {Open Handy Paper} »."
+    },
+    {
+      "key": "Dave_MathInstructions_1",
+      "value": "Tapez la bonne réponse à la question, puis {Left Click} au tableau."
+    },
+    {
+      "key": "Dave_MathInstructions_2",
+      "value": "C'est facile ! Vas-y Essaie!"
+    },
+
+    {
+      "key": "Dave_Algebra_0",
+      "value": "Assez de ces petits calculs !"
+    },
+    {
+      "key": "Dave_Algebra_1",
+      "value": "Faisons un peu d'algèbre."
+    },
+    {
+      "key": "Dave_Algebra_2",
+      "value": "Nous allons commencer par quelques quadratiques !"
+    },
+    {
+      "key": "Dave_Algebra_3",
+      "value": "Trouvez les deux solutions de la quadratique au tableau et séparez vos deux réponses par une virgule."
+    },
+
+
+    {
+      "key": "Dave_Praise1_0",
+      "value": "Woaw!"
+    },
+    {
+      "key": "Dave_Praise1_1",
+      "value": "Tu es vraiment doué pour ça !"
+    },
+
+    {
+      "key": "Dave_Praise2_0",
+      "value": "Bon travail!"
+    },
+    {
+      "key": "Dave_Praise2_1",
+      "value": "Continuez votre bon travail !"
+    },
+
+    {
+      "key": "Dave_Praise3_0",
+      "value": "Super travail !"
+    },
+    {
+      "key": "Dave_Praise3_1",
+      "value": "Ta bien bien compris !"
+    },
+
+    {
+      "key": "Dave_Praise4",
+      "value": "Super travail !"
+    },
+
+    {
+      "key": "Dave_HeyThereCell_0",
+      "value": "Salut! Euh..."
+    },
+    {
+      "key": "Dave_HeyThereCell_1",
+      "value": "Tout est parfaitement normal, crois-moi."
+    },
+
+    {
+      "key": "Dave_AllPapers_0",
+      "value": "On dirait que tu a résolu tous mes problèmes de mathématiques."
+    },
+    {
+      "key": "Dave_AllPapers_1",
+      "value": "Bon Travail !"
+    },
+    {
+      "key": "Dave_AllPapers_2",
+      "value": "Il ne te reste plus qu'à te rendre à la sortie la plus proche et vous gagnez !"
+    },
+
+    {
+      "key": "Dave_Haha_0",
+      "value": "Haha!"
+    },
+    {
+      "key": "Dave_Haha_1",
+      "value": "Pensais-tu que je te laisserais partir aussi facilement ?"
+    },
+    {
+      "key": "Dave_Haha_2",
+      "value": "Voyons si tu peux accéder aux quatre sorties avant que je t'attrape !"
+    },
+    {
+      "key": "Dave_Haha_3",
+      "value": "Bonne Chance..."
+    },
+
+    {
+      "key": "Dave_Angry_Demise",
+      "value": "Prépare-toi à ta disparition imminente !"
+    },
+
+    {
+      "key": "Dave_Angry_FindYou_0",
+      "value": "Bon sang !"
+    },
+    {
+      "key": "Dave_Angry_FindYou_1",
+      "value": "Je t'ai perdu !"
+    },
+    {
+      "key": "Dave_Angry_FindYou_2",
+      "value": "Je te retrouverai !"
+    },
+
+    {
+      "key": "Dave_Angry_GotYou",
+      "value": "Je t'ai eu là où je te veux !"
+    },
+
+    {
+      "key": "Dave_Angry_Hammer0",
+      "value": "Hé! Tu viens de casser mon fauteuil roulant !"
+    },
+    {
+      "key": "Dave_Angry_Hammer1",
+      "value": "Ne t'en vas pas, je dois régler ça très vite."
+    },
+
+    {
+      "key": "Dave_Angry_Mark0",
+      "value": "Je t'aurai la prochaine fois !"
+    },
+    {
+      "key": "Dave_Angry_Mark1",
+      "value": "Notez mes mots !"
+    },
+
+    {
+      "key": "Dave_Angry_Parting",
+      "value": "On dirait que nous nous séparons pour le moment."
+    },
+    {
+      "key": "Dave_Angry_ThereYouAre",
+      "value": "Oh, tu es là!"
+    },
+
+    {
+      "key": "Dave_Angry_Virus0",
+      "value": "Que diable !"
+    },
+    {
+      "key": "Dave_Angry_Virus1",
+      "value": "Mon fauteuil roulant a un virus !"
+    },
+    {
+      "key": "Dave_Angry_Virus2",
+      "value": "Reste ici, donne-moi une seconde pour réparer ça."
+    },
+
+
+    {
+      "key": "AHM_NoRunning",
+      "value": "Pas de course dans mes couloirs."
+    },
+    {
+      "key": "AHM_NoEating",
+      "value": "Pas de nourriture dans mes couloirs."
+    },
+    {
+      "key": "AHM_NoDrinking",
+      "value": "Pas de consommation de soda dans mes couloirs."
+    },
+    {
+      "key": "AHM_NoLittering",
+      "value": "Pas de détritus dans mes couloirs."
+    },
+    {
+      "key": "AHM_NoEscaping",
+      "value": "Pas de sortie de détention sans ma permission dans mes couloirs."
+    },
+    {
+      "key": "AHM_NoFaculty",
+      "value": "Interdiction d'entrer dans les zones restreintes de mes couloirs."
+    },
+    {
+      "key": "AHM_NoVandalize",
+      "value": "Ne vandalisez pas les biens de l'école dans mes couloirs."
+    },
+    {
+      "key": "AHM_NoBullying",
+      "value": "Pas d'harcèlement envers les étudiants dans mes couloirs."
+    },
+
+
+    {
+      "key": "AHM_Taunt_1",
+      "value": "N'essaye même pas de partir, j'ai les yeux rivés sur toi."
+    },
+    {
+      "key": "AHM_Taunt_2",
+      "value": "J'espère que cela vous apprendra à ne plus recommencer."
+    },
+    {
+      "key": "AHM_Taunt_3",
+      "value": "Vous resterez ici plus longtemps si je vous surprends à refaire ça."
+    },
+    {
+      "key": "AHM_Taunt_4",
+      "value": "De nos jours, les enfants ne savent pas se tenir!"
+    },
+
+
+    {
+      "key": "AHM_Time20",
+      "value": "Vous resterez ici pendant 20 secondes."
+    },
+    {
+      "key": "AHM_Time30",
+      "value": "Vous resterez ici pendant 30 secondes."
+    },
+    {
+      "key": "AHM_Time40",
+      "value": "Vous resterez ici pendant 40 secondes."
+    },
+    {
+      "key": "AHM_Time60",
+      "value": "Vous resterez ici pendant 50 secondes."
+    },
+    {
+      "key": "AHM_Time80",
+      "value": "Vous resterez ici pendant 60 secondes."
+    },
+    {
+      "key": "AHM_Time100",
+      "value": "Vous resterez ici pendant 100 secondes."
+    },
+
+    {
+      "key": "AHM_Detention",
+      "value": "Vous avez été placé en détention."
+    },
+    {
+      "key": "AHM_Wander",
+      "value": "*étranges bruits extraterrestres*"
+    },
+
+    {
+      "key": "GS_Collision",
+      "value": "Poussière endormie !"
+    },
+    {
+      "key": "GS_ReturnCloset",
+      "value": "Il est temps de repartir"
+    },
+    {
+      "key": "GS_Sleeping",
+      "value": "*ronflement*"
+    },
+    {
+      "key": "GS_Start",
+      "value": "Pourquoi est ce que personne n'est allez dormir !?"
+    },
+    {
+      "key": "GS_WakeUp",
+      "value": "Aauh"
+    },
+
+    {
+      "key": "Spike_HeyKid_0",
+      "value": "Hé p'tit gars!"
+    },
+    {
+      "key": "Spike_HeyKid_1",
+      "value": "Tu as des objets pour moi ?"
+    },
+    {
+      "key": "Spike_Thirsty",
+      "value": "J'ai vraiment soif !"
+    },
+    {
+      "key": "Spike_NoItems_0",
+      "value": "Pardon?"
+    },
+    {
+      "key": "Spike_NoItems_1",
+      "value": "Pas D'objets?"
+    },
+    {
+      "key": "Spike_NoItems_2",
+      "value": "Dépêche-toi la !"
+    },
+
+    {
+      "key": "PlayBot_HeyYou_0",
+      "value": "Hé toi!"
+    },
+    {
+      "key": "PlayBot_HeyYou_1",
+      "value": "Jouons à un jeu !"
+    },
+    {
+      "key": "PlayBot_Begin",
+      "value": "Commençons !"
+    },
+    {
+      "key": "PlayBot_Exercise",
+      "value": "Est-ce que quelqu'un veut faire de l'exercice avec moi ?"
+    },
+    {
+      "key": "PlayBot_Leave_0",
+      "value": "Wow!"
+    },
+    {
+      "key": "PlayBot_Leave_1",
+      "value": "Vous avez fait un travail incroyable !"
+    },
+    {
+      "key": "PlayBot_Leave_2",
+      "value": "Tu devrais bientôt revenir jouer avec moi !"
+    },
+    {
+      "key": "PlayBot_Locating_0",
+      "value": "Séquence actuelle :"
+    },
+    {
+      "key": "PlayBot_Locating_1",
+      "value": "Trouver quelqu'un qui peut jouer avec moi !"
+    },
+    {
+      "key": "PlayBot_MessedUp_0",
+      "value": "On dirait que tu as fait une erreur !"
+    },
+    {
+      "key": "PlayBot_MessedUp_1",
+      "value": "Essayons encore !"
+    },
+
+
+    {
+      "key": "Diamond_Start",
+      "value": "OH HÉ, TU PENSES QUE JE SUIS TROP BRILLANT POUR TOI ET JE VAIS TE CHOPPER MAINTENANT"
+    },
+    {
+      "key": "Diamond_Loop",
+      "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "key": "Diamond_Shades",
+      "value": "YO, STYLER LES LUNETTES MON GARS"
+    },
+    {
+      "key": "Diamond_Gay",
+      "value": "OH HÉ, TU PENSES QUE JE SUIS TROP GAY POUR TOI ET BIEN JE VAIS TE CHOPPER MAINTENANT"
+    },
+    {
+      "key": "Diamond_Jolly",
+      "value": "OH HÉ, TU PENSES QUE JE SUIS TROP GAI POUR TOI, BIEN JE VAIS TE CHOPPER MAINTENANT"
+    },
+    {
+      "key": "Diamond_Scary",
+      "value": "OH HÉ, TU PENSES QUE JE SUIS TROP EFFRAYANT POUR TOI EH BIEN JE VAIS TE CHOPPER MAINTENANT"
+    },
+
+    {
+      "key": "HIM_Cheater_0",
+      "value": "Savez-vous où vont les tricheurs ?"
+    },
+    {
+      "key": "HIM_Cheater_1",
+      "value": "Vos mauvaises actions font de vous un spécimen parfait pour le purgatoire des tricheurs."
+    },
+
+
+    {
+      "key": "Cell_SecretDialogue_0",
+      "value": "Bonjour."
+    },
+    {
+      "key": "Cell_SecretDialogue_1",
+      "value": "Je me nomme Cell."
+    },
+    {
+      "key": "Cell_SecretDialogue_2",
+      "value": "Je suis ici depuis qui sait combien de temps..."
+    },
+    {
+      "key": "Cell_SecretDialogue_3",
+      "value": "Peut-être... cinq ou six ans."
+    },
+    {
+      "key": "Cell_SecretDialogue_4",
+      "value": "Maintenant que tu me connais, je dois te dire quelque chose."
+    },
+    {
+      "key": "Cell_SecretDialogue_5",
+      "value": "Lorsque vous faites quelque chose de secret, Dave vous remettra un trophée pour l'avoir fait."
+    },
+    {
+      "key": "Cell_SecretDialogue_6",
+      "value": "En fait, vous avez probablement déjà vu le menu des trophées."
+    },
+    {
+      "key": "Cell_SecretDialogue_7",
+      "value": "NE récupérez PAS les trophées."
+    },
+    {
+      "key": "Cell_SecretDialogue_8",
+      "value": "J'en ai besoin pour sortir d'ici, d'accord ?"
+    },
+    {
+      "key": "Cell_SecretDialogue_9",
+      "value": "Si vous les récupérez malgré que je vous dise de ne pas le faire, nous devrons faire les choses à la dure."
+    },
+    {
+      "key": "Cell_SecretDialogue_10",
+      "value": "Peut-être que je vais te combattre ou quelque chose comme ça, je ne sais pas."
+    },
+    {
+      "key": "Cell_SecretDialogue_11",
+      "value": "Donc si tu veux éviter la confrontation, écoute-moi, d'accord ?"
+    },
+    {
+      "key": "Cell_SecretDialogue_12",
+      "value": "C'est pas difficile"
+    },
+    {
+      "key": "Cell_SecretDialogue_13",
+      "value": "Bien..."
+    },
+    {
+      "key": "Cell_SecretDialogue_14",
+      "value": "C'est tout ce que j'ai pour toi"
+    },
+    {
+      "key": "Cell_SecretDialogue_15",
+      "value": "Euhh..."
+    },
+    {
+      "key": "Cell_SecretDialogue_16",
+      "value": "Et... J'ai pas grand chose d'autre a dire..."
+    },
+    {
+      "key": "Cell_SecretDialogue_17",
+      "value": "A part ça..."
+    },
+    {
+      "key": "Cell_SecretDialogue_18",
+      "value": "Peut-être que si tu veux parler plus tard, nous pouvons, mais je n'ai pas le temps."
+    },
+    {
+      "key": "Cell_SecretDialogue_19",
+      "value": "Alors je vais juste vous renvoyer au menu, je suppose ?"
+    },
+    {
+      "key": "Cell_SecretDialogue_20",
+      "value": "Et souvenez vous"
+    },
+    {
+      "key": "Cell_SecretDialogue_21",
+      "value": "Ne récupérer PAS les Trophées"
+    },
+
+    {
+      "key": "Cell_PostBossDialogue_0",
+      "value": "Attends, qu'est-ce que tu fais encore ici ?"
+    },
+    {
+      "key": "Cell_PostBossDialogue_1",
+      "value": "Tu sais, je vais probablement déménager bientôt, probablement chez Dave, je veux essayer d'effrayer son fils ou quelque chose comme ça."
+    },
+    {
+      "key": "Cell_PostBossDialogue_2",
+      "value": "Eh bien, je me suis amusé à essayer de te tuer, je suppose, nous pourrions toujours avoir une revanche si tu veux."
+    },
+    {
+      "key": "Cell_PostBossDialogue_3",
+      "value": "En rejouant à mon mode de jeu dans la section des modes secrets."
+    },
+    {
+      "key": "Cell_PostBossDialogue_4",
+      "value": "J'attendrai, si jamais tu veux bavarder ou quelque chose du genre."
+    },
+    {
+      "key": "Cell_PostBossDialogue_5",
+      "value": "Au Revoir.."
+    },
+
+    {
+      "key": "Cell_Confrontation_0",
+      "value": "On dirait que vous ne m'avez pas écouter"
+    },
+    {
+      "key": "Cell_Confrontation_1",
+      "value": "Je t'ai ramené ici juste pour te faire savoir que tu as fait une grosse erreur."
+    },
+    {
+      "key": "Cell_Confrontation_2",
+      "value": "On ne peut plus faire machine arrière maintenant"
+    },
+    {
+      "key": "Cell_Confrontation_3",
+      "value": "Maintenant tu dois me combattre."
+    },
+    {
+      "key": "Cell_Confrontation_4",
+      "value": "Je te reverais en a l'école."
+    },
+    {
+      "key": "Cell_Confrontation_5",
+      "value": "Si vous pensez avoir une chance contre mon intellect, alors..."
+    },
+    {
+      "key": "Cell_Confrontation_6",
+      "value": "Oh..."
+    },
+    {
+      "key": "Cell_Confrontation_7",
+      "value": "Vous... vous pourriez... En fait..."
+    },
+    {
+      "key": "Cell_Confrontation_8",
+      "value": "Mais ce n’est pas la question !"
+    },
+    {
+      "key": "Cell_Confrontation_9",
+      "value": "Retrouve-moi à l'école de Dave et on en finira avec ça."
+    },
+    {
+      "key": "Cell_Confrontation_10",
+      "value": "J'ai corrompu les menus, vous ne pouvez pas éviter cette confrontation..."
+    },
+    {
+      "key": "Cell_Confrontation_11",
+      "value": "Je te verrai là-bas, à bientôt !"
+    },
+
+    {
+      "key": "Cell_PhaseTwoIntro_0",
+      "value": "Nan!"
+    },
+    {
+      "key": "Cell_PhaseTwoIntro_1",
+      "value": "C'est pas comme les autres modes."
+    },
+    {
+      "key": "Cell_PhaseTwoIntro_2",
+      "value": "Dans mon mode, vous ne pouvez pas battre le jeu !"
+    },
+    {
+      "key": "Cell_PhaseTwoIntro_3",
+      "value": "Maintenant..."
+    },
+    {
+      "key": "Cell_PhaseTwoIntro_4",
+      "value": "Tout ce que tu peux faire..."
+    },
+    {
+      "key": "Cell_PhaseTwoIntro_5",
+      "value": "C'est me donner ces trophées..."
+    },
+    {
+      "key": "Cell_PhaseTwoIntro_6",
+      "value": "C'est ce que je demande depuis tout ce temps."
+    },
+    {
+      "key": "Cell_PhaseTwoIntro_7",
+      "value": "Eh bien, il y a une chose que vous pouvez faire avec ces choses vertes..."
+    },
+    {
+      "key": "Cell_PhaseTwoIntro_8",
+      "value": "Si vous me les lancez, attendez..."
+    },
+    {
+      "key": "Cell_PhaseTwoIntro_9",
+      "value": "Mais je ne vous le dirai pas..."
+    },
+    {
+      "key": "Cell_PhaseTwoIntro_10",
+      "value": "Attends, je viens de te le dire parce qu'alors tu pourrais réellement gagner, attends..."
+    },
+    {
+      "key": "Cell_PhaseTwoIntro_11",
+      "value": "Qu'est-ce que je dis, c'est imbattable, faites comme si je n'avais rien dit."
+    },
+    {
+      "key": "Cell_PhaseTwoIntro_12",
+      "value": "Donnez-moi ces trophées et nous n'aurons pas à nous battre."
+    },
+    {
+      "key": "Cell_PhaseTwoIntro_13",
+      "value": "D'accord?"
+    },
+
+    {
+      "key": "Cell_FirstHit_0",
+      "value": "OOOOOOOOOOOOOOOW!"
+    },
+    {
+      "key": "Cell_FirstHit_1",
+      "value": "Eh Bien..."
+    },
+    {
+      "key": "Cell_FirstHit_2",
+      "value": "Maintenant, tu comprends vraiment."
+    },
+
+    {
+      "key": "Cell_Hit1_0",
+      "value": "OOOOOOOW!"
+    },
+    {
+      "key": "Cell_Hit1_1",
+      "value": "J'ai été touché !"
+    },
+    {
+      "key": "Cell_Hit1_2",
+      "value": "Revenez ici !"
+    },
+    {
+      "key": "Cell_Hit1_3",
+      "value": "*hurlement déformé et buggé*"
+    },
+
+    {
+      "key": "Cell_Hit2_0",
+      "value": "OOOOOOOOOOOW!"
+    },
+    {
+      "key": "Cell_Hit2_1",
+      "value": "Tu vas le regrettez!"
+    },
+
+    {
+      "key": "Cell_PostBossIntro_0",
+      "value": "Alerte spoiler !"
+    },
+    {
+      "key": "Cell_PostBossIntro_1",
+      "value": "En fait, vous ne m'avez pas vaincu, vous m'avez simplement permis de m'échapper."
+    },
+    {
+      "key": "Cell_PostBossIntro_2",
+      "value": "Si tu veux on peut se battre à nouveau, je m'en fiche vraiment."
+    },
+    {
+      "key": "Cell_PostBossIntro_3",
+      "value": "Mais tu sais ce qui m'impressionnerait vraiment ?"
+    },
+    {
+      "key": "Cell_PostBossIntro_4",
+      "value": "Si vous ramenez ma santé à zéro, dans cette deuxième phase, sans rater un coup...."
+    },
+    {
+      "key": "Cell_PostBossIntro_5",
+      "value": "Et puis sur cette dernière phase que je vais faire, après ça..."
+    },
+    {
+      "key": "Cell_PostBossIntro_6",
+      "value": "Si tu me bat sans perdre de santé."
+    },
+    {
+      "key": "Cell_PostBossIntro_7",
+      "value": "Vous obtiendrez de belles récompenses si vous faites cela."
+    },
+    {
+      "key": "Cell_PostBossIntro_8",
+      "value": "Vas-y Essaie!"
+    },
+
+    {
+      "key": "Cell_PhaseTransition_0",
+      "value": "Ahhh, tu m'as eu !"
+    },
+    {
+      "key": "Cell_PhaseTransition_1",
+      "value": "Oh, non non non!"
+    },
+    {
+      "key": "Cell_PhaseTransition_2",
+      "value": "Je crève.."
+    },
+    {
+      "key": "Cell_PhaseTransition_3",
+      "value": "*charabia mêlé de toux*"
+    },
+    {
+      "key": "Cell_PhaseTransition_4",
+      "value": "Je suis mort, non non..."
+    },
+    {
+      "key": "Cell_PhaseTransition_5",
+      "value": "Ha ha ha!"
+    },
+    {
+      "key": "Cell_PhaseTransition_6",
+      "value": "Tu croyais que j'étais mort?!"
+    },
+    {
+      "key": "Cell_PhaseTransition_7",
+      "value": "Heh heh."
+    },
+    {
+      "key": "Cell_PhaseTransition_8",
+      "value": "Je ne joue plus à ce jeu équitablement."
+    },
+    {
+      "key": "Cell_PhaseTransition_9",
+      "value": "Il n'y a aucune chance que tu m'attrapes cette fois."
+    },
+    {
+      "key": "Cell_PhaseTransition_10",
+      "value": "Heh, heh, heh, heh, heh..."
+    },
+    {
+      "key": "Cell_PhaseTransition_11",
+      "value": "Finissons-en ici et maintenant."
+    },
+
+    {
+      "key": "Cell_Gasp",
+      "value": "*haleter*"
+    },
+    {
+      "key": "Cell_Grunt1",
+      "value": "HUUOH!"
+    },
+    {
+      "key": "Cell_Grunt2",
+      "value": "YAH!"
+    },
+    {
+      "key": "Cell_Grunt3",
+      "value": "WAH!"
+    },
+
+    {
+      "key": "Cell_Death_0",
+      "value": "AAAAAAAAAAH!"
+    },
+    {
+      "key": "Cell_Death_1",
+      "value": "Non... non, non..."
+    },
+    {
+      "key": "Cell_Death_2",
+      "value": "C'est pas encore fini..."
+    },
+    {
+      "key": "Cell_Death_3",
+      "value": "Non!"
+    },
+    {
+      "key": "Cell_Death_4",
+      "value": "Je t'aurai !"
+    },
+    {
+      "key": "Cell_Death_5",
+      "value": "Ne me laisse pas ici !"
+    },
+    {
+      "key": "Cell_Death_6",
+      "value": "C'est pas la fin"
+    },
+    {
+      "key": "Cell_Death_7",
+      "value": "Un enfer de feu... vous attend..."
+    },
+    {
+      "key": "Cell_Death_8",
+      "value": "Ne... ME LAISSE..."
+    },
+    {
+      "key": "Cell_Death_9",
+      "value": "NOOOOOOOOOONNNNNNNNHHHHHHHHHHHH"
+    },
+
+    {
+      "key": "Win_Time",
+      "value": "Temps:"
+    },
+    {
+      "key": "Win_WrongAnswers",
+      "value": "Mauvaises Réponses:"
+    },
+    {
+      "key": "Win_Score",
+      "value": "Note Totale:"
+    },
+    {
+      "key": "Cell_Catchphrase",
+      "value": "C'EST LA FIN"
+    },
+    {
+      "key": "Cell_SecretChalkboard_1",
+      "value": "QUAND VOUS COMMENCEZ"
+    },
+    {
+      "key": "Cell_SecretChalkboard_2",
+      "value": "1. le faire sortir"
+    },
+    {
+      "key": "Cell_SecretChalkboard_3",
+      "value": "2. l'enfermer"
+    }
+  ]
+}

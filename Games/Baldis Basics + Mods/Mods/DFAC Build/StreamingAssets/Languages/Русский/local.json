@@ -1,0 +1,1528 @@
+{
+  "localizations": [
+
+    {
+      "key": "Tutorial_READ_THIS_BEFORE_EDITING",
+      "value": "Super Kevin"
+    },
+    {
+      "key": "Language",
+      "value": "Русский"
+    },
+
+    {
+      "key": "Warning_Warning",
+      "value": "Внимание!\n\nВ данной игре присутствуют яркие визуальные эффекты, громкие звуки, и уродливые визуалы из обучающих игр 90-ых. Вы можете выключить некоторые интенсивные визуальные эффекты в настройках.\n\nВы также можете поменять управление, и выключить появление этого экран."
+    },
+    {
+      "key": "Warning_Continue",
+      "value": "Нажмите любую кнопку чтобы продолжить."
+    },
+
+    {
+      "key": "Error_Text",
+      "value": "Ой-Ёй!\n\nМы столкнулись с ошибкой при попытке загрузить сохранение."
+    },
+
+    {
+      "key": "Menu_Start",
+      "value": "НАЧАТЬ"
+    },
+    {
+      "key": "Menu_Options",
+      "value": "НАСТРОЙКИ"
+    },
+    {
+      "key": "Menu_Trophies",
+      "value": "ТРОФЕИ"
+    },
+    {
+      "key": "Menu_Reset",
+      "value": "ДАННЫЕ СБРАСЫВАЮТСЯ..."
+    },
+
+
+    {
+      "key": "ModeSelect_MenuTitles0",
+      "value": "Основные Режимы"
+    },
+    {
+      "key": "ModeSelect_MenuTitles1",
+      "value": "Дополнительные Режимы"
+    },
+    {
+      "key": "ModeSelect_MenuTitles2",
+      "value": "Секретные Режимы"
+    },
+    {
+      "key": "ModeSelect_NormalMode",
+      "value": "Обычный Режим\nСнова посетите школу Дейва в данном ремастере Весёлого Класса Алгебры Дейва!"
+    },
+    {
+      "key": "ModeSelect_HardMode",
+      "value": "Тяжёлый Режим\nДейв пригласил тебя посетить свой продвинутый урок математики! Думаешь сможешь осилить?"
+    },
+    {
+      "key": "ModeSelect_ModifiedMode",
+      "value": "Модифицированный Режим\nИспользуй разные комбинации модификаций, которые могут изменить игру в другое русло!"
+    },
+    {
+      "key": "ModeSelect_AlgebraAntics",
+      "value": "Алгебраические Шалости\nВсе вопросы были заменены квадратными уравнениями! Сможешь ли ты использовать свои навыки в решении примеров, чтобы сбежать?"
+    },
+    {
+      "key": "ModeSelect_CheaterMode",
+      "value": "Режим Читера\nОн ожидает тебя."
+    },
+    {
+      "key": "ModeSelect_CellMode",
+      "value": "Режим Селла\nПришёл конец."
+    },
+
+
+    {
+      "key": "Options_Story",
+      "value": "ИСТОРИЯ"
+    },
+    {
+      "key": "Options_Settings",
+      "value": "НАСТРОЙКИ"
+    },
+    {
+      "key": "Options_Credits",
+      "value": "ТИТРЫ"
+    },
+
+
+    {
+      "key": "Story_Storyline",
+      "value": "О нет! Близится конец дня, но твой друг оставил свои конкурсные рисунки внутри школы Дейва! Ты должен вернуться в школу и забрать их. Но Дейв пока не готов заканчивать свои уроки математики на сегодня... ты должен решить несколько математических задач чтобы получить бумаги твоего друга. Реши пару примеров, собери бумаги, и домой. Только не ошибайся на своём пути... Дейву не нравятся ошибки."
+    },
+
+
+    {
+      "key": "Loading_LoadText",
+      "value": "ЗАГРУЗКА"
+    },
+
+
+    {
+      "key": "Modifiers_Header",
+      "value": "Модифицированный Режим"
+    },
+    {
+      "key": "Modifiers_Instructions",
+      "value": "Используй разные комбинации модификаций которые могут изменить игру в другое русло. Ты можешь активировать их нажимая на них."
+    },
+    {
+      "key": "Modifiers_Warning",
+      "value": "Выбери хотя-бы одну модификацию"
+    },
+    {
+      "key": "Modifiers_BreakingHeader",
+      "value": "Хрупкие Окна"
+    },
+    {
+      "key": "Modifiers_BreakingSubheader",
+      "value": "Все персонажи могут ломать окна"
+    },
+    {
+      "key": "Modifiers_NightHeader",
+      "value": "Вне Работы"
+    },
+    {
+      "key": "Modifiers_NightSubheader",
+      "value": "Весь свет в школе был выключен"
+    },
+    {
+      "key": "Modifiers_TeleportHeader",
+      "value": "Телепортация"
+    },
+    {
+      "key": "Modifiers_TeleportSubheader",
+      "value": "Дейв может использовать телепортатор для перемещения"
+    },
+
+
+    {
+      "key": "Modifiers_FailureTrophy",
+      "value": "Трофей Неудач"
+    },
+    {
+      "key": "Modifiers_FailureTrophy_Description",
+      "value": "Ответь неправильно на все примеры в Обычном Режиме"
+    },
+    {
+      "key": "Modifiers_RawSkillTrophy",
+      "value": "Трофей Сплошного Скилла"
+    },
+    {
+      "key": "Modifiers_RawSkillTrophy_Description",
+      "value": "Пройди Тяжёлый Режим"
+    },
+    {
+      "key": "Modifiers_ResilienceTrophy",
+      "value": "Трофей Стойкости"
+    },
+    {
+      "key": "Modifiers_ResilienceTrophy_Description",
+      "value": "Пройди Модифицированный Режим со всеми модификациями"
+    },
+    {
+      "key": "Modifiers_UnknownTrophy",
+      "value": "Трофей Неизвестности"
+    },
+    {
+      "key": "Modifiers_UnknownTrophy_Description",
+      "value": "Пройди Режим Читера"
+    },
+    {
+      "key": "Modifiers_CellTrophy",
+      "value": "Трофей Селла"
+    },
+    {
+      "key": "Modifiers_CellTrophy_Description",
+      "value": "Пройди Режим Селла"
+    },
+
+
+    {
+      "key": "Settings_Header",
+      "value": "НАСТРОЙКИ"
+    },
+    {
+      "key": "Settings_Date",
+      "value": "Дата: "
+    },
+    {
+      "key": "Settings_Name",
+      "value": "Имя: "
+    },
+    {
+      "key": "Settings_Menu0",
+      "value": "Основное"
+    },
+    {
+      "key": "Settings_Menu1",
+      "value": "Аудио"
+    },
+    {
+      "key": "Settings_Menu2",
+      "value": "Управление"
+    },
+    {
+      "key": "Settings_Menu3",
+      "value": "Графика"
+    },
+    {
+      "key": "Settings_Yes",
+      "value": "ДА"
+    },
+    {
+      "key": "Settings_No",
+      "value": "НЕТ"
+    },
+
+
+    {
+      "key": "Settings_General_Sens",
+      "value": "Чувствительность Камеры"
+    },
+    {
+      "key": "Settings_General_Cursor",
+      "value": "Чувствительность Курсора"
+    },
+    {
+      "key": "Settings_General_FOV",
+      "value": "Поле Зрения"
+    },
+    {
+      "key": "Settings_General_Timer",
+      "value": "Таймер"
+    },
+    {
+      "key": "Settings_General_Stamina",
+      "value": "Центр Энергетический батончик"
+    },
+    {
+      "key": "Settings_General_SkipWarning",
+      "value": "Пропускать Экран Предупреждения"
+    },
+    {
+      "key": "Settings_General_DeleteSave",
+      "value": "УДAЛИТЬ СОХРАНЕНИЕ"
+    },
+    {
+      "key": "Settings_General_DeleteSaveConfirmation",
+      "value": "Внимание!\n\nВы пытаетесь удалить своё сохранение. Вы уверены, что хотите это сделать? Это действие нельзя отменить!\n\nЕсли у вас, конечно, нету резервных копий..."
+    },
+
+
+    {
+      "key": "Settings_Audio_Music",
+      "value": "Громкость Музыки"
+    },
+    {
+      "key": "Settings_Audio_SFX",
+      "value": "Громкость Звуковых Эффектов"
+    },
+    {
+      "key": "Settings_Audio_Voices",
+      "value": "Громкость Реплик"
+    },
+    {
+      "key": "Settings_Audio_Visualizations",
+      "value": "Визуальное Аудио"
+    },
+    {
+      "key": "Settings_Audio_SubtitleOpacity",
+      "value": "Прозрачность Субтитров"
+    },
+    {
+      "key": "Settings_Audio_Subtitles",
+      "value": "Субтитры"
+    },
+    {
+      "key": "Settings_Audio_Language",
+      "value": "СМЕНИТЬ ЯЗЫК"
+    },
+    {
+      "key": "Settings_Audio_Popup",
+      "value": "Внимание!\n\nЭто перенесёт вас на экран смены языка, который выкинет вас с текущей игры. Вы уверены, что хотите это сделать?"
+    },
+
+
+    {
+      "key": "Settings_Controls_Bindings",
+      "value": "СМЕНИТЬ УПРАВЛЕНИЕ"
+    },
+
+
+    {
+      "key": "Settings_Graphics_Vsync",
+      "value": "Вертикальная Синхронизация (VSync)"
+    },
+    {
+      "key": "Settings_Graphics_VFX",
+      "value": "Интенсивные Визуальные Эффекты"
+    },
+    {
+      "key": "Settings_Graphics_Fullscreen",
+      "value": "Полноэкранный Режим"
+    },
+    {
+      "key": "Settings_Graphics_HigherGraphics",
+      "value": "Супер Мега ХД графика"
+    },
+    {
+      "key": "Settings_Graphics_Resolution",
+      "value": "ПРИМЕНИТЬ РАЗРЕШЕНИЕ ЭКРАНА"
+    },
+
+
+
+    {
+      "key": "Credits",
+      "value": "Весёлый Класс Алгебры Дейва: Ремастер\n\nавтор Moldy Games\n\n\n\n<u>АРТИСТЫ</u>\n\nDillon Howland\nrapparep lol\nBilly Bobbo\ncheatexp\n\n<u>КОМПОЗЕРЫ</u>\n\nDillon Howland\n\n<u>ПРОГРАММИСТЫ</u>\n\nDillon Howland\n\n<u>ПЕРЕВОДЧИКИ</u>\n\nFoxnap\nzJoelden\nGabochto\nMaxiify\nMosto\nWindspel\n\nCONTRIBUTIONS</u>\n\nsaintza4 - Шейдер тумана\nrapparep lol - Спроектированная открытая площадка\nBilly Bobbo - Концепции\ncheatexp - Алгебра Антики программирования\n\nХудожественное оформление достижений rapparep lol, Generic Dave Fan, BSOD444, cheatexp, and shalomeslime\n\nCuzsie - Исправление ошибок\n\nHeartlessWillow - Персонаж Спайк\nGorbini - Монитор инопланетного зала 3D модель\n\nashtonyes - Персонаж 'Gamer Kid'\n\n<u>ИСПОЛЬЗУЕМЫЕ ИНСТРУМЕНТЫ</u>\n\npaint.net\nPaint 3D\nBlender\nFL Studio 21\nAudacity\nSplice\nWolframTones\nfreesound.org\nTexiGen\n\n<u>ИСПОЛЬЗОВАННЫЕ АКТИВЫ</u>\n\nDOTween by Demigiant\nRewired на Guavaman Enterprises\nSteamworks.NET by Riley Labrecque\n\n<u>ИГРОВЫЕ ТЕСТЕРЫ</u>\n\nSilverEscaper\nBendy_gaming1\nCuzsie\nTangytomfoolery\nRonezkj15\nBilly Bobbo\nAwesomePancake3001\nNoitar721\nshalomeslime\nBSOD444\nrapparep lol\nAM_Erizur\nInguf341\nMissingTextureMan101\nTheBuilderXD\nFoxnap\nGeneric Dave Fan (GDF)\nVloovreen\nHeartlessWillow\nGorbini\nT5mpler\nashtonyes\nxXshadowdoge99\nSteph45\nJammy_PD\nLongDonny/JoKinman\ngleepcat\ncheatexp\nsaintza4\nGriminai\nbubswest\nfisshcakes\nsk0rbias\nRealDealMaks\nSkyFactorial\nRay Games\nWowzaboi\nZorphix_Zee\nBezieAnims\nPierre/cellslabyrinth\nMagicalLOL\nUrie/Dallas\nRiko\nGabochto\nMaxiify\nMosto\nzJoelden\nWindspel\n\n<u>ОСОБАЯ БЛАГОДАРНОСТЬ</u>\n\nMicah McGonigal - Создатель Основ Бальди\n\n\n\n\n\n\n\n\n\nСпасибо за игру!"
+    },
+    {
+      "key": "Credits_Skip",
+      "value": "Нажмите {Pause Game} чтобы пропустить."
+    },
+
+
+    {
+      "key": "Posters_USB",
+      "value": "<u>ПОМНИ</u>\n<size=60%>При нахождении USB пожалуйста, не используйте его на какой-либо технологии в школе, так как он может содержать опасный вирус\n<size=50%>(особенно ты, Спайк)"
+    },
+    {
+      "key": "Posters_CrimeTime",
+      "value": "За\n<size=150%>ПРЕСТУПЛЕНИЕ</size>\n\n\n\n\n\n\n\n\n\n\n\nТы должен сделать\n<size=150%>ИСПОЛНЕНИЕ"
+    },
+    {
+      "key": "Posters_Rules",
+      "value": "<u>Правила Школы</u>\n<size=70%>1. Не Бегать\n2. Не Есть\n3. Не Пить\n4. Не Мусорить\n5. Не Сбегать с Наказания\n6. Не Заходить в Учительские\n7. Никакого Вандализма\n8. Веселитесь"
+    },
+    {
+      "key": "Posters_Starving",
+      "value": "Внимание, вы не имеете права доедать еду! Мы отправляем все объедки голодающим ребёнкам!"
+    },
+    {
+      "key": "Posters_DetentionRules",
+      "value": "Правила Наказания\n<size=70%>1. Не говорить\n2. Не жевать жвачку\n3. Не пить\n4. Не есть\n5. Не делать домашние задания\n6. Не вставать с места\n7. Не ковыряться в носу\n8. Не надоедать другим\n<size=100%>Выходите только тогда, когда ваше наказание закончилось!"
+    },
+    {
+      "key": "Posters_Glue",
+      "value": "В недавнее время был переизбыток использования клея, для того чтобы заклеивать красные двери.\n\nПожалуйста, не делайте этого."
+    },
+    {
+      "key": "Posters_DiamondMan",
+      "value": "ОБРАТИТЕ ВНИМАНИЕ\n<size=70%>Если вы увидите то, как Алмазный Чел держит еду, НЕ БЕСПОКОЙТЕ ЕГО!\n\nОн ходит по школе, заполняя торговые автоматы. Не смотрите на него, иначе он не сможет закончить свою работу."
+    },
+    {
+      "key": "Posters_AlarmClock",
+      "value": "Тихий Час застал тебя врасплох?\n\n\n\n\n\n<size=180%>\"ПРОСНИСЬ!\"</size>\nБудьте начеку с новым будильником!"
+    },
+    {
+      "key": "Posters_Trash",
+      "value": "Помните, дети!\n\n<size=80%>Выбрасывайте свой мусор!\n\n\nНебольшое усилие может спасти целую семью животных!"
+    },
+    {
+      "key": "Posters_Calc",
+      "value": "<size=80%>ЗНАЛИ ЛИ ВЫ?\n<size=60%>Никто не сокращает слово \"калькулятор\"!\n\nНо если у вас появились проблемы с каким-либо примером, попробуйте нажать {Right Click} по доске, держа в руке калькулятор!"
+    },
+
+
+    {
+      "key": "Posters_DavePoster",
+      "value": "ДЕЙВ\n<size=80%>Основатель этой школы! Любит алгебру и ненавидит неправильные ответы"
+    },
+    {
+      "key": "Posters_AlienPoster",
+      "value": "ПРИШЕЛЕЦ КОНТРОЛЁР\n<size=80%>Это НАСТОЯЩИЙ пришелец из открытого космоса! Он любит охранять школу!"
+    },
+    {
+      "key": "Posters_DiamondPoster",
+      "value": "АЛМАЗНЫЙ ЧЕЛ\n<size=80%>Самый блестящий ученик в школе! Блестит очень ярко, но не глазей на него..."
+    },
+    {
+      "key": "Posters_GottaSleepPoster",
+      "value": "ТИХИЙ ЧАС\n<size=80%>Наша любимая метла! Когда наступает тихий час он укладывает детей спать!"
+    },
+    {
+      "key": "Posters_SpikePoster",
+      "value": "СПАЙК\n<size=80%>Новейший ученик в школе Дейва! Только он довольно задиристый..."
+    },
+    {
+      "key": "Posters_PlayRobotPoster",
+      "value": "ИГРОБОТ\n<size=80%>Знакомьтесь, Игробот, наше новейшее изобретение! Она любит занимать детей играми!"
+    },
+    {
+      "key": "Posters_CryptPoster",
+      "value": "СКЛЕП\n<size=80%>Любит бродить по коридорам. Обычно оно не заходит в комнаты, пока ты его туда не заведёшь..."
+    },
+    {
+      "key": "Posters_CrawlPoster",
+      "value": "ПОЛЗ\n<size=80%>Ненавидит все движения. Не бегай пока ты близок к нему, иначе оно тебя поймает на месте..."
+    },
+    {
+      "key": "Posters_CreepPoster",
+      "value": "КРАД\n<size=80%>Любит заглядывать в комнаты. Его близорукость не даёт ему заметить тебя издалека."
+    },
+    {
+      "key": "Posters_CellPoster",
+      "value": "СЕЛЛ\n<size=80%>Всему конец."
+    },
+
+
+    {
+      "key": "Chalkboard_DaveSays",
+      "value": "Дейв говорит:\n<size=70%>На задачках сегодня - без ошибок!"
+    },
+    {
+      "key": "Chalkboard_Conference",
+      "value": "Сегодня\nУчительское\nСобрание"
+    },
+
+
+    {
+      "key": "UI_PapersText",
+      "value": "Бумаги"
+    },
+    {
+      "key": "UI_Exits",
+      "value": "Выходы"
+    },
+    {
+      "key": "UI_Points",
+      "value": "Счёт"
+    },
+    {
+      "key": "UI_Pause_Resume",
+      "value": "Вернуться"
+    },
+    {
+      "key": "UI_Pause_Settings",
+      "value": "Настройки"
+    },
+    {
+      "key": "UI_Pause_Restart",
+      "value": "Перезапустить"
+    },
+    {
+      "key": "UI_Pause_Quit",
+      "value": "Выйти"
+    },
+    {
+      "key": "UI_Danger_Green",
+      "value": "БЕЗОПАСНО"
+    },
+    {
+      "key": "UI_Danger_Yellow",
+      "value": "БЛИЗКО"
+    },
+    {
+      "key": "UI_Danger_Red",
+      "value": "ОПАСНО"
+    },
+    {
+      "key": "UI_Health_You",
+      "value": "ТЫ"
+    },
+    {
+      "key": "UI_Health_Cell",
+      "value": "СЕЛЛ"
+    },
+    {
+      "key": "UI_Tips_Items",
+      "value": "Нажмите {Right Click} чтобы использовать предмет"
+    },
+    {
+      "key": "UI_Tips_Classroom",
+      "value": "Похоже, ты вышел из кабинета, не решив пример. Используй выделенную область, чтобы найти дорогу обратно."
+    },
+    {
+      "key": "UI_Tips_HandyPaper",
+      "value": "Нажми {Open Handy Paper} чтобы открыть умелую бумажку"
+    },
+
+    {
+      "key": "UI_Score_PaperCollect",
+      "value": "Собрано Бумаг"
+    },
+    {
+      "key": "UI_Score_Sunnies",
+      "value": "Эй! Отличные Очечи!"
+    },
+    {
+      "key": "UI_Score_Correct",
+      "value": "Правильный Ответ"
+    },
+    {
+      "key": "UI_Score_Incorrect",
+      "value": "Неправильный Ответ"
+    },
+    {
+      "key": "UI_Score_Detention",
+      "value": "Получено Наказание"
+    },
+    {
+      "key": "UI_Score_Snitch",
+      "value": "Ябеда"
+    },
+    {
+      "key": "UI_Score_Sleep",
+      "value": "Спит в классе"
+    },
+    {
+      "key": "UI_Score_Soda",
+      "value": "Использована Апельсиновая Газировка на Персонаже"
+    },
+    {
+      "key": "UI_Score_Item",
+      "value": "Использван Предмет"
+    },
+    {
+      "key": "UI_Score_CellHit",
+      "value": "Удар по Селлу"
+    },
+    {
+      "key": "UI_Score_CellMiss",
+      "value": "Промах"
+    },
+    {
+      "key": "UI_Score_DiamondMan",
+      "value": "Пойман Алмазным Челом"
+    },
+    {
+      "key": "UI_Score_Exit",
+      "value": "Выход Достигнут"
+    },
+    {
+      "key": "UI_Score_Bullied",
+      "value": "Обворован Спайком"
+    },
+    {
+      "key": "UI_Score_Damage",
+      "value": "Полученный Урон"
+    },
+    {
+      "key": "UI_Score_RhythmFail",
+      "value": "Ритм-Игра Провалена"
+    },
+    {
+      "key": "UI_Score_RhythmPass",
+      "value": "Ритм-Игра Пройдена"
+    },
+    {
+      "key": "UI_Rhythm_Instructions",
+      "value": "НАИГРАЙ МЕЛОДИЮ\nЖми по нотам в такт"
+    },
+    {
+      "key": "UI_DetentionText",
+      "value": "Пришелец Контролёр говорит:"
+    },
+    {
+      "key": "UI_DetentionTime",
+      "value": "Осталось (time) секунд."
+    },
+    {
+      "key": "UI_Item_Nothing",
+      "value": "Ничего"
+    },
+    {
+      "key": "UI_Item_Alarm",
+      "value": "Будильник - \"ПРОСНИСЬ!\""
+    },
+    {
+      "key": "UI_Item_OrangeSoda",
+      "value": "Апельсиновая Газировка"
+    },
+    {
+      "key": "UI_Item_Cupcake",
+      "value": "Шоколадный Кекс"
+    },
+    {
+      "key": "UI_Item_Gluestick",
+      "value": "Суперклей"
+    },
+    {
+      "key": "UI_Item_USB",
+      "value": "USB с ВИРУСОМ!"
+    },
+    {
+      "key": "UI_Item_Coin",
+      "value": "Блестящая Золотая Монета"
+    },
+    {
+      "key": "UI_Item_Hammer",
+      "value": "Молоток"
+    },
+    {
+      "key": "UI_Item_Teleporter",
+      "value": "Не Очень Надёжный Телепортатор"
+    },
+    {
+      "key": "UI_Item_EnergyBar",
+      "value": "ЭНРГО Батончик"
+    },
+    {
+      "key": "UI_Item_InvisibilityCube",
+      "value": "Величественный Куб Невидимости"
+    },
+    {
+      "key": "UI_Item_Calc",
+      "value": "Чей-то Калькулятор"
+    },
+    {
+      "key": "UI_Item_Sunglasses",
+      "value": "Блескозащитные Очки"
+    },
+    {
+      "key": "UI_Item_AlienPhone",
+      "value": "Чужеродный Телефон"
+    },
+    {
+      "key": "UI_Item_ThrowablePie",
+      "value": "НУЛЛ Пирог"
+    },
+
+    {
+      "key": "Paper_Idle",
+      "value": "В ожидании чего-то важного..."
+    },
+    {
+      "key": "Paper_Error",
+      "value": "ОШИБКА: Неудачная загрузка примера. Код ошибки: IMPOSSIBLE_QUESTION"
+    },
+    {
+      "key": "Paper_Board",
+      "value": "Реши задачу на доске, далее нажми {Left Click} по доске чтобы продолжить."
+    },
+    {
+      "key": "Paper_Algebra",
+      "value": "В ответе отдели корни запятой."
+    },
+    {
+      "key": "Paper_Placeholder",
+      "value": "Введи ответ..."
+    },
+    {
+      "key": "Board_AlgebraInstructions",
+      "value": "Найди корни квадратного уравнения. Округли оба ответа до ближайшего целого числа."
+    },
+    {
+      "key": "Board_Correct",
+      "value": "Верно!"
+    },
+    {
+      "key": "Board_Incorrect",
+      "value": "НЕВЕРНО"
+    },
+    {
+      "key": "Board_TryAgain",
+      "value": "ПОПРОБУЙ ЕЩЁ РАЗ"
+    },
+
+    {
+      "key": "GameOver_Papers",
+      "value": "На момент смерти у тебя было"
+    },
+    {
+      "key": "GameOver_Retry",
+      "value": "ЗАНОВО"
+    },
+    {
+      "key": "GameOver_Exit",
+      "value": "ВЫЙТИ"
+    },
+
+
+    {
+      "key": "Dialogue_Pause",
+      "value": "..."
+    },
+
+    {
+      "key": "Dave_SecretTitle_0",
+      "value": "Упс, не та заставка!"
+    },
+    {
+      "key": "Dave_SecretTitle_1",
+      "value": "Извини."
+    },
+
+    {
+      "key": "Dave_HeyThere_0",
+      "value": "О, привет! Добро пожаловать в мою школу!"
+    },
+    {
+      "key": "Dave_HeyThere_1",
+      "value": "Меня не часто посещают, так что я рад видеть тебя!"
+    },
+
+    {
+      "key": "Dave_MathIntro_0",
+      "value": "Ой, тебе это нужно было?"
+    },
+    {
+      "key": "Dave_MathIntro_1",
+      "value": "Всё в порядке!"
+    },
+    {
+      "key": "Dave_MathIntro_2",
+      "value": "Я тебе это верну только тогда, когда ты решишь пример на доске."
+    },
+
+    {
+      "key": "Dave_MathInstructions_0",
+      "value": "Чтобы решить пример, достань свою умелую бумажку, нажав на '{Open Handy Paper}'."
+    },
+    {
+      "key": "Dave_MathInstructions_1",
+      "value": "Впиши правильный ответ на пример, а потом нажми на {Left Click} по доске."
+    },
+    {
+      "key": "Dave_MathInstructions_2",
+      "value": "Всё легко и просто! Попробуй сам."
+    },
+
+    {
+      "key": "Dave_Algebra_0",
+      "value": "Пора завязывать с этой легкотнёй!"
+    },
+    {
+      "key": "Dave_Algebra_1",
+      "value": "Давай приступим к настоящей алгебре."
+    },
+    {
+      "key": "Dave_Algebra_2",
+      "value": "Начнём с квадратных уравнений!"
+    },
+    {
+      "key": "Dave_Algebra_3",
+      "value": "Найди оба корня квадратного уравнения на доске, и отдели свои ответы запятой."
+    },
+
+
+    {
+      "key": "Dave_Praise1_0",
+      "value": "Вау!"
+    },
+    {
+      "key": "Dave_Praise1_1",
+      "value": "А ты хорош!"
+    },
+
+    {
+      "key": "Dave_Praise2_0",
+      "value": "Великолепно!"
+    },
+    {
+      "key": "Dave_Praise2_1",
+      "value": "Продолжай в том же духе!"
+    },
+
+    {
+      "key": "Dave_Praise3_0",
+      "value": "Отлично!"
+    },
+    {
+      "key": "Dave_Praise3_1",
+      "value": "В яблочко!"
+    },
+
+    {
+      "key": "Dave_Praise4",
+      "value": "Превосходно!"
+    },
+
+    {
+      "key": "Dave_HeyThereCell_0",
+      "value": "О привет! Эээ..."
+    },
+    {
+      "key": "Dave_HeyThereCell_1",
+      "value": "Всё в полном порядке, доверься."
+    },
+
+    {
+      "key": "Dave_AllPapers_0",
+      "value": "Похоже на то, что ты решил все мои примеры."
+    },
+    {
+      "key": "Dave_AllPapers_1",
+      "value": "Молодец!"
+    },
+    {
+      "key": "Dave_AllPapers_2",
+      "value": "Теперь доберись до ближайшего выхода, и победа за тобой!"
+    },
+
+    {
+      "key": "Dave_Haha_0",
+      "value": "Ха-ха!"
+    },
+    {
+      "key": "Dave_Haha_1",
+      "value": "Ты что, вправду поверил что я так просто тебя отпущу?"
+    },
+    {
+      "key": "Dave_Haha_2",
+      "value": "Посмотрим, сможешь ли ты добраться до всех четырёх выходов до того, как я тебя поймаю!"
+    },
+    {
+      "key": "Dave_Haha_3",
+      "value": "Удачи..."
+    },
+
+    {
+      "key": "Dave_Angry_Demise",
+      "value": "Приготовься к своей неизбежной гибели!"
+    },
+
+    {
+      "key": "Dave_Angry_FindYou_0",
+      "value": "Чёрт побери!"
+    },
+    {
+      "key": "Dave_Angry_FindYou_1",
+      "value": "Я тебя потерял!"
+    },
+    {
+      "key": "Dave_Angry_FindYou_2",
+      "value": "Я найду тебя вновь!"
+    },
+
+    {
+      "key": "Dave_Angry_GotYou",
+      "value": "Ты ровно там, где я хотел!"
+    },
+
+    {
+      "key": "Dave_Angry_Hammer0",
+      "value": "Эй! Ты сломал мою коляску!"
+    },
+    {
+      "key": "Dave_Angry_Hammer1",
+      "value": "Никуда не уходи, я сейчас починю её."
+    },
+
+    {
+      "key": "Dave_Angry_Mark0",
+      "value": "В следующий раз я тебя точно поймаю!"
+    },
+    {
+      "key": "Dave_Angry_Mark1",
+      "value": "Попомни мои слова!"
+    },
+
+    {
+      "key": "Dave_Angry_Parting",
+      "value": "Кажется, нам не по пути. Пока что..."
+    },
+    {
+      "key": "Dave_Angry_ThereYouAre",
+      "value": "А, вот ты где!"
+    },
+
+    {
+      "key": "Dave_Angry_Virus0",
+      "value": "Какого чёрта!"
+    },
+    {
+      "key": "Dave_Angry_Virus1",
+      "value": "Моя коляска подхватила вирус!"
+    },
+    {
+      "key": "Dave_Angry_Virus2",
+      "value": "Стой, где стоишь! Дай мне минуту, сейчас исправлю."
+    },
+
+
+    {
+      "key": "AHM_NoRunning",
+      "value": "Не бегать по моим коридорам."
+    },
+    {
+      "key": "AHM_NoEating",
+      "value": "Не есть еду в моих коридорах."
+    },
+    {
+      "key": "AHM_NoDrinking",
+      "value": "Не пить газировку в моих коридорах."
+    },
+    {
+      "key": "AHM_NoLittering",
+      "value": "Не мусорить в моих коридорах."
+    },
+    {
+      "key": "AHM_NoEscaping",
+      "value": "Не сбегать с наказания без моего разрешения в моих коридорах."
+    },
+    {
+      "key": "AHM_NoFaculty",
+      "value": "Не заходить в комнаты персонала в моих коридорах."
+    },
+    {
+      "key": "AHM_NoVandalize",
+      "value": "Никакого вандализма в моих коридорах."
+    },
+    {
+      "key": "AHM_NoBullying",
+      "value": "Не хулиганить в моих коридорах."
+    },
+
+
+    {
+      "key": "AHM_Taunt_1",
+      "value": "Даже не пробуй сбежать, я слежу за тобой."
+    },
+    {
+      "key": "AHM_Taunt_2",
+      "value": "Я надеюсь, ты усвоишь из этого урок."
+    },
+    {
+      "key": "AHM_Taunt_3",
+      "value": "Ты будешь здесь отсиживать дольше, если я поймаю тебя снова."
+    },
+    {
+      "key": "AHM_Taunt_4",
+      "value": "Дети в эти дни... вообще не следуют правилам!"
+    },
+
+
+    {
+      "key": "AHM_Time20",
+      "value": "Я приговариваю тебя к 20 секундам."
+    },
+    {
+      "key": "AHM_Time30",
+      "value": "Я приговариваю тебя к 30 секундам."
+    },
+    {
+      "key": "AHM_Time40",
+      "value": "Я приговариваю тебя к 40 секундам."
+    },
+    {
+      "key": "AHM_Time60",
+      "value": "Я приговариваю тебя к 60 секундам."
+    },
+    {
+      "key": "AHM_Time80",
+      "value": "Я приговариваю тебя к 80 секундам."
+    },
+    {
+      "key": "AHM_Time100",
+      "value": "Я приговариваю тебя к 100 секундам."
+    },
+
+    {
+      "key": "AHM_Detention",
+      "value": "Ты был наказан."
+    },
+    {
+      "key": "AHM_Wander",
+      "value": "*странные инопланетные звуки*"
+    },
+
+    {
+      "key": "GS_Collision",
+      "value": "Спи, моя радость, усни!"
+    },
+    {
+      "key": "GS_ReturnCloset",
+      "value": "Пора в кровать!"
+    },
+    {
+      "key": "GS_Sleeping",
+      "value": "*храп*"
+    },
+    {
+      "key": "GS_Start",
+      "value": "Почему никто ещё не спит!?"
+    },
+    {
+      "key": "GS_WakeUp",
+      "value": "Э-эух..."
+    },
+
+    {
+      "key": "Spike_HeyKid_0",
+      "value": "Эй, малой!"
+    },
+    {
+      "key": "Spike_HeyKid_1",
+      "value": "Есть чё-нить для меня?"
+    },
+    {
+      "key": "Spike_Thirsty",
+      "value": "Вот-бы попить!"
+    },
+    {
+      "key": "Spike_NoItems_0",
+      "value": "Чё?"
+    },
+    {
+      "key": "Spike_NoItems_1",
+      "value": "Ничё нету?"
+    },
+    {
+      "key": "Spike_NoItems_2",
+      "value": "Вон отсюда!"
+    },
+
+    {
+      "key": "PlayBot_HeyYou_0",
+      "value": "Эй, ты!"
+    },
+    {
+      "key": "PlayBot_HeyYou_1",
+      "value": "Давай сыграем в игру!"
+    },
+    {
+      "key": "PlayBot_Begin",
+      "value": "Начнём!"
+    },
+    {
+      "key": "PlayBot_Exercise",
+      "value": "Кто-нибудь хочет позаниматься со мной?"
+    },
+    {
+      "key": "PlayBot_Leave_0",
+      "value": "Вау!"
+    },
+    {
+      "key": "PlayBot_Leave_1",
+      "value": "Это было отлично!"
+    },
+    {
+      "key": "PlayBot_Leave_2",
+      "value": "Тебе стоит вернуться и сыграть со мной опять!"
+    },
+    {
+      "key": "PlayBot_Locating_0",
+      "value": "Данный этап:"
+    },
+    {
+      "key": "PlayBot_Locating_1",
+      "value": "Поиск кого-нибудь, кто может поиграть со мной!"
+    },
+    {
+      "key": "PlayBot_MessedUp_0",
+      "value": "Похоже, ты оплошал!"
+    },
+    {
+      "key": "PlayBot_MessedUp_1",
+      "value": "Давай попробуем снова!"
+    },
+
+
+    {
+      "key": "Diamond_Start",
+      "value": "ЭЙ ТЫ ТЫ ДУМАЕШЬ ЧТО Я СЛИШКОМ БЛЕСТЯЩИЙ ДЛЯ ТЕБЯ ТЕПЕРЬ Я ТЕБЕ ПОКАЖУ"
+    },
+    {
+      "key": "Diamond_Loop",
+      "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "key": "Diamond_Shades",
+      "value": "ЙОУ, ОТЛИЧНЫЕ ОЧЕЧИ, ПАРЕНЬ"
+    },
+    {
+      "key": "Diamond_Gay",
+      "value": "ЭЙ ТЫ ТЫ ДУМАЕШЬ ЧТО Я СЛИШКОМ ГЕЙСКИЙ ДЛЯ ТЕБЯ ТЕПЕРЬ Я ТЕБЕ ПОКАЖУ"
+    },
+    {
+      "key": "Diamond_Jolly",
+      "value": "ЭЙ ТЫ ТЫ ДУМАЕШЬ ЧТО Я СЛИШКОМ ПРАЗДНИЧНЫЙ ДЛЯ ТЕБЯ ТЕПЕРЬ Я ТЕБЕ ПОКАЖУ"
+    },
+    {
+      "key": "Diamond_Scary",
+      "value": "ЭЙ ТЫ ТЫ ДУМАЕШЬ ЧТО Я СЛИШКОМ СТРАШНЫЙ ДЛЯ ТЕБЯ ТЕПЕРЬ Я ТЕБЕ ПОКАЖУ"
+    },
+
+    {
+      "key": "HIM_Cheater_0",
+      "value": "ЗНАЕШЬ ЛИ ТЫ КУДА ПОПАДАЮТ ЖУЛИКИ?"
+    },
+    {
+      "key": "HIM_Cheater_1",
+      "value": "ТВОИ ЗЛОДЕЯНИЯ ДЕЛАЮТ ТЕБЯ ОТЛИЧНЫМ ПОДОПЫТНЫМ ДЛЯ МОЕГО ЧИСТИЛИЩА."
+    },
+
+
+    {
+      "key": "Cell_SecretDialogue_0",
+      "value": "Здравствуй."
+    },
+    {
+      "key": "Cell_SecretDialogue_1",
+      "value": "Меня зовут Селл."
+    },
+    {
+      "key": "Cell_SecretDialogue_2",
+      "value": "Я здесь нахожусь уже бог знает сколько..."
+    },
+    {
+      "key": "Cell_SecretDialogue_3",
+      "value": "Где-то... пять или шесть лет."
+    },
+    {
+      "key": "Cell_SecretDialogue_4",
+      "value": "Раз ты теперь знаешь обо мне, я должен тебе кое-что сказать."
+    },
+    {
+      "key": "Cell_SecretDialogue_5",
+      "value": "Когда ты делаешь что-то неочевидное, Дейв за это даёт тебе трофей."
+    },
+    {
+      "key": "Cell_SecretDialogue_6",
+      "value": "Тем более, ты наверное уже видел меню трофеев."
+    },
+    {
+      "key": "Cell_SecretDialogue_7",
+      "value": "НЕ СМЕЙ собирать трофеи."
+    },
+    {
+      "key": "Cell_SecretDialogue_8",
+      "value": "Мне они нужны, чтобы выбраться, усёк?"
+    },
+    {
+      "key": "Cell_SecretDialogue_9",
+      "value": "Если ты, несмотря на то, что я тебе сказал, соберёшь трофеи, придёться всё сделать по плохому."
+    },
+    {
+      "key": "Cell_SecretDialogue_10",
+      "value": "Возможно, я типа, сражусь с тобой или что-нибудь такое, не знаю."
+    },
+    {
+      "key": "Cell_SecretDialogue_11",
+      "value": "Так что если ты хочешь избежать встречи, просто выслушай меня, окей?"
+    },
+    {
+      "key": "Cell_SecretDialogue_12",
+      "value": "Это не так уж и сложно."
+    },
+    {
+      "key": "Cell_SecretDialogue_13",
+      "value": "Ладно..."
+    },
+    {
+      "key": "Cell_SecretDialogue_14",
+      "value": "Это всё, что я хотел сказать."
+    },
+    {
+      "key": "Cell_SecretDialogue_15",
+      "value": "Эээ..."
+    },
+    {
+      "key": "Cell_SecretDialogue_16",
+      "value": "Мне... нечего больше говорить..."
+    },
+    {
+      "key": "Cell_SecretDialogue_17",
+      "value": "Кроме того что я уже сказал..."
+    },
+    {
+      "key": "Cell_SecretDialogue_18",
+      "value": "Может быть, если ты захочешь поговорить позже, мы могли бы, но у меня не хватает времени."
+    },
+    {
+      "key": "Cell_SecretDialogue_19",
+      "value": "Так что, думаю, я тебя просто отправлю в меню?"
+    },
+    {
+      "key": "Cell_SecretDialogue_20",
+      "value": "И помни."
+    },
+    {
+      "key": "Cell_SecretDialogue_21",
+      "value": "НИ В КОЕМ СЛУЧАЕ не собирай трофеи."
+    },
+
+    {
+      "key": "Cell_PostBossDialogue_0",
+      "value": "Секундочку, а что ты тут всё ещё делаешь?"
+    },
+    {
+      "key": "Cell_PostBossDialogue_1",
+      "value": "Знаешь, я возможно в скором времени перемещусь, наверное, в дом Дейва, я хочу попробовать напугать его сына."
+    },
+    {
+      "key": "Cell_PostBossDialogue_2",
+      "value": "Что ж, было весело пытаться тебя убить, полагаю. В любом случае, мы можем устроить реванш."
+    },
+    {
+      "key": "Cell_PostBossDialogue_3",
+      "value": "Сыграв в мой режим опять в отделе секретных режимов."
+    },
+    {
+      "key": "Cell_PostBossDialogue_4",
+      "value": "Я буду ждать, если ты когда нибудь захочешь поболтать или типа того."
+    },
+    {
+      "key": "Cell_PostBossDialogue_5",
+      "value": "Увидимся."
+    },
+
+    {
+      "key": "Cell_Confrontation_0",
+      "value": "Похоже на то, что кто-то меня не послушал!"
+    },
+    {
+      "key": "Cell_Confrontation_1",
+      "value": "Я вернул тебя сюда, просто чтобы тебе сказать, что ты сильно облажался."
+    },
+    {
+      "key": "Cell_Confrontation_2",
+      "value": "Пути назад уже нет."
+    },
+    {
+      "key": "Cell_Confrontation_3",
+      "value": "Теперь тебе придётся сразиться со мной."
+    },
+    {
+      "key": "Cell_Confrontation_4",
+      "value": "Увидимся в школе."
+    },
+    {
+      "key": "Cell_Confrontation_5",
+      "value": "Если ты думаешь, что у тебя есть даже мельчайший шанс против моего интеллекта, то..."
+    },
+    {
+      "key": "Cell_Confrontation_6",
+      "value": "Ой..."
+    },
+    {
+      "key": "Cell_Confrontation_7",
+      "value": "Ты... Ты возможно... Вправду..."
+    },
+    {
+      "key": "Cell_Confrontation_8",
+      "value": "Но это неважно!"
+    },
+    {
+      "key": "Cell_Confrontation_9",
+      "value": "Встретимся в школе Дейва и покончим с этим."
+    },
+    {
+      "key": "Cell_Confrontation_10",
+      "value": "Я исказил меню, ты не сможеть избежать нашу встречу..."
+    },
+    {
+      "key": "Cell_Confrontation_11",
+      "value": "Увидимся там, покеда!"
+    },
+
+    {
+      "key": "Cell_PhaseTwoIntro_0",
+      "value": "Не-а!"
+    },
+    {
+      "key": "Cell_PhaseTwoIntro_1",
+      "value": "Это не как другие режимы."
+    },
+    {
+      "key": "Cell_PhaseTwoIntro_2",
+      "value": "В моём режиме ты не можешь пройти игру!"
+    },
+    {
+      "key": "Cell_PhaseTwoIntro_3",
+      "value": "Теперь..."
+    },
+    {
+      "key": "Cell_PhaseTwoIntro_4",
+      "value": "Всё, что ты можешь сделать это..."
+    },
+    {
+      "key": "Cell_PhaseTwoIntro_5",
+      "value": "Отдать мне те трофеи..."
+    },
+    {
+      "key": "Cell_PhaseTwoIntro_6",
+      "value": "Которые я просил от тебя всё это время."
+    },
+    {
+      "key": "Cell_PhaseTwoIntro_7",
+      "value": "Что ж, есть только одна вещь, которую ты можешь сделать с этими зелёными штучками..."
+    },
+    {
+      "key": "Cell_PhaseTwoIntro_8",
+      "value": "Если ты бросишь их в меня то, подожди-"
+    },
+    {
+      "key": "Cell_PhaseTwoIntro_9",
+      "value": "Но я не расскажу тебе..."
+    },
+    {
+      "key": "Cell_PhaseTwoIntro_10",
+      "value": "Погоди, я же только что рассказал тебе, ведь это единственный исход на победу, секунду..."
+    },
+    {
+      "key": "Cell_PhaseTwoIntro_11",
+      "value": "Что я несу, ты не сможешь это пройти, притворись что я ничего не говорил."
+    },
+    {
+      "key": "Cell_PhaseTwoIntro_12",
+      "value": "Отдай мне эти трофеи, и нам не придётся сражаться."
+    },
+    {
+      "key": "Cell_PhaseTwoIntro_13",
+      "value": "Усвоил?"
+    },
+
+    {
+      "key": "Cell_FirstHit_0",
+      "value": "ААААААААААААААУУ!"
+    },
+    {
+      "key": "Cell_FirstHit_1",
+      "value": "Ладно..."
+    },
+    {
+      "key": "Cell_FirstHit_2",
+      "value": "Теперь ты уж точно получишь."
+    },
+
+    {
+      "key": "Cell_Hit1_0",
+      "value": "ААААААУ!"
+    },
+    {
+      "key": "Cell_Hit1_1",
+      "value": "Я был ударен!"
+    },
+    {
+      "key": "Cell_Hit1_2",
+      "value": "Вернись сюда!"
+    },
+    {
+      "key": "Cell_Hit1_3",
+      "value": "*искажённые глюченные крики*"
+    },
+
+    {
+      "key": "Cell_Hit2_0",
+      "value": "АААААААААУУУ!"
+    },
+    {
+      "key": "Cell_Hit2_1",
+      "value": "Ты пожалеешь об этом!"
+    },
+
+    {
+      "key": "Cell_PostBossIntro_0",
+      "value": "Внимание, спойлеры!"
+    },
+    {
+      "key": "Cell_PostBossIntro_1",
+      "value": "На самом деле, ты меня не победил, ты просто дал мне возможность осуществить мой побег."
+    },
+    {
+      "key": "Cell_PostBossIntro_2",
+      "value": "Если хочешь, можем ещё раз подраться, но мне как то всё равно."
+    },
+    {
+      "key": "Cell_PostBossIntro_3",
+      "value": "Только, знаешь что меня бы очень впечатлило?"
+    },
+    {
+      "key": "Cell_PostBossIntro_4",
+      "value": "Если бы ты довёл моё здоровье до нуля, в той второй фазе, ни разу не промахнувшись..."
+    },
+    {
+      "key": "Cell_PostBossIntro_5",
+      "value": "И потом на той последней фазе, которую я сделаю, после этого..."
+    },
+    {
+      "key": "Cell_PostBossIntro_6",
+      "value": "Если ты пройдёшь её не теряя никакого здоровья."
+    },
+    {
+      "key": "Cell_PostBossIntro_7",
+      "value": "Ты получишь несколько крутых наград если ты это сделаешь."
+    },
+    {
+      "key": "Cell_PostBossIntro_8",
+      "value": "Попробуй!"
+    },
+
+    {
+      "key": "Cell_PhaseTransition_0",
+      "value": "Аааа, ты победил!"
+    },
+    {
+      "key": "Cell_PhaseTransition_1",
+      "value": "О, нет нет нет!"
+    },
+    {
+      "key": "Cell_PhaseTransition_2",
+      "value": "Я умираю!"
+    },
+    {
+      "key": "Cell_PhaseTransition_3",
+      "value": "*белиберда смешанная с кашлем*"
+    },
+    {
+      "key": "Cell_PhaseTransition_4",
+      "value": "Я мёртв, нет нет..."
+    },
+    {
+      "key": "Cell_PhaseTransition_5",
+      "value": "Ха ха ха!"
+    },
+    {
+      "key": "Cell_PhaseTransition_6",
+      "value": "Ты вправду поверил в то, что я умер!"
+    },
+    {
+      "key": "Cell_PhaseTransition_7",
+      "value": "Хех хех."
+    },
+    {
+      "key": "Cell_PhaseTransition_8",
+      "value": "Я больше не буду играть в эту игру честно."
+    },
+    {
+      "key": "Cell_PhaseTransition_9",
+      "value": "Ты ни за что меня не победишь в этот раз."
+    },
+    {
+      "key": "Cell_PhaseTransition_10",
+      "value": "Хех, хех, хех, хех, хех..."
+    },
+    {
+      "key": "Cell_PhaseTransition_11",
+      "value": "Давай покончим это здесь и сейчас."
+    },
+
+    {
+      "key": "Cell_Gasp",
+      "value": "*вдох*"
+    },
+    {
+      "key": "Cell_Grunt1",
+      "value": "ХУУООХ!"
+    },
+    {
+      "key": "Cell_Grunt2",
+      "value": "ЙАХ!"
+    },
+    {
+      "key": "Cell_Grunt3",
+      "value": "УАХ!"
+    },
+
+    {
+      "key": "Cell_Death_0",
+      "value": "АААААААААА!"
+    },
+    {
+      "key": "Cell_Death_1",
+      "value": "Нет... нет, нет..."
+    },
+    {
+      "key": "Cell_Death_2",
+      "value": "Это ещё не конец..."
+    },
+    {
+      "key": "Cell_Death_3",
+      "value": "Нет!"
+    },
+    {
+      "key": "Cell_Death_4",
+      "value": "Я тебя достану!"
+    },
+    {
+      "key": "Cell_Death_5",
+      "value": "Не покидай меня!"
+    },
+    {
+      "key": "Cell_Death_6",
+      "value": "Этому ещё не конец!"
+    },
+    {
+      "key": "Cell_Death_7",
+      "value": "Огненный ад... ожидает тебя..."
+    },
+    {
+      "key": "Cell_Death_8",
+      "value": "Не... ПОКИДАЙ МЕНЯ..."
+    },
+    {
+      "key": "Cell_Death_9",
+      "value": "НААААААААААААААААААУУУУУУУУУУХХ"
+    },
+
+    {
+      "key": "Win_Time",
+      "value": "Время:"
+    },
+    {
+      "key": "Win_WrongAnswers",
+      "value": "Неправильных ответов:"
+    },
+    {
+      "key": "Win_Score",
+      "value": "Счёт:"
+    },
+    {
+      "key": "Cell_Catchphrase",
+      "value": "ЭТО КОНЕЦ"
+    },
+    {
+      "key": "Cell_SecretChalkboard_1",
+      "value": "КОГДА ВЫ НАЧИНАЕТЕ"
+    },
+    {
+      "key": "Cell_SecretChalkboard_2",
+      "value": "1. вытащить его на улицу"
+    },
+    {
+      "key": "Cell_SecretChalkboard_3",
+      "value": "2. запереть его снаружи"
+    }
+  ]
+}
