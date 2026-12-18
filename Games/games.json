@@ -164,14 +164,16 @@
                       "path":  "Baldis Basics + Mods/Baldis Basics +/BB+ Build",
                       "icon":  "cover.png",
                       "iconAuto":  false,
-                      "folder":  "Baldis Basics + Mods/Baldis Basics +"
+                      "folder":  "Baldis Basics + Mods/Baldis Basics +",
+                      "fill":  true
                   },
                   {
                       "name":  "Baldis Basics Plus Multiplayer",
                       "path":  "Baldis Basics + Mods/Baldis Basics +/Baldis Basics Plus Multiplayer",
                       "icon":  "cover.png",
                       "iconAuto":  false,
-                      "folder":  "Baldis Basics + Mods/Baldis Basics +"
+                      "folder":  "Baldis Basics + Mods/Baldis Basics +",
+                      "fill":  true
                   },
                   {
                       "name":  "Baldis Basics The Ultra Decompile",
@@ -609,7 +611,8 @@
                       "path":  "Baldis Basics + Mods/Baldis Basics +/JosephIsReal",
                       "icon":  "cover.png",
                       "iconAuto":  false,
-                      "folder":  "Baldis Basics + Mods/Baldis Basics +"
+                      "folder":  "Baldis Basics + Mods/Baldis Basics +",
+                      "fill":  true
                   },
                   {
                       "name":  "Kemopop!",

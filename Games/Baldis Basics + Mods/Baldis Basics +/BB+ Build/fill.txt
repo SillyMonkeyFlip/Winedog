@@ -1,0 +1,1 @@
+This game fills the whole player on WineDog: the default Unity WebGL page around it is hidden.
