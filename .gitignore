@@ -2,3 +2,7 @@ node_modules/
 .wrangler/
 .dev.vars
 panel/launcher/*.exe
+
+# Local-only tools: kept on this PC, not uploaded to GitHub or the site
+panel/
+*.bat
