@@ -172,28 +172,31 @@ section + section { margin-top: 30px; }
 .sec-head svg { width: 20px; height: 20px; }
 #view-games.in-folder .sec-head h2 { font-size: 20px; color: var(--text); text-transform: none; letter-spacing: 0; font-weight: 600; }
 #view-games.in-folder #players-section, #view-games.in-folder #fav-section, #view-games.in-folder #recent-section { display: none; }
-/* game folders: a folder shape (back with a tab, pages, front with the folder's picture on it).
-   --fc is the folder's color from WineDog Panel; folders without one are a warm folder yellow. */
+/* game folders: a see-through glass folder (back with a tab, pages, frosted front with the folder's picture on it).
+   --fc is the folder's color from WineDog Panel; folders without one take a soft tint of the theme. */
 .folder-shape {
-  --fc: #e9a93b; position: relative; width: 100%; aspect-ratio: 1; display: block;
-  --fc-back: color-mix(in srgb, var(--fc) 62%, #000); --fc-light: color-mix(in srgb, var(--fc) 82%, #fff);
+  --fc: var(--text); position: relative; width: 100%; aspect-ratio: 1; display: block;
 }
 .folder-back {
-  position: absolute; left: 0; right: 0; top: 10%; bottom: 0; border-radius: 6px 12px 12px 12px; background: var(--fc-back);
+  position: absolute; left: 0; right: 0; top: 10%; bottom: 0; border-radius: 6px 12px 12px 12px;
+  background: color-mix(in srgb, var(--fc) 16%, transparent); border: 1px solid color-mix(in srgb, var(--fc) 22%, transparent);
 }
 .folder-back::before {
-  content: ''; position: absolute; left: 0; top: -9%; width: 42%; height: 14%; border-radius: 8px 10px 0 0; background: var(--fc-back);
+  content: ''; position: absolute; left: -1px; top: -9%; width: 42%; height: 14%; border-radius: 8px 10px 0 0;
+  background: color-mix(in srgb, var(--fc) 16%, transparent);
   clip-path: polygon(0 0, 82% 0, 100% 100%, 0 100%);
 }
 .folder-page {
-  position: absolute; left: 8%; right: 8%; top: 17%; height: 40%; border-radius: 6px; background: #f1f1f4;
+  position: absolute; left: 8%; right: 8%; top: 17%; height: 40%; border-radius: 6px; background: rgba(255,255,255,.34);
   transform: rotate(-3deg); transition: transform .2s;
 }
-.folder-page.two { left: 12%; right: 6%; top: 20%; background: #dcdce2; transform: rotate(2.5deg); }
+.folder-page.two { left: 12%; right: 6%; top: 20%; background: rgba(255,255,255,.18); transform: rotate(2.5deg); }
 .folder-front {
   position: absolute; left: 0; right: 0; bottom: 0; height: 74%; border-radius: 10px 10px 12px 12px;
-  background: linear-gradient(180deg, var(--fc-light), var(--fc) 55%);
-  box-shadow: 0 -1px 0 rgba(255,255,255,.35) inset, 0 6px 14px rgba(0,0,0,.35);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--fc) 30%, transparent), color-mix(in srgb, var(--fc) 14%, transparent));
+  -webkit-backdrop-filter: blur(6px) saturate(1.3); backdrop-filter: blur(6px) saturate(1.3);
+  border: 1px solid color-mix(in srgb, var(--fc) 30%, rgba(255,255,255,.18));
+  box-shadow: 0 1px 0 rgba(255,255,255,.28) inset, 0 8px 20px rgba(0,0,0,.28);
   display: flex; align-items: center; justify-content: center; transform-origin: bottom; transition: transform .2s; container-type: inline-size;
 }
 .game.folder:hover .folder-front { transform: perspective(500px) rotateX(-14deg); }
