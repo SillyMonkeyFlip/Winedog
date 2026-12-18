@@ -7,7 +7,15 @@
                         "iconAuto":  true
                     },
                     {
-                        "name":  "Baldis Basics + Mods",
+                        "name":  "Baldis Basics +",
+                        "path":  "Baldis Basics + Mods/Baldis Basics +",
+                        "icon":  "BB+ Build/cover.png",
+                        "iconAuto":  false,
+                        "folder":  "Baldis Basics + Mods",
+                        "order":  0
+                    },
+                    {
+                        "name":  "Baldis Basics",
                         "path":  "Baldis Basics + Mods",
                         "icon":  "images(8).png",
                         "iconAuto":  true
@@ -31,6 +39,14 @@
                         "iconAuto":  true
                     },
                     {
+                        "name":  "Mods",
+                        "path":  "Baldis Basics + Mods/Mods",
+                        "icon":  "DFAC Build/cover.png",
+                        "iconAuto":  false,
+                        "folder":  "Baldis Basics + Mods",
+                        "order":  2
+                    },
+                    {
                         "name":  "MotoX3M Games",
                         "path":  "MotoX3M Games",
                         "icon":  "images(4).png",
@@ -43,10 +59,26 @@
                         "iconAuto":  true
                     },
                     {
+                        "name":  "Older Versions",
+                        "path":  "Baldis Basics + Mods/Older Versions",
+                        "icon":  "Camping Demo/cover.jpg",
+                        "iconAuto":  false,
+                        "folder":  "Baldis Basics + Mods",
+                        "order":  1
+                    },
+                    {
                         "name":  "Papas",
                         "path":  "Papas",
                         "icon":  "Papas Cheeseria Square Icon.png",
                         "iconAuto":  true
+                    },
+                    {
+                        "name":  "Slop Mods",
+                        "path":  "Baldis Basics + Mods/Slop Mods",
+                        "icon":  "Is That a Gubby/images(6).png",
+                        "iconAuto":  false,
+                        "folder":  "Baldis Basics + Mods",
+                        "order":  3
                     },
                     {
                         "name":  "Subway Surfers",
@@ -64,10 +96,10 @@
     "games":  [
                   {
                       "name":  " B",
-                      "path":  "Baldis Basics + Mods/-b",
+                      "path":  "Baldis Basics + Mods/Slop Mods/-b",
                       "icon":  "MINUS_B_for_the_title_screen.png",
                       "iconAuto":  true,
-                      "folder":  "Baldis Basics + Mods"
+                      "folder":  "Baldis Basics + Mods/Slop Mods"
                   },
                   {
                       "name":  "1v1.LOL",
@@ -101,60 +133,66 @@
                   },
                   {
                       "name":  "Baldi\u0027s Basics 1.2.2",
-                      "path":  "Baldis Basics + Mods/1.2.2",
+                      "path":  "Baldis Basics + Mods/Older Versions/1.2.2",
                       "icon":  "cover.png",
                       "iconAuto":  true,
-                      "folder":  "Baldis Basics + Mods"
+                      "folder":  "Baldis Basics + Mods/Older Versions"
                   },
                   {
                       "name":  "Baldi\u0027s Basics 1.4.5",
-                      "path":  "Baldis Basics + Mods/1.4.5",
+                      "path":  "Baldis Basics + Mods/Older Versions/1.4.5",
                       "icon":  "cover.png",
                       "iconAuto":  true,
-                      "folder":  "Baldis Basics + Mods"
+                      "folder":  "Baldis Basics + Mods/Older Versions"
                   },
                   {
                       "name":  "Baldi\u0027s Basics Camping Demo",
-                      "path":  "Baldis Basics + Mods/Camping Demo",
+                      "path":  "Baldis Basics + Mods/Older Versions/Camping Demo",
                       "icon":  "cover.jpg",
                       "iconAuto":  true,
-                      "folder":  "Baldis Basics + Mods"
+                      "folder":  "Baldis Basics + Mods/Older Versions"
                   },
                   {
                       "name":  "Baldis Basics Clasic Remastered",
-                      "path":  "Baldis Basics + Mods/Baldis Basics Clasic Remastered",
+                      "path":  "Baldis Basics + Mods/Older Versions/Baldis Basics Clasic Remastered",
                       "icon":  "Baldi_27s_Basics_Classic_Remastered_Cover.png",
                       "iconAuto":  true,
-                      "folder":  "Baldis Basics + Mods"
+                      "folder":  "Baldis Basics + Mods/Older Versions"
                   },
                   {
                       "name":  "Baldi\u0027s Basics Plus",
-                      "path":  "Baldis Basics + Mods/BB+ Build",
+                      "path":  "Baldis Basics + Mods/Baldis Basics +/BB+ Build",
                       "icon":  "cover.png",
                       "iconAuto":  false,
-                      "special":  true,
-                      "folder":  "Baldis Basics + Mods"
+                      "folder":  "Baldis Basics + Mods/Baldis Basics +"
+                  },
+                  {
+                      "name":  "Baldis Basics Plus Multiplayer",
+                      "path":  "Baldis Basics + Mods/Baldis Basics +/Baldis Basics Plus Multiplayer",
+                      "icon":  "cover.png",
+                      "iconAuto":  false,
+                      "folder":  "Baldis Basics + Mods/Baldis Basics +"
                   },
                   {
                       "name":  "Baldis Basics The Ultra Decompile",
-                      "path":  "Baldis Basics + Mods/Baldis Basics The Ultra Decompile",
+                      "path":  "Baldis Basics + Mods/Mods/Baldis Basics The Ultra Decompile",
                       "icon":  "513238-bp6qspst-v4.png",
                       "iconAuto":  true,
-                      "folder":  "Baldis Basics + Mods"
+                      "folder":  "Baldis Basics + Mods/Mods"
                   },
                   {
                       "name":  "Baldi\u0027s Basics: Joseph Is Real",
-                      "path":  "Baldis Basics + Mods/Joseph Is Real",
+                      "path":  "Baldis Basics + Mods/Slop Mods/Joseph Is Real",
                       "icon":  "cover.webp",
                       "iconAuto":  true,
-                      "folder":  "Baldis Basics + Mods"
+                      "folder":  "Baldis Basics + Mods/Slop Mods"
                   },
                   {
                       "name":  "Baldis Fun New School Ultimate Edition",
-                      "path":  "Baldis Basics + Mods/Baldis Fun New School Ultimate Edition",
+                      "path":  "Baldis Basics + Mods/Mods/Baldis Fun New School Ultimate Edition",
                       "icon":  "13JKzQ.png",
                       "iconAuto":  true,
-                      "folder":  "Baldis Basics + Mods"
+                      "folder":  "Baldis Basics + Mods/Mods"
                   },
                   {
                       "name":  "Baseball Bros",
@@ -282,10 +320,10 @@
                   },
                   {
                       "name":  "Dave\u0027s FUN Algebra Class Remastered",
-                      "path":  "Baldis Basics + Mods/DFAC Build",
+                      "path":  "Baldis Basics + Mods/Mods/DFAC Build",
                       "icon":  "cover.png",
                       "iconAuto":  false,
-                      "folder":  "Baldis Basics + Mods"
+                      "folder":  "Baldis Basics + Mods/Mods"
                   },
                   {
                       "name":  "DDLC",
@@ -555,10 +593,10 @@
                   },
                   {
                       "name":  "Is That a Gubby",
-                      "path":  "Baldis Basics + Mods/Is That a Gubby",
+                      "path":  "Baldis Basics + Mods/Slop Mods/Is That a Gubby",
                       "icon":  "images(6).png",
                       "iconAuto":  true,
-                      "folder":  "Baldis Basics + Mods"
+                      "folder":  "Baldis Basics + Mods/Slop Mods"
                   },
                   {
                       "name":  "Jetpack Joyride",
@@ -568,11 +606,10 @@
                   },
                   {
                       "name":  "JosephIsReal",
-                      "path":  "Baldis Basics + Mods/JosephIsReal",
+                      "path":  "Baldis Basics + Mods/Baldis Basics +/JosephIsReal",
                       "icon":  "cover.png",
                       "iconAuto":  false,
-                      "special":  true,
-                      "folder":  "Baldis Basics + Mods"
+                      "folder":  "Baldis Basics + Mods/Baldis Basics +"
                   },
                   {
                       "name":  "Kemopop!",
@@ -637,8 +674,8 @@
                   {
                       "name":  "Minellion",
                       "path":  "Minellion",
-                      "icon":  "cover.png",
-                      "iconAuto":  false
+                      "icon":  "icon-512.png",
+                      "iconAuto":  true
                   },
                   {
                       "name":  "Minesweeper",
@@ -1034,10 +1071,10 @@
                   },
                   {
                       "name":  "T cubed",
-                      "path":  "Baldis Basics + Mods/T cubed",
+                      "path":  "Baldis Basics + Mods/Slop Mods/T cubed",
                       "icon":  "T_cubed.png",
                       "iconAuto":  true,
-                      "folder":  "Baldis Basics + Mods"
+                      "folder":  "Baldis Basics + Mods/Slop Mods"
                   },
                   {
                       "name":  "Temple Run 2",
@@ -1081,8 +1118,8 @@
                       "path":  "TRES",
                       "icon":  "cover.webp",
                       "iconAuto":  false,
-                      "vr":  true,
-                      "special":  true
+                      "special":  true,
+                      "vr":  true
                   },
                   {
                       "name":  "Typing Test",
