@@ -153,6 +153,9 @@ function Add-Game($d, $name, $folderRel) {
   # A game with a file named vr.txt in its folder is a VR (WebXR) game. On a VR headset it shows in the
   # VR tab and opens on its own page, so it can start VR. A "vr": true set by hand in games.json is kept too.
   if ((Test-Path -LiteralPath (Join-Path $d.FullName 'vr.txt')) -or ($g -and $g.PSObject.Properties.Name -contains 'vr' -and $g.vr)) { $entry.vr = $true }
+  # A game with a file named fill.txt in its folder fills the whole player: the default Unity WebGL
+  # page's box, logo and footer are hidden (see assets/game-hook.js). Ticked in WineDog Panel.
+  if (Test-Path -LiteralPath (Join-Path $d.FullName 'fill.txt')) { $entry.fill = $true }
   if ($folderRel) { $entry.folder = $folderRel }
   # A place in the list set by dragging in WineDog Panel is kept.
   if ($g -and $null -ne $g.order) { $entry.order = $g.order }

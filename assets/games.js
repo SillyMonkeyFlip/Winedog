@@ -339,6 +339,8 @@
     await swReady();
     if (current !== g) return; // user moved on while waiting
     const frame = $('game-frame');
+    // "Fill screen" games (set in WineDog Panel) hide the Unity page around the game: see game-hook.js.
+    frame.dataset.wdFill = g.fill ? '1' : '';
     frame.src = gameUrl(g);
     frame.focus();
     startTracking(g);
@@ -406,6 +408,7 @@
     f.allow = 'fullscreen; autoplay; gamepad; clipboard-read; clipboard-write; xr-spatial-tracking';
     f.allowFullscreen = true;
     f.style.cssText = 'border:0;width:100%;height:100%;display:block';
+    if (g.fill) f.dataset.wdFill = '1';
     d.body.append(f);
     f.focus();
     // Stop it here so it isn't playing twice.
@@ -554,6 +557,19 @@
 
   // Re-send the mute state whenever a game (re)loads.
   $('game-frame').addEventListener('load', sendMute);
+  // Before the service worker is running, the game page has no helper script yet. A "Fill screen"
+  // game gets it added here so it still fills the player.
+  $('game-frame').addEventListener('load', () => {
+    const frame = $('game-frame');
+    try {
+      const w = frame.contentWindow;
+      if (frame.dataset.wdFill === '1' && w && !w.__wdHook && w.location.origin === location.origin) {
+        const s = w.document.createElement('script');
+        s.src = '/assets/game-hook.js';
+        w.document.head.append(s);
+      }
+    } catch {}
+  });
 
   window.addEventListener('hashchange', route);
 

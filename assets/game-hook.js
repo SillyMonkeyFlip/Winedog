@@ -4,6 +4,35 @@
   if (window.__wdHook) return;
   window.__wdHook = true;
 
+  // Fill screen: a game ticked "Fill screen" in WineDog Panel (a fill.txt in its folder) opens with
+  // the default Unity WebGL page's box, logo, title and footer hidden, and the game stretched over
+  // the whole player. The player marks its frame with data-wd-fill. Works for the Unity 2020+ page
+  // (#unity-container, #unity-canvas) and the older UnityLoader page (#gameContainer, .webgl-content).
+  let fill = false;
+  try { fill = window.frameElement?.dataset.wdFill === '1'; } catch {}
+  if (fill) {
+    const css = `
+      html, body { margin: 0 !important; padding: 0 !important; width: 100% !important; height: 100% !important;
+        overflow: hidden !important; background: #000 !important; }
+      #unity-container, #gameContainer, .webgl-content {
+        position: fixed !important; left: 0 !important; top: 0 !important; right: 0 !important; bottom: 0 !important;
+        width: 100% !important; height: 100% !important; max-width: none !important; max-height: none !important;
+        margin: 0 !important; padding: 0 !important; transform: none !important; border: 0 !important; background: #000 !important; }
+      #unity-canvas, #unity-container canvas, #gameContainer canvas, .webgl-content canvas, body > canvas {
+        position: absolute !important; left: 0 !important; top: 0 !important;
+        width: 100% !important; height: 100% !important; max-width: none !important; max-height: none !important;
+        margin: 0 !important; display: block !important; }
+      #unity-footer, #unity-logo-title-footer, #unity-build-title, #unity-webgl-logo, #unity-fullscreen-button,
+      .webgl-content .footer, .webgl-content .logo, .webgl-content .fullscreen, .webgl-content .title { display: none !important; }`;
+    const style = document.createElement('style');
+    style.textContent = css;
+    (document.head || document.documentElement).append(style);
+    // Unity sizes its picture from the canvas size when the window resizes, so give it a nudge as it loads.
+    const nudge = () => window.dispatchEvent(new Event('resize'));
+    const nudges = () => { nudge(); [500, 1500, 4000].forEach((t) => setTimeout(nudge, t)); };
+    if (document.readyState === 'complete') nudges(); else window.addEventListener('load', nudges);
+  }
+
   let muted = false;
   try { muted = !!window.top.__wdMuted; } catch {}
 
