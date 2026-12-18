@@ -181,6 +181,10 @@ section + section { margin-top: 30px; }
 }
 .folder-stack::after { left: 16%; right: 16%; top: -11px; opacity: .35; }
 .folder-stack .thumb { position: relative; z-index: 1; }
+/* a folder's color and emoji, set in WineDog Panel */
+.folder-stack[style*="--folder-color"]::before, .folder-stack[style*="--folder-color"]::after { background: var(--folder-color); }
+.folder-stack[style*="--folder-color"] .thumb { box-shadow: 0 0 0 2px var(--folder-color); }
+.thumb.letter.folder-emoji { font-size: 56px; }
 .folder-badge {
   position: absolute; z-index: 2; left: 7px; bottom: 7px; display: inline-flex; align-items: center; gap: 5px;
   padding: 3px 8px 3px 6px; border-radius: 999px; background: rgba(0,0,0,.68); color: #fff; font-size: 12px; font-weight: 600;

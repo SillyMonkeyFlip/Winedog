@@ -151,49 +151,391 @@
   const findItem = (sel) => sel && (sel.kind === 'folder' ? data.folders : data.games).find((x) => x.path === sel.path);
   const folderName = (p) => data.folders.find((f) => f.path === p)?.name || p;
 
+  // ---- the games tree: folders (inside folders too) that open and close, dragging, picking several
+
+  const COLORS = ['#e5484d', '#f76b15', '#ffc53d', '#46a758', '#12a594', '#0090ff', '#8e4ec6', '#d6409f', '#8a8a96'];
+  const keyOf = (kind, path) => kind + ':' + path;
+  const parseKey = (k) => ({ kind: k.slice(0, k.indexOf(':')), path: k.slice(k.indexOf(':') + 1) });
+  let chosen = new Set();          // keys of the chosen rows (ctrl/shift click picks several)
+  let anchor = null;               // where a shift-click range starts
+  let shownKeys = [];              // the rows in the order they're shown
+  let dragKeys = null;             // what's being dragged
+  const OPEN = 'wdpanel_open';
+  let openSet = new Set(JSON.parse(localStorage.getItem(OPEN) || '[]'));
+  const saveOpen = () => localStorage.setItem(OPEN, JSON.stringify([...openSet]));
+  const byOrder = (a, b) => ((a.order ?? 1e9) - (b.order ?? 1e9)) || a.name.localeCompare(b.name, undefined, { numeric: true });
+  const kidsOf = (p) => ({
+    folders: data.folders.filter((f) => (f.folder || '') === p).sort(byOrder),
+    games: data.games.filter((g) => (g.folder || '') === p).sort(byOrder),
+  });
+  const under = (p, base) => p === base || p.startsWith(base + '/');
+  const countIn = (p) => data.games.filter((g) => g.folder && under(g.folder, p)).length;
+  const pickedItems = () => [...chosen].map(parseKey).filter((s) => findItem(s));
+
+  function pickOnly(kind, path) {
+    chosen = new Set([keyOf(kind, path)]); anchor = keyOf(kind, path);
+    selected = { kind, path };
+  }
+  // Opens every folder above a path, so it can be seen in the tree.
+  function reveal(p) {
+    let changed = false;
+    for (let f = p; f; f = data.folders.find((x) => x.path === f)?.folder || '') { if (!openSet.has(f)) { openSet.add(f); changed = true; } }
+    if (changed) saveOpen();
+  }
+
+  function folderThumb(f, cls = 'thumb') {
+    const t = f.icon ? thumb(f, cls) : el('div', { class: cls + ' letter emoji-tile', textContent: f.emoji || '📁' });
+    if (f.color) t.style.boxShadow = `0 0 0 2px ${f.color}`;
+    return t;
+  }
+
   function renderGames() {
     const q = norm($('games-q').value);
     const filter = $('games-filter').value;
     $('games-count').textContent = `· ${data.games.length}`;
     const match = (x) => !q || norm(x.name).includes(q) || norm(x.path).includes(q);
-    const folders = filter ? [] : data.folders.filter(match).map((f) => ({ kind: 'folder', item: f }));
-    const games = data.games.filter(match).filter((g) => {
-      if (filter === 'special') return !!g.special;
-      if (filter === 'vr') return !!g.vr;
-      if (filter === 'nocat') return catsOf(g.path).length === 0;
-      return true;
-    }).map((g) => ({ kind: 'game', item: g }));
-    const rows = [...folders, ...games].map(({ kind, item }) => {
-      const on = selected && selected.kind === kind && selected.path === item.path;
-      return el('button', { class: 'item' + (on ? ' on' : ''), onclick: () => { selected = { kind, path: item.path }; renderGames(); renderEditor(); } },
-        thumb(item),
-        el('div', { class: 'item-text' },
-          el('div', { class: 'item-name', textContent: item.name }),
-          el('div', { class: 'item-sub muted' },
-            kind === 'folder' ? el('span', { class: 'tag', textContent: 'Folder' }) : null,
-            item.special ? el('span', { class: 'tag special', textContent: 'Special' }) : null,
-            item.vr ? el('span', { class: 'tag vr', textContent: 'VR' }) : null,
-            item.folder ? el('span', { textContent: 'in ' + folderName(item.folder) }) : null,
-            kind === 'game' ? catsOf(item.path).map((c) => el('span', { class: 'tag cat' + (c.blockedDefault ? ' blocked' : ''), textContent: catLabel(c) })) : null)));
+    const rows = [];
+    const flat = !!(q || filter);
+    if (flat) {
+      // Searching or filtering lists matches from every folder.
+      if (!filter) data.folders.filter(match).sort(byOrder).forEach((f) => rows.push({ kind: 'folder', item: f, depth: 0 }));
+      data.games.filter(match).filter((g) => {
+        if (filter === 'special') return !!g.special;
+        if (filter === 'vr') return !!g.vr;
+        if (filter === 'nocat') return catsOf(g.path).length === 0;
+        return true;
+      }).sort(byOrder).forEach((g) => rows.push({ kind: 'game', item: g, depth: 0 }));
+    } else {
+      const walk = (p, depth) => {
+        const k = kidsOf(p);
+        for (const f of k.folders) {
+          rows.push({ kind: 'folder', item: f, depth });
+          if (openSet.has(f.path)) walk(f.path, depth + 1);
+        }
+        for (const g of k.games) rows.push({ kind: 'game', item: g, depth });
+      };
+      walk('', 0);
+    }
+    shownKeys = rows.map((r) => keyOf(r.kind, r.item.path));
+    const top = el('div', { class: 'item top-drop', textContent: '⤒ Drop here to move to the top of the Games page' });
+    dropTarget(top, () => ({ into: '' }));
+    const list = rows.map(row);
+    $('games-list').replaceChildren(top, ...(list.length ? list : [el('p', { class: 'muted center-pad', textContent: 'Nothing matches.' })]));
+    $('games-list').classList.toggle('flat', flat);
+  }
+
+  function row({ kind, item, depth }) {
+    const k = keyOf(kind, item.path);
+    const isOpen = kind === 'folder' && openSet.has(item.path);
+    const caret = kind === 'folder'
+      ? el('span', { class: 'caret' + (isOpen ? ' open' : ''), textContent: '▸', title: isOpen ? 'Close' : 'Open',
+        onclick: (e) => { e.stopPropagation(); toggleOpen(item.path); } })
+      : el('span', { class: 'caret none' });
+    const flat = !!(norm($('games-q').value) || $('games-filter').value);
+    const r = el('div', {
+      class: 'item' + (chosen.has(k) ? ' on' : '') + (kind === 'folder' ? ' is-folder' : ''),
+      draggable: true, tabIndex: 0,
+      onclick: (e) => clickRow(e, kind, item.path),
+      ondblclick: () => kind === 'folder' && toggleOpen(item.path),
+      oncontextmenu: (e) => { e.preventDefault(); if (!chosen.has(k)) { pickOnly(kind, item.path); renderGames(); renderEditor(); } openMenu(e.clientX, e.clientY); },
+      ondragstart: (e) => {
+        if (!chosen.has(k)) { pickOnly(kind, item.path); renderEditor(); }
+        dragKeys = [...chosen];
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', dragKeys.join('\n'));
+        // Only classes change here: redrawing the list would drop the row being dragged.
+        $('games-list').classList.add('dragging');
+        $('games-list').querySelectorAll('.item[data-key]').forEach((x) => x.classList.toggle('on', chosen.has(x.dataset.key)));
+      },
+      ondragend: () => { dragKeys = null; $('games-list').classList.remove('dragging'); clearDrop(); },
+    },
+    caret,
+    kind === 'folder' ? folderThumb(item) : thumb(item),
+    el('div', { class: 'item-text' },
+      el('div', { class: 'item-name', textContent: item.name }),
+      el('div', { class: 'item-sub muted' },
+        kind === 'folder' ? el('span', { class: 'tag', textContent: `Folder · ${countIn(item.path)}` }) : null,
+        item.special ? el('span', { class: 'tag special', textContent: 'Special' }) : null,
+        item.vr ? el('span', { class: 'tag vr', textContent: 'VR' }) : null,
+        flat && item.folder ? el('span', { textContent: 'in ' + folderName(item.folder) }) : null,
+        kind === 'game' ? catsOf(item.path).map((c) => el('span', { class: 'tag cat' + (c.blockedDefault ? ' blocked' : ''), textContent: catLabel(c) })) : null)));
+    r.dataset.key = k;
+    r.style.paddingLeft = 6 + depth * 20 + 'px';
+    if (kind === 'folder' && item.color) r.style.borderLeft = `3px solid ${item.color}`;
+    // Over a folder's middle: drop into it. Near the top or bottom edge: drop before or after the row.
+    dropTarget(r, (e) => {
+      const b = r.getBoundingClientRect();
+      const y = (e.clientY - b.top) / b.height;
+      if (kind === 'folder' && y > 0.25 && y < 0.75) return { into: item.path, cls: 'drop-into' };
+      return { into: item.folder || '', ref: { kind, path: item.path }, after: y >= 0.5, cls: y >= 0.5 ? 'drop-after' : 'drop-before' };
     });
-    $('games-list').replaceChildren(...(rows.length ? rows : [el('p', { class: 'muted center-pad', textContent: 'Nothing matches.' })]));
+    return r;
+  }
+
+  function clearDrop() { document.querySelectorAll('.drop-into,.drop-before,.drop-after,.drop-top').forEach((x) => x.classList.remove('drop-into', 'drop-before', 'drop-after', 'drop-top')); }
+  function dropTarget(node, where) {
+    node.addEventListener('dragover', (e) => {
+      if (!dragKeys) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      const w = where(e);
+      clearDrop();
+      node.classList.add(w.cls || 'drop-top');
+    });
+    node.addEventListener('dragleave', () => node.classList.remove('drop-into', 'drop-before', 'drop-after', 'drop-top'));
+    node.addEventListener('drop', (e) => {
+      if (!dragKeys) return;
+      e.preventDefault();
+      const w = where(e);
+      const items = dragKeys.map(parseKey);
+      dragKeys = null; clearDrop(); $('games-list').classList.remove('dragging');
+      if (w.ref && items.some((s) => s.kind === w.ref.kind && s.path === w.ref.path)) return;   // dropped on itself
+      moveItems(items, w.into, w.ref, w.after);
+    });
+  }
+
+  function toggleOpen(p) {
+    openSet.has(p) ? openSet.delete(p) : openSet.add(p);
+    saveOpen(); renderGames();
+  }
+
+  function clickRow(e, kind, path) {
+    const k = keyOf(kind, path);
+    if (e.ctrlKey || e.metaKey) {
+      chosen.has(k) ? chosen.delete(k) : chosen.add(k);
+      anchor = k;
+      if (chosen.has(k)) selected = { kind, path };
+      else { const last = [...chosen].pop(); selected = last ? parseKey(last) : null; }
+    } else if (e.shiftKey && anchor && shownKeys.includes(anchor)) {
+      const a = shownKeys.indexOf(anchor), b = shownKeys.indexOf(k);
+      chosen = new Set(shownKeys.slice(Math.min(a, b), Math.max(a, b) + 1));
+      selected = { kind, path };
+    } else pickOnly(kind, path);
+    renderGames(); renderEditor();
+  }
+
+  // Games whose address changes when something moves: their categories go with them.
+  function pathPairs(oldBase, newBase) {
+    return data.games.filter((g) => under(g.path, oldBase)).map((g) => [g.path, newBase + g.path.slice(oldBase.length)]);
+  }
+  async function moveCats(pairs) {
+    if (!token() || !cats.length) return;
+    let changed = false;
+    for (const [from, to] of pairs) {
+      if (from === to) continue;
+      const ids = catsOf(from).map((c) => c.id);
+      if (!ids.length) continue;
+      await remote('/api/admin/game-categories', { method: 'PUT', body: JSON.stringify({ path: to, categoryIds: ids }) });
+      await remote('/api/admin/game-categories', { method: 'PUT', body: JSON.stringify({ path: from, categoryIds: [] }) });
+      changed = true;
+    }
+    if (changed) await loadCats();
+  }
+
+  // Moves games and folders into a folder ('' is the top), and puts them before or after "ref" if given.
+  async function moveItems(items, into, ref, after) {
+    items = items.filter((s) => findItem(s));
+    // Something inside a folder that's moving too just goes with its folder.
+    items = items.filter((s) => !items.some((o) => o.kind === 'folder' && o.path !== s.path && under(s.path, o.path)));
+    if (items.some((s) => s.kind === 'folder' && under(into, s.path))) { toast('A folder can\'t go inside itself.', true); return; }
+    const toMove = items.filter((s) => (findItem(s).folder || '') !== into);
+    await busy(toMove.length ? `Moving ${toMove.length > 1 ? toMove.length + ' things' : findItem(toMove[0]).name}…` : 'Saving the order…', async () => {
+      const newPath = new Map(items.map((s) => [keyOf(s.kind, s.path), s.path]));
+      try {
+        if (toMove.length) {
+          let r, err;
+          try { r = await local('games/move', { paths: toMove.map((s) => s.path), into }); } catch (e) { err = e; }
+          // Work out each moved thing's old and new address (a versions folder moves whole, so compare from the end).
+          const pairs = [];
+          for (const [from, to] of Object.entries(r?.moved || {})) {
+            const a = from.split('/'), b = to.split('/');
+            while (a.length > 1 && b.length > 1 && a[a.length - 1] === b[b.length - 1] && a.length > 1) { a.pop(); b.pop(); }
+            pairs.push(...pathPairs(a.join('/'), b.join('/')));
+            const s = toMove.find((x) => x.path === from);
+            if (s) newPath.set(keyOf(s.kind, s.path), to);
+            // An open folder stays open (with the open folders inside it) at its new address.
+            if (s?.kind === 'folder') openSet = new Set([...openSet].map((p) => (under(p, from) ? to + p.slice(from.length) : p)));
+          }
+          saveOpen();
+          await moveCats(pairs).catch((e) => toast('Moved, but categories didn\'t follow: ' + e.message, true));
+          if (r) showOutput(r.output);
+          if (err) throw err;
+        }
+        await loadGames();
+        // The new order of the place they went, if they were dropped before or after something.
+        if (ref) {
+          const kinds = [...new Set(items.map((s) => s.kind))];
+          for (const kind of kinds) {
+            if (kind !== ref.kind) continue;
+            const mine = items.filter((s) => s.kind === kind).map((s) => newPath.get(keyOf(s.kind, s.path)));
+            const list = kidsOf(into)[kind === 'folder' ? 'folders' : 'games'].map((x) => x.path).filter((p) => !mine.includes(p));
+            let i = list.indexOf(ref.path);
+            if (i < 0) i = list.length; else if (after) i++;
+            list.splice(i, 0, ...mine);
+            await local('games/order', { kind, paths: list });
+          }
+          await loadGames();
+        }
+        chosen = new Set(items.map((s) => keyOf(s.kind, newPath.get(keyOf(s.kind, s.path)))));
+        if (selected) { const np = newPath.get(keyOf(selected.kind, selected.path)); if (np) selected = { kind: selected.kind, path: np }; }
+        if (into) reveal(into);
+        renderGames(); renderEditor(); refreshChanges();
+        toast(toMove.length ? `Moved to ${into ? folderName(into) : 'the top'}` : 'Order saved');
+      } catch (e) { await loadGames().catch(() => {}); renderGames(); renderEditor(); toast(e.message, true); }
+    });
+  }
+
+  // ---- right-click menu
+
+  function closeMenu() { $('ctx')?.remove(); }
+  document.addEventListener('click', (e) => { if (!e.target.closest('#ctx')) closeMenu(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
+  window.addEventListener('blur', closeMenu);
+
+  function openMenu(x, y) {
+    closeMenu();
+    const items = pickedItems();
+    if (!items.length) return;
+    const one = items.length === 1 ? items[0] : null;
+    const it = one && findItem(one);
+    const isFolder = one?.kind === 'folder';
+    const mi = (label, fn, cls) => el('button', { class: 'mi' + (cls ? ' ' + cls : ''), textContent: label, onclick: () => { closeMenu(); fn(); } });
+    const sep = () => el('div', { class: 'sep' });
+    const m = el('div', { id: 'ctx', class: 'ctx' },
+      one ? null : el('div', { class: 'ctx-head muted small', textContent: `${items.length} picked` }),
+      isFolder ? mi(openSet.has(it.path) ? 'Close folder' : 'Open folder', () => toggleOpen(it.path)) : null,
+      one ? mi('Rename…', () => renameItem(one)) : null,
+      mi(one ? 'Move to…' : `Move ${items.length} to…`, () => moveTo(items)),
+      mi('Put in a new folder…', () => newFolderWith(items)),
+      isFolder ? mi('New folder inside…', () => newFolder(it.path)) : null,
+      isFolder ? sep() : null,
+      isFolder ? mi('Emoji…', () => {
+        const v = prompt('An emoji for this folder (shows when it has no picture). Leave empty for none:', it.emoji || '');
+        if (v !== null) saveItem(one, { emoji: v.trim() }, 'Emoji saved');
+      }) : null,
+      isFolder ? el('div', { class: 'swatches' },
+        COLORS.map((c) => el('button', { class: 'sw' + (it.color === c ? ' on' : ''), title: c, style: `background:${c}`, onclick: () => { closeMenu(); saveItem(one, { color: c }, 'Color saved'); } })),
+        el('button', { class: 'sw none', title: 'No color', textContent: '×', onclick: () => { closeMenu(); saveItem(one, { color: '' }, 'Color removed'); } })) : null,
+      sep(),
+      isFolder ? mi('Delete folder, keep what\'s in it', () => unfolder(it), 'danger') : null,
+      one ? mi(isFolder ? 'Delete folder and everything in it' : 'Delete game', () => removeItem(it, isFolder), 'danger') : null,
+      one ? null : mi('Clear picking', () => { chosen.clear(); renderGames(); renderEditor(); }),
+    );
+    document.body.append(m);
+    const b = m.getBoundingClientRect();
+    m.style.left = Math.min(x, innerWidth - b.width - 8) + 'px';
+    m.style.top = Math.min(y, innerHeight - b.height - 8) + 'px';
+  }
+
+  async function saveItem(sel, patch, msg) {
+    try {
+      await local('game', { path: sel.path, folder: sel.kind === 'folder', ...patch });
+      await loadGames(); renderGames(); renderEditor(); refreshChanges();
+      if (msg) toast(msg);
+    } catch (e) { toast(e.message, true); }
+  }
+  function renameItem(sel) {
+    const it = findItem(sel);
+    const v = prompt('New name (shown on the Games page):', it.name);
+    if (v && v.trim() && v.trim() !== it.name) saveItem(sel, { name: v.trim() }, 'Renamed');
+  }
+
+  // A list of every folder, indented, for "Move to".
+  function folderOptions(skip) {
+    const out = [el('option', { value: '', textContent: 'Top of the Games page' })];
+    const walk = (p, depth) => kidsOf(p).folders.forEach((f) => {
+      if (skip.some((s) => under(f.path, s))) return;
+      out.push(el('option', { value: f.path, textContent: '   '.repeat(depth + 1) + (f.emoji ? f.emoji + ' ' : '📁 ') + f.name }));
+      walk(f.path, depth + 1);
+    });
+    walk('', 0);
+    return out;
+  }
+  function moveTo(items) {
+    const skip = items.filter((s) => s.kind === 'folder').map((s) => s.path);
+    const sel = el('select', { class: 'wide-select' }, folderOptions(skip));
+    const first = findItem(items[0]);
+    sel.value = first?.folder || '';
+    const d = el('dialog', {},
+      el('form', { method: 'dialog' },
+        el('h2', { textContent: items.length > 1 ? `Move ${items.length} things to` : `Move ${first.name} to` }),
+        sel,
+        el('div', { class: 'row end' }, el('button', { value: 'no', textContent: 'Cancel' }), el('button', { class: 'primary', value: 'ok', textContent: 'Move' }))));
+    document.body.append(d);
+    d.addEventListener('close', () => { if (d.returnValue === 'ok') moveItems(items, sel.value); d.remove(); });
+    d.showModal();
+  }
+
+  async function newFolder(into, then) {
+    const name = prompt('Name of the new folder (it shows as one tile on the Games page):');
+    if (!name || !name.trim()) return null;
+    return busy('Making the folder…', async () => {
+      try {
+        const r = await local('games/folder', { name: name.trim(), into, pick: false });
+        showOutput(r.output);
+        await loadGames();
+        if (into) reveal(into);
+        if (then) { await then(r.path); return r.path; }
+        pickOnly('folder', r.path);
+        renderGames(); renderEditor(); refreshChanges();
+        toast('Folder made. Drag games onto it to put them in.');
+        return r.path;
+      } catch (e) { toast(e.message, true); return null; }
+    });
+  }
+  function newFolderWith(items) {
+    // The new folder goes where the first chosen thing is.
+    const into = findItem(items[0])?.folder || '';
+    newFolder(into, async (p) => { reveal(p); await moveItems(items, p); });
+  }
+
+  async function unfolder(f) {
+    const n = countIn(f.path) + data.folders.filter((x) => x.folder && under(x.folder, f.path)).length;
+    if (!confirm(`Delete the folder ${f.name}? Everything in it (${n} thing${n === 1 ? '' : 's'}) moves up to ${f.folder ? folderName(f.folder) : 'the top of the Games page'}. The empty folder goes to the Recycle Bin.`)) return;
+    await busy('Moving things out of the folder…', async () => {
+      const parent = f.folder || '';
+      const pairs = data.games.filter((g) => under(g.path, f.path)).map((g) => [g.path, (parent ? parent + '/' : '') + g.path.slice(f.path.length + 1)]);
+      try {
+        const r = await local('games/unfolder', { path: f.path });
+        openSet = new Set([...openSet].filter((p) => p !== f.path).map((p) => (under(p, f.path) ? (parent ? parent + '/' : '') + p.slice(f.path.length + 1) : p))); saveOpen();
+        showOutput(r.output);
+        await moveCats(pairs).catch((e) => toast('Done, but categories didn\'t follow: ' + e.message, true));
+        chosen.clear(); selected = null;
+        await loadGames(); renderGames(); renderEditor(); refreshChanges();
+        toast('Folder deleted. What was in it moved up a level.');
+      } catch (e) { toast(e.message, true); }
+    });
   }
 
   async function saveGame(patch, msg) {
-    const g = findItem(selected);
-    if (!g) return;
-    try {
-      await local('game', { path: g.path, folder: selected.kind === 'folder', ...patch });
-      await loadGames();
-      renderGames(); renderEditor();
-      if (msg) toast(msg);
-    } catch (e) { toast(e.message, true); }
+    if (selected) await saveItem(selected, patch, msg);
   }
 
   async function renderEditor() {
     const box = $('game-editor');
+    const many = pickedItems();
+    const field = (label, ...kids) => el('div', { class: 'field' }, el('div', { class: 'label', textContent: label }), ...kids);
+    if (many.length > 1) {
+      const skip = many.filter((s) => s.kind === 'folder').map((s) => s.path);
+      const sel = el('select', {}, folderOptions(skip));
+      sel.value = findItem(many[0]).folder || '';
+      put(box,
+        el('h2', { textContent: `${many.length} picked` }),
+        el('p', { class: 'muted small', textContent: 'Ctrl+click picks or unpicks one, Shift+click picks a run. Drag any chosen row to move them all, or right-click for more.' }),
+        el('div', { class: 'chosen-list' }, many.map((s) => { const it = findItem(s); return el('div', { class: 'row' }, s.kind === 'folder' ? folderThumb(it, 'thumb tiny') : thumb(it, 'thumb tiny'), el('span', { textContent: it.name })); })),
+        field('Move them to', el('div', { class: 'row' }, sel, el('button', { class: 'primary', textContent: 'Move', onclick: () => moveItems(many, sel.value) }))),
+        el('div', { class: 'row' },
+          el('button', { textContent: 'Put them in a new folder…', onclick: () => newFolderWith(many) }),
+          el('button', { textContent: 'Clear picking', onclick: () => { chosen.clear(); selected = null; renderGames(); renderEditor(); } })));
+      return;
+    }
     const g = findItem(selected);
-    if (!g) { box.replaceChildren(el('p', { class: 'muted center-pad', textContent: 'Pick a game to change it.' })); return; }
+    if (!g) {
+      box.replaceChildren(el('div', { class: 'center-pad muted' },
+        el('p', { textContent: 'Pick a game to change it.' }),
+        el('p', { class: 'small', textContent: 'Drag games onto a folder to put them in it, or between rows to change the order. Ctrl+click or Shift+click to pick several. Right-click for more.' })));
+      return;
+    }
     const isFolder = selected.kind === 'folder';
     const name = el('input', { value: g.name, maxLength: 100 });
     name.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveName(); });
@@ -207,32 +549,13 @@
         onclick: () => saveGame({ icon: p }, 'Picture saved'),
       }, el('img', { src: `/Games/${enc(g.path)}/${enc(p)}`, alt: '', loading: 'lazy' }))));
       if (!images.length) pics.append(el('span', { class: 'muted small', textContent: 'No pictures in this folder yet.' }));
+      if (isFolder && g.icon) pics.append(el('button', { class: 'small', textContent: 'No picture (use the emoji)', onclick: () => saveGame({ icon: '' }, 'Picture removed') }));
     }).catch((e) => { pics.textContent = e.message; });
 
     // Move into a game folder (not into itself or a folder inside it).
-    const move = el('select', {},
-      el('option', { value: '', textContent: 'Top of the Games page' }),
-      data.folders.filter((f) => !isFolder || (f.path !== g.path && !f.path.startsWith(g.path + '/')))
-        .map((f) => el('option', { value: f.path, textContent: f.name + (f.folder ? ` (in ${folderName(f.folder)})` : '') })));
+    const move = el('select', {}, folderOptions(isFolder ? [g.path] : []));
     move.value = g.folder || '';
-    move.addEventListener('change', () => busy('Moving…', async () => {
-      try {
-        const r = await local('games/move', { path: g.path, into: move.value });
-        showOutput(r.output);
-        // Its categories follow it to its new address.
-        if (!isFolder && r.path !== g.path && token()) {
-          const ids = catsOf(g.path).map((c) => c.id);
-          if (ids.length) {
-            await remote('/api/admin/game-categories', { method: 'PUT', body: JSON.stringify({ path: r.path, categoryIds: ids }) });
-            await remote('/api/admin/game-categories', { method: 'PUT', body: JSON.stringify({ path: g.path, categoryIds: [] }) });
-            await loadCats();
-          }
-        }
-        selected = { kind: selected.kind, path: r.path };
-        await loadGames(); renderGames(); renderEditor(); refreshChanges();
-        toast('Moved');
-      } catch (e) { toast(e.message, true); move.value = g.folder || ''; }
-    }));
+    move.addEventListener('change', () => moveItems([{ kind: selected.kind, path: g.path }], move.value));
 
     const catBox = el('div', { class: 'cat-checks' });
     if (isFolder) catBox.append(el('span', { class: 'muted small', textContent: 'Categories are set on games, not folders.' }));
@@ -253,12 +576,28 @@
         c.blockedDefault ? el('span', { class: 'muted small', textContent: ' (blocked by default)' }) : null)));
     }
 
-    const field = (label, ...kids) => el('div', { class: 'field' }, el('div', { class: 'label', textContent: label }), ...kids);
+    let look = null;
+    if (isFolder) {
+      const emoji = el('input', { class: 'emoji', value: g.emoji || '', maxLength: 16, placeholder: '📁' });
+      const saveEmoji = () => emoji.value.trim() !== (g.emoji || '') && saveGame({ emoji: emoji.value.trim() }, 'Emoji saved');
+      emoji.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveEmoji(); });
+      emoji.addEventListener('blur', saveEmoji);
+      const custom = el('input', { type: 'color', value: g.color || '#8a8a96', title: 'Any color', onchange: (e) => saveGame({ color: e.target.value }, 'Color saved') });
+      look = [
+        field('Emoji', el('div', { class: 'row' }, emoji, el('span', { class: 'muted small', textContent: 'Shows on the tile when the folder has no picture.' }))),
+        field('Color', el('div', { class: 'swatches' },
+          COLORS.map((c) => el('button', { class: 'sw' + (g.color === c ? ' on' : ''), title: c, style: `background:${c}`, onclick: () => saveGame({ color: c }, 'Color saved') })),
+          custom,
+          el('button', { class: 'sw none' + (g.color ? '' : ' on'), title: 'No color', textContent: '×', onclick: () => saveGame({ color: '' }, 'Color removed') }))),
+      ];
+    }
+
     put(box,
-      el('div', { class: 'ed-head' }, thumb(g, 'big'), el('div', {},
-        el('div', { class: 'muted small', textContent: isFolder ? 'Game folder' : 'Game' }),
+      el('div', { class: 'ed-head' }, isFolder ? folderThumb(g, 'big') : thumb(g, 'big'), el('div', {},
+        el('div', { class: 'muted small', textContent: isFolder ? `Game folder · ${countIn(g.path)} game${countIn(g.path) === 1 ? '' : 's'}` : 'Game' }),
         el('div', { class: 'path', textContent: 'Games/' + g.path }))),
       field('Name', el('div', { class: 'row' }, name, el('button', { textContent: 'Save', onclick: saveName }))),
+      look,
       field('Picture', pics, el('button', { class: 'small', textContent: 'Pick a picture from this computer…', onclick: () => busy('Waiting for you to pick a picture…', async () => {
         try {
           const r = await local('game/picture', { path: g.path, folder: isFolder });
@@ -273,7 +612,10 @@
         el('input', { type: 'checkbox', checked: !!g.vr, onchange: (e) => saveGame({ vr: e.target.checked }, e.target.checked ? 'Now a VR game' : 'No longer a VR game') }),
         ' A WebXR game: shows in the VR tab on headsets and opens on its own page')),
       field(isFolder ? 'Inside' : 'Folder', move),
-      el('div', { class: 'row danger-row' },
+      isFolder ? el('div', { class: 'row' },
+        el('button', { textContent: 'New folder inside…', onclick: () => newFolder(g.path) })) : null,
+      el('div', { class: 'row danger-row wrap' },
+        isFolder ? el('button', { class: 'danger', textContent: 'Delete folder, keep what\'s in it', onclick: () => unfolder(g) }) : null,
         el('button', { class: 'danger', textContent: isFolder ? 'Delete folder and its games' : 'Delete game', onclick: () => removeItem(g, isFolder) }),
         el('span', { class: 'muted small', textContent: 'Goes to the Recycle Bin.' })),
     );
@@ -289,7 +631,7 @@
           await remote('/api/admin/game-categories', { method: 'PUT', body: JSON.stringify({ path: g.path, categoryIds: [] }) }).catch(() => {});
           await loadCats();
         }
-        selected = null;
+        selected = null; chosen.clear();
         await loadGames(); renderGames(); renderEditor(); refreshChanges();
         toast('Deleted');
       } catch (e) { toast(e.message, true); }
@@ -305,10 +647,10 @@
       if (r.cancelled) return;
       showOutput(r.output);
       await loadGames();
-      selected = data.games.some((x) => x.path === r.path) ? { kind: 'game', path: r.path }
-        : (data.games.find((x) => x.path.startsWith(r.path + '/')) ? { kind: 'game', path: data.games.find((x) => x.path.startsWith(r.path + '/')).path } : null);
+      const g = data.games.find((x) => x.path === r.path) || data.games.find((x) => x.path.startsWith(r.path + '/'));
+      if (g) { pickOnly('game', g.path); if (g.folder) reveal(g.folder); }
       renderGames(); renderEditor(); refreshChanges();
-      toast(into ? `Game added to ${folderName(into)}` : 'Game added') + (r.link ? ' as a link' : '');
+      toast((into ? `Game added to ${folderName(into)}` : 'Game added') + (r.link ? ' as a link' : ''));
     } catch (e) { toast(e.message, true); }
   }));
 
@@ -328,7 +670,7 @@
         const r = await local('games/github', { url, name: $('gh-name').value.trim(), vr: $('gh-vr').checked, link: $('gh-link').checked, into });
         showOutput(r.output);
         await loadGames();
-        if (data.games.some((x) => x.path === r.path)) selected = { kind: 'game', path: r.path };
+        if (data.games.some((x) => x.path === r.path)) { pickOnly('game', r.path); if (into) reveal(into); }
         renderGames(); renderEditor(); refreshChanges();
         toast((into ? `Game added to ${folderName(into)}` : 'Game added') + (r.link ? ' as a link' : '') +
           (r.vrFound ? ' (found it\'s a VR game)' : r.vr ? ' as a VR game' : '') + '. Publish to put it online.');
@@ -336,24 +678,20 @@
     });
   });
 
-  $('add-folder').addEventListener('click', () => {
-    const name = prompt('Name of the new game folder (it shows as one tile on the Games page):');
-    if (!name) return;
-    busy('Pick a cover picture in the window that opened (or Cancel)…', async () => {
-      try {
-        const r = await local('games/folder', { name: name.trim(), into: intoFolder() });
-        showOutput(r.output);
-        await loadGames(); renderGames(); refreshChanges();
-        toast('Folder made. Move games into it from each game\'s Folder box.');
-      } catch (e) { toast(e.message, true); }
-    });
+  $('add-folder').addEventListener('click', () => newFolder(intoFolder()));
+
+  $('expand-all').addEventListener('click', () => {
+    const all = openSet.size < data.folders.length;
+    openSet = new Set(all ? data.folders.map((f) => f.path) : []);
+    saveOpen(); renderGames();
+    $('expand-all').textContent = all ? 'Close all' : 'Open all';
   });
 
   $('rescan').addEventListener('click', () => busy('Updating the games list…', async () => {
     try {
       const r = await local('games/scan', {});
       showOutput(r.output);
-      await loadGames(); renderGames(); renderEditor(); refreshChanges();
+      await loadGames(); chosen = new Set([...chosen].filter((k) => findItem(parseKey(k)))); renderGames(); renderEditor(); refreshChanges();
       toast('Games list updated');
     } catch (e) { toast(e.message, true); }
   }));

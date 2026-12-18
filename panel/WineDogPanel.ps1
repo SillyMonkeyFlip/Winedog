@@ -158,6 +158,54 @@ function Set-Prop($obj, $name, $value) {
   else { $obj | Add-Member -NotePropertyName $name -NotePropertyValue $value }
 }
 
+# Rewrites the paths in games.json after a folder in Games moved from $old to $new ('' is the top),
+# so names, pictures, emoji, colors and places of everything inside it are kept.
+function Move-Paths($data, $old, $new) {
+  $fix = {
+    param($p)
+    if ($p -eq $old) { return $new }
+    if ($p -and $p.StartsWith($old + '/')) { $rest = $p.Substring($old.Length + 1); if ($new) { return "$new/$rest" } else { return $rest } }
+    return $p
+  }
+  foreach ($x in @($data.games) + @($data.folders)) {
+    if (-not $x) { continue }
+    $x.path = & $fix $x.path
+    if ($x.PSObject.Properties.Name -contains 'folder') {
+      $f = & $fix $x.folder
+      if ($f) { $x.folder = $f } else { $x.PSObject.Properties.Remove('folder') }
+    }
+  }
+}
+# Moves one game or game folder (path inside Games) into a game folder ('' is the top). Returns its new path.
+function Move-Item-To($data, $rel, $intoRel) {
+  # A game in a version folder ("Baldis/1.4") moves with its versions folder ("Baldis").
+  $item = @($data.games) | Where-Object { $_ -and $_.path -eq $rel } | Select-Object -First 1
+  $isGame = [bool]$item
+  if ($item) {
+    $parent = if ($rel.Contains('/')) { $rel -replace '/[^/]+$', '' } else { '' }
+    $homeDir = if ($item.folder) { [string]$item.folder } else { '' }
+    if ($parent -ne $homeDir) { $rel = $parent }
+  }
+  $src = Inside $gamesDir $rel
+  $into = if ($intoRel) { Inside $gamesDir $intoRel } else { $gamesDir }
+  if ($into.StartsWith($src + '\', [StringComparison]::OrdinalIgnoreCase) -or $into -eq $src) { Fail 400 'A folder can''t go inside itself.' }
+  $leaf = Split-Path -Leaf $src
+  $dest = Join-Path $into $leaf
+  $newRel = if ($intoRel) { "$intoRel/$leaf" } else { $leaf }
+  if ($dest -eq $src) { if ($isGame) { return $item.path } else { return $rel } }
+  if (Test-Path -LiteralPath $dest) { Fail 409 "There is already a folder called $leaf there." }
+  Move-Item -LiteralPath $src -Destination $dest
+  # The entries that sat straight in the old place: the item itself, or the versions in a versions folder.
+  $direct = @(@($data.games) + @($data.folders) | Where-Object { $_ -and ($_.path -eq $rel -or ($isGame -and $_.path.StartsWith($rel + '/') -and -not ($_.path.Substring($rel.Length + 1)).Contains('/'))) })
+  Move-Paths $data $rel $newRel
+  foreach ($x in $direct) {
+    if ($intoRel) { Set-Prop $x 'folder' $intoRel } else { $x.PSObject.Properties.Remove('folder') }
+    $x.PSObject.Properties.Remove('order')   # it goes to the end of its new folder
+  }
+  if ($isGame -and $item.path -ne $newRel) { return $item.path }
+  return $newRel
+}
+
 # Copies a picture into a folder as cover.<ext> (or cover-2.<ext> and so on) and returns its file name.
 function Copy-Cover($src, $dir) {
   $ext = [IO.Path]::GetExtension($src).ToLower()
@@ -400,6 +448,16 @@ function Local-Route($m, $path, $q, $body) {
         if ($body.icon -and -not (Test-Path -LiteralPath (Inside $dir $body.icon))) { Fail 400 'That picture is not in the folder.' }
         Set-Prop $g 'icon' ([string]$body.icon); Set-Prop $g 'iconAuto' $false
       }
+      if ($isFolder) {
+        foreach ($k in 'emoji', 'color') {
+          if ($null -ne $body.$k) {
+            $v = ([string]$body.$k).Trim()
+            if ($k -eq 'color' -and $v -and $v -notmatch '^#[0-9a-fA-F]{6}$') { Fail 400 'Bad color.' }
+            if ($v.Length -gt 16) { Fail 400 'That emoji is too long.' }
+            if ($v) { Set-Prop $g $k $v } else { $g.PSObject.Properties.Remove($k) }
+          }
+        }
+      }
       if (-not $isFolder -and $null -ne $body.special) {
         $flag = Join-Path (Inside $gamesDir $g.path) 'special.txt'
         if ($body.special) {
@@ -579,20 +637,62 @@ $open
       if (Test-Path -LiteralPath $dest) { Fail 409 "There is already a folder called $name there." }
       New-Item -ItemType Directory -Path $dest | Out-Null
       [IO.File]::WriteAllText((Join-Path $dest 'folder.txt'), "This folder is a game folder on the Games page.`r`n", $utf8)
-      $src = Pick-Image "Pick a cover picture for $name (or Cancel to add one later)"
-      if ($src) { Copy-Cover $src $dest | Out-Null }
-      return @{ ok = $true; output = (Update-Games) }
+      if ($body.pick -ne $false) {
+        $src = Pick-Image "Pick a cover picture for $name (or Cancel to add one later)"
+        if ($src) { Copy-Cover $src $dest | Out-Null }
+      }
+      $rel = $dest.Substring($gamesDir.Length + 1) -replace '\\', '/'
+      return @{ ok = $true; path = $rel; output = (Update-Games) }
     }
     '^POST /local/games/move$' {
-      # Move a game or game folder into a game folder (or back to the top). Names and pictures are kept.
-      $src = Inside $gamesDir $body.path
-      $into = if ($body.into) { Inside $gamesDir $body.into } else { $gamesDir }
-      if ($into.StartsWith($src + '\', [StringComparison]::OrdinalIgnoreCase) -or $into -eq $src) { Fail 400 'A folder can''t go inside itself.' }
-      $dest = Join-Path $into (Split-Path -Leaf $src)
-      if ($dest -eq $src) { return @{ ok = $true; path = $body.path } }
-      if (Test-Path -LiteralPath $dest) { Fail 409 'There is already a folder with that name there.' }
-      Move-Item -LiteralPath $src -Destination $dest
-      return @{ ok = $true; path = ($dest.Substring($gamesDir.Length + 1) -replace '\\', '/'); output = (Update-Games) }
+      # Move games and game folders into a game folder (or back to the top). Names, pictures and
+      # everything inside them are kept. "paths" moves several at once ("path" moves one).
+      $paths = @(if ($body.paths) { $body.paths } else { $body.path }) | Where-Object { $_ }
+      $into = [string]$body.into
+      $data = Read-Games
+      $moved = [ordered]@{}; $err = $null
+      foreach ($p in $paths) {
+        try { $moved[[string]$p] = Move-Item-To $data ([string]$p) $into }
+        catch { $err = $_.Exception.Message; break }
+      }
+      Write-Games $data
+      $out = Update-Games
+      if ($err) {
+        $m = if ($err -match '^HTTP\d+\|(.*)$') { $Matches[1] } else { $err }
+        Fail 409 $(if ($moved.Count) { "Moved $($moved.Count), then stopped: $m" } else { $m })
+      }
+      $first = if ($moved.Count) { @($moved.Values)[0] } else { $body.path }
+      return @{ ok = $true; path = $first; moved = $moved; output = $out }
+    }
+    '^POST /local/games/unfolder$' {
+      # Delete a game folder but keep what's in it: its games and folders move up a level, then the
+      # empty folder (with its folder.txt and cover) goes to the Recycle Bin.
+      $data = Read-Games
+      $f = $data.folders | Where-Object { $_.path -eq $body.path } | Select-Object -First 1
+      if (-not $f) { Fail 404 'That folder is not in games.json. Click Rescan.' }
+      $src = Inside $gamesDir $f.path
+      $parentRel = if ($f.folder) { [string]$f.folder } else { '' }
+      $parent = if ($parentRel) { Inside $gamesDir $parentRel } else { $gamesDir }
+      $kids = @(Get-ChildItem -LiteralPath $src -Directory)
+      foreach ($k in $kids) { if (Test-Path -LiteralPath (Join-Path $parent $k.Name)) { Fail 409 "There is already a folder called $($k.Name) a level up, so nothing was moved." } }
+      foreach ($k in $kids) { Move-Item -LiteralPath $k.FullName -Destination (Join-Path $parent $k.Name) }
+      $data.folders = @($data.folders | Where-Object { $_.path -ne $f.path })
+      Move-Paths $data $f.path $parentRel
+      Write-Games $data
+      To-Recycle $src
+      return @{ ok = $true; output = (Update-Games) }
+    }
+    '^POST /local/games/order$' {
+      # The order of the games or folders in one place, as dragged in the panel.
+      $data = Read-Games
+      $list = if ($body.kind -eq 'folder') { $data.folders } else { $data.games }
+      $i = 0
+      foreach ($p in @($body.paths)) {
+        $x = $list | Where-Object { $_.path -eq $p } | Select-Object -First 1
+        if ($x) { Set-Prop $x 'order' $i; $i++ }
+      }
+      Write-Games $data
+      return @{ ok = $true }
     }
     '^POST /local/games/delete$' {
       $p = Inside $gamesDir $body.path

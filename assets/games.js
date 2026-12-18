@@ -103,13 +103,19 @@
 
   const FOLDER_SVG = '<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
 
+  // A folder with no picture shows its emoji (set in WineDog Panel), or its letters.
+  function folderThumb(f) {
+    if (!f.icon && f.emoji) return el('div', { class: 'thumb letter folder-emoji', textContent: f.emoji, style: `--h:${hue(f.name)}` });
+    return thumb(f);
+  }
+
   function folderCard(f) {
     const n = folderSize(f);
     const badge = el('span', { class: 'folder-badge' });
     badge.innerHTML = FOLDER_SVG;
     badge.append(String(n));
     return el('a', { class: 'game folder', href: '#folder/' + enc(f.path), title: `${f.name} (${n} game${n === 1 ? '' : 's'})` },
-      el('div', { class: 'folder-stack' }, thumb(f), badge),
+      el('div', { class: 'folder-stack', style: f.color ? `--folder-color:${f.color}` : null }, folderThumb(f), badge),
       el('span', { class: 'game-name', textContent: f.name }),
     );
   }
@@ -164,7 +170,10 @@
     $('view-games').classList.toggle('in-folder', !!f);
     $('folder-back').hidden = !f;
     if (f) $('folder-back').href = f.folder ? '#folder/' + enc(f.folder) : '#games';
-    $('all-title').textContent = searching ? `Results (${shown.length})` : cat ? `${cat.emoji ? cat.emoji + ' ' : ''}${cat.name} (${shown.length})` : f ? f.name : 'All games';
+    // Inside a folder in a folder, the title shows the way there: "Outer / Inner".
+    const trail = [];
+    for (let x = f; x; x = x.folder ? folderByPath.get(x.folder) : null) trail.unshift(x.name);
+    $('all-title').textContent = searching ? `Results (${shown.length})` : cat ? `${cat.emoji ? cat.emoji + ' ' : ''}${cat.name} (${shown.length})` : f ? trail.join(' / ') : 'All games';
     $('search').placeholder = f ? `Search ${f.name}` : 'Search games';
     fill($('all-grid'), shown);
     $('no-results').hidden = shown.length > 0;
@@ -201,7 +210,8 @@
         hiddenPaths = hidden;
         tellServiceWorker([...hidden]);
         categories = Array.isArray(catData?.categories) ? catData.categories : [];
-        const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true });
+        // A place in the list set by dragging in WineDog Panel ("order") comes first, then the name.
+        const byName = (a, b) => ((a.order ?? 1e9) - (b.order ?? 1e9)) || a.name.localeCompare(b.name, undefined, { numeric: true });
         // Games marked "special" (a special.txt in their folder) only show for accounts with the
         // Special games switch on in /dev. Their files are protected by the Worker too; this just keeps the tile out of everyone else's list.
         const allowed = (g) => (!g.special || !!window.WDAccount?.specialGames) && !hidden.has(g.path);

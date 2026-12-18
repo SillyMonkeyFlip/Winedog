@@ -154,6 +154,8 @@ function Add-Game($d, $name, $folderRel) {
   # VR tab and opens on its own page, so it can start VR. A "vr": true set by hand in games.json is kept too.
   if ((Test-Path -LiteralPath (Join-Path $d.FullName 'vr.txt')) -or ($g -and $g.PSObject.Properties.Name -contains 'vr' -and $g.vr)) { $entry.vr = $true }
   if ($folderRel) { $entry.folder = $folderRel }
+  # A place in the list set by dragging in WineDog Panel is kept.
+  if ($g -and $null -ne $g.order) { $entry.order = $g.order }
   [void]$list.Add($entry)
 }
 
@@ -173,6 +175,8 @@ function Add-Folder($d, $parentRel) {
   if (-not $f) { Write-Host "  + Folder: $name" -ForegroundColor Magenta }
   $entry = [ordered]@{ name = $name; path = $rel; icon = $icon; iconAuto = $auto }
   if ($parentRel) { $entry.folder = $parentRel }
+  # An emoji, a color and a place in the list set in WineDog Panel are kept.
+  if ($f) { foreach ($k in 'emoji', 'color', 'order') { if ($null -ne $f.$k -and "$($f.$k)" -ne '') { $entry[$k] = $f.$k } } }
   [void]$folders.Add($entry)
 }
 
