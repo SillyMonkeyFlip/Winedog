@@ -103,19 +103,30 @@
 
   const FOLDER_SVG = '<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
 
-  // A folder with no picture shows its emoji (set in WineDog Panel), or its letters.
-  function folderThumb(f) {
-    if (!f.icon && f.emoji) return el('div', { class: 'thumb letter folder-emoji', textContent: f.emoji, style: `--h:${hue(f.name)}` });
-    return thumb(f);
+  // A game folder looks like a folder: a back with a tab, a couple of pages peeking out, and a
+  // front with the folder's picture (or emoji, or letters) on it. Its color is set in WineDog Panel.
+  function folderIcon(f) {
+    const letters = () => el('span', { class: 'folder-icon letter', textContent: initials(f.name), style: `--h:${hue(f.name)}` });
+    if (f.icon) {
+      const img = el('img', { class: 'folder-icon', src: iconUrl(f), alt: '', loading: 'lazy', decoding: 'async' });
+      img.addEventListener('error', () => img.replaceWith(f.emoji ? el('span', { class: 'folder-icon emoji', textContent: f.emoji }) : letters()), { once: true });
+      return img;
+    }
+    if (f.emoji) return el('span', { class: 'folder-icon emoji', textContent: f.emoji });
+    return letters();
   }
 
   function folderCard(f) {
     const n = folderSize(f);
-    const badge = el('span', { class: 'folder-badge' });
-    badge.innerHTML = FOLDER_SVG;
-    badge.append(String(n));
+    const count = el('span', { class: 'folder-count' });
+    count.innerHTML = FOLDER_SVG;
+    count.append(String(n));
     return el('a', { class: 'game folder', href: '#folder/' + enc(f.path), title: `${f.name} (${n} game${n === 1 ? '' : 's'})` },
-      el('div', { class: 'folder-stack', style: f.color ? `--folder-color:${f.color}` : null }, folderThumb(f), badge),
+      el('div', { class: 'folder-shape', style: f.color ? `--fc:${f.color}` : null },
+        el('span', { class: 'folder-back' }),
+        el('span', { class: 'folder-page' }),
+        el('span', { class: 'folder-page two' }),
+        el('span', { class: 'folder-front' }, folderIcon(f), count)),
       el('span', { class: 'game-name', textContent: f.name }),
     );
   }
