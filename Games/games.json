@@ -7,18 +7,18 @@
                         "iconAuto":  true
                     },
                     {
+                        "name":  "Baldis Basics",
+                        "path":  "Baldis Basics + Mods",
+                        "icon":  "images(8).png",
+                        "iconAuto":  true
+                    },
+                    {
                         "name":  "Baldis Basics +",
                         "path":  "Baldis Basics + Mods/Baldis Basics +",
                         "icon":  "BB+ Build/cover.png",
                         "iconAuto":  false,
                         "folder":  "Baldis Basics + Mods",
                         "order":  0
-                    },
-                    {
-                        "name":  "Baldis Basics",
-                        "path":  "Baldis Basics + Mods",
-                        "icon":  "images(8).png",
-                        "iconAuto":  true
                     },
                     {
                         "name":  "Cut The Rope",
@@ -95,6 +95,20 @@
                 ],
     "games":  [
                   {
+                      "name":  " 9",
+                      "path":  "Baldis Basics + Mods/Slop Mods/-9",
+                      "icon":  "icon.png",
+                      "iconAuto":  true,
+                      "folder":  "Baldis Basics + Mods/Slop Mods"
+                  },
+                  {
+                      "name":  " 9 Remaster",
+                      "path":  "Baldis Basics + Mods/Slop Mods/-9 Remaster",
+                      "icon":  "icon.png",
+                      "iconAuto":  true,
+                      "folder":  "Baldis Basics + Mods/Slop Mods"
+                  },
+                  {
                       "name":  " B",
                       "path":  "Baldis Basics + Mods/Slop Mods/-b",
                       "icon":  "MINUS_B_for_the_title_screen.png",
@@ -164,16 +178,16 @@
                       "path":  "Baldis Basics + Mods/Baldis Basics +/BB+ Build",
                       "icon":  "cover.png",
                       "iconAuto":  false,
-                      "folder":  "Baldis Basics + Mods/Baldis Basics +",
-                      "fill":  true
+                      "fill":  true,
+                      "folder":  "Baldis Basics + Mods/Baldis Basics +"
                   },
                   {
                       "name":  "Baldis Basics Plus Multiplayer",
                       "path":  "Baldis Basics + Mods/Baldis Basics +/Baldis Basics Plus Multiplayer",
                       "icon":  "cover.png",
                       "iconAuto":  false,
-                      "folder":  "Baldis Basics + Mods/Baldis Basics +",
-                      "fill":  true
+                      "fill":  true,
+                      "folder":  "Baldis Basics + Mods/Baldis Basics +"
                   },
                   {
                       "name":  "Baldis Basics The Ultra Decompile",
@@ -611,8 +625,8 @@
                       "path":  "Baldis Basics + Mods/Baldis Basics +/JosephIsReal",
                       "icon":  "cover.png",
                       "iconAuto":  false,
-                      "folder":  "Baldis Basics + Mods/Baldis Basics +",
-                      "fill":  true
+                      "fill":  true,
+                      "folder":  "Baldis Basics + Mods/Baldis Basics +"
                   },
                   {
                       "name":  "Kemopop!",
@@ -627,6 +641,13 @@
                       "icon":  "cover.png",
                       "iconAuto":  false,
                       "special":  true
+                  },
+                  {
+                      "name":  "Lets Play",
+                      "path":  "Baldis Basics + Mods/Slop Mods/Lets-Play-main",
+                      "icon":  "favicon.png",
+                      "iconAuto":  true,
+                      "folder":  "Baldis Basics + Mods/Slop Mods"
                   },
                   {
                       "name":  "Little Alchemy 2",
