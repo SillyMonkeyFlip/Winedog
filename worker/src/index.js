@@ -42,7 +42,7 @@ export default {
     // Squillion (Games tab): a friend's game whose answers are checked by squillion.ink. See squillionApi.
     if (new URL(request.url).pathname.startsWith('/api/squillion/')) return squillionApi(request, cors);
     // Minellion (Games tab): a friend's game whose prompts and answers live on minellion.io. See minellionApi.
-    if (new URL(request.url).pathname.startsWith('/api/minellion/')) return minellionApi(request, cors);
+    if (new URL(request.url).pathname.startsWith('/api/minellion/')) return minellionApi(request, env, cors);
     // Draw tab live rooms (Shared Canvas, Grapevine, Sniff It Out). See rooms.js.
     if (new URL(request.url).pathname === '/api/rooms/ws') return roomsSocket(request, env, { requireUser, profileOf });
     // Draw tab Corkboard: the shared pixel board. See wall.js.
@@ -157,7 +157,7 @@ async function squillionApi(request, cors) {
 
 const MINELLION_BLOCKED = /^(admin|auth|checkout|account\/delete|reminder)(\/|$)/;
 
-async function minellionApi(request, cors) {
+async function minellionApi(request, env, cors) {
   const url = new URL(request.url);
   // Only for WineDog's own pages, so it isn't an open relay.
   if (!cors['Access-Control-Allow-Origin']) return new Response('Forbidden', { status: 403 });
@@ -167,7 +167,10 @@ async function minellionApi(request, cors) {
     return new Response(JSON.stringify({ error: 'Not available on WineDog' }), { status: 404, headers: { ...cors, 'Content-Type': 'application/json' } });
   }
 
-  const headers = { 'x-minellion': '1' };
+  // Say plainly who is calling, so minellion.io's firewall can let WineDog through. If Hydro sets up
+  // a shared key, store it with `npx wrangler secret put MINELLION_RELAY_KEY` and it's sent too.
+  const headers = { 'x-minellion': '1', 'User-Agent': 'WineDog-Minellion-Relay/1.0 (+https://winedog.site)' };
+  if (env.MINELLION_RELAY_KEY) headers['X-WineDog-Relay-Key'] = env.MINELLION_RELAY_KEY;
   for (const k of ['Content-Type', 'Accept', 'x-minellion-lang']) {
     const v = request.headers.get(k);
     if (v) headers[k] = v;
