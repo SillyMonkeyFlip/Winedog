@@ -240,6 +240,23 @@ so a typo stops your dog until you fix it. The host picks Short, Medium or Long 
 It works alone too, for practice. Wins in a room are counted, and your best speed is kept on your device.
 Races use the same live rooms as the Draw tab (`worker/src/rooms.js`, room type `race`); the page is `Games/Zoomies/index.html`.
 
+## Videos: search, Play on site and watch parties
+
+- **Search:** type anything in the Videos box (or paste a link as before). Results come from the Worker's
+  `/api/videos/search` (`worker/src/videos.js`), which reads YouTube's own search. Click a result to play it, or **+** to queue it.
+- **Play on site** (the button next to Pop out): the video shrinks into a corner of WineDog and keeps playing while you
+  use other tabs, like playing a game. Drag its top bar to move it, drag its top-left corner to resize it, and use its
+  buttons to change size, go back to the Videos tab, or stop. It remembers where you put it.
+- **Watch parties** (the **Party** pane next to History): press **Start a watch party** and send the 5-letter code or the
+  invite link (`winedog.site/1#videos/party/CODE`). Everyone sees the same video at the same moment. Anyone can play,
+  pause, skip around, change speed or put on a video, unless the host ticks **Only I can control the video**. There's a
+  party queue, chat and emoji reactions that float over the video. In a party, leaving the Videos tab keeps the video
+  playing in the corner so you don't fall behind. Parties run in the Worker (`worker/src/watch.js`, one Durable Object
+  per code, class `WatchParty`) and only live in memory.
+
+After changing these, run **Setup Cloudflare.bat** again so the Worker gets the new search and party code (the first
+time, it also creates the `WatchParty` Durable Object from `wrangler.toml`).
+
 ## Weather, Radio and Music
 
 These tabs are in `assets/weather.js`, `assets/radio.js` and `assets/music.js` (shared bits in `assets/media-common.js`, styles in `assets/media-tabs.css`). They use free services with no keys:

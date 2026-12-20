@@ -5,6 +5,7 @@
   const LS = {
     queue: 'wd_vid_queue', history: 'wd_vid_history', theater: 'wd_vid_theater',
     titles: 'wd_vid_titles', opts: 'wd_vid_opts', pane: 'wd_vid_pane',
+    mini: 'wd_vid_mini',
   };
   const MAX_HISTORY = 40;
   const DEFAULT_OPTS = {
@@ -25,6 +26,9 @@
   let tracks = [];
   let lastLine = -1;
   let userScrolledAt = 0;
+  // Watch party hooks (assets/watch-party.js). Each returns true when the party handled it.
+  let hooks = {};
+  let quietUntil = 0;         // our own pause/seek calls don't count as the viewer's
 
   // ---------------------------------------------------------------- links
 
@@ -112,6 +116,8 @@
   }
 
   function onState(e) {
+    hooks.state?.(e.data, Date.now() < quietUntil);
+    if (e.data === 0 /* ended */ && hooks.ended?.()) return;
     if (e.data === 0 /* ended */ && !current?.list) playNext(true);
     // Playlists change video on their own; follow along.
     if (e.data === 1 && current?.list) {
@@ -172,13 +178,15 @@
   function afterVideoChange() {
     const v = current;
     $('vid-title').textContent = titles[keyOf(v)] || '';
-    titleFor(v).then((t) => { if (current === v) $('vid-title').textContent = t; renderLists(); });
+    $('vid-mini-title').textContent = titles[keyOf(v)] || '';
+    titleFor(v).then((t) => { if (current === v) { $('vid-title').textContent = t; $('vid-mini-title').textContent = t; } renderLists(); });
     window.WDAmbient?.setVideo(v.id);
     renderLists();
     loadTranscript();
   }
 
   function playNext(auto) {
+    if (hooks.next?.(auto)) return;
     const q = read(LS.queue, []);
     if (!q.length) { if (!auto) toast('The queue is empty'); return; }
     const [nextV, ...rest] = q;
@@ -295,6 +303,7 @@
   function tick() {
     if (!player || !current) return;
     const t = now();
+    hooks.tick?.(t, Date.now() < quietUntil);
     const i = lines.length ? lineAt(t) : -1;
     const o = opts();
 
@@ -362,7 +371,7 @@
       btns.append(b);
     }
     row.append(btns);
-    row.addEventListener('click', () => play({ id: v.id, list: v.list || null, start: 0 }));
+    row.addEventListener('click', () => userPlay({ id: v.id, list: v.list || null, start: 0 }));
     return row;
   }
 
@@ -376,7 +385,7 @@
     $('vid-queue-empty').hidden = q.length > 0;
     $('vid-queue-count').textContent = q.length ? `(${q.length})` : '';
     $('vid-history').replaceChildren(...h.map((v) => item(v, [
-      ['+', 'Add to queue', () => { write(LS.queue, [...read(LS.queue, []), v]); renderLists(); toast('Added to queue'); }],
+      ['+', 'Add to queue', () => userQueue(v)],
     ])));
     $('vid-history-empty').hidden = h.length > 0;
     $('vid-history-clear').hidden = h.length === 0;
@@ -405,17 +414,129 @@
   // ---------------------------------------------------------------- events
 
   function submitLink(queue) {
-    const v = parse($('vid-url').value);
-    if (!v) { $('vid-error').textContent = "That doesn't look like a YouTube link."; return; }
+    const text = $('vid-url').value.trim();
+    if (!text) { $('vid-url').focus(); return; }
+    const v = parse(text);
+    if (!v) {
+      if (queue) { $('vid-error').textContent = 'Paste a YouTube link to queue it, or search and press + on a result.'; return; }
+      $('vid-error').textContent = '';
+      return search(text);
+    }
     $('vid-error').textContent = '';
     $('vid-url').value = '';
-    if (!queue) return play(v);
+    if (!queue) return userPlay(v);
+    userQueue({ id: v.id, list: v.list || null });
+  }
+
+  // Playing or queueing because the viewer asked (not because a watch party said so).
+  function userPlay(v) {
+    if (hooks.play?.(v)) return;
+    play(v);
+  }
+  function userQueue(v) {
+    if (hooks.queue?.(v)) return;
     write(LS.queue, [...read(LS.queue, []), { id: v.id, list: v.list || null }]);
     titleFor(v).then(renderLists);
     renderLists();
     toast('Added to queue');
     if (!current) playNext(true);
   }
+
+  // ---------------------------------------------------------------- search
+  // Results come from the Worker (/api/videos/search, see worker/src/videos.js).
+
+  let searchQ = '';
+  let searchNext = '';
+  let searchSeq = 0;
+
+  const fmtDur = (s) => (s ? fmtTime(s) : '');
+
+  function resultCard(it) {
+    const v = { id: it.id, list: null, start: 0 };
+    if (it.title) titles[it.id] = it.title;
+    const card = document.createElement('div');
+    card.className = 'vid-card';
+    card.tabIndex = 0;
+    card.setAttribute('role', 'button');
+    const pic = document.createElement('div');
+    pic.className = 'vid-card-pic';
+    const img = document.createElement('img');
+    img.alt = '';
+    img.loading = 'lazy';
+    img.src = thumb(it.id);
+    img.addEventListener('error', () => img.classList.add('broken'), { once: true });
+    pic.append(img);
+    if (it.live || it.secs) {
+      const d = document.createElement('span');
+      d.className = 'vid-card-dur' + (it.live ? ' live' : '');
+      d.textContent = it.live ? 'LIVE' : fmtDur(it.secs);
+      pic.append(d);
+    }
+    const add = document.createElement('button');
+    add.type = 'button';
+    add.className = 'vid-card-add';
+    add.title = 'Add to queue';
+    add.textContent = '+';
+    add.addEventListener('click', (e) => { e.stopPropagation(); userQueue(v); });
+    pic.append(add);
+    const name = document.createElement('div');
+    name.className = 'vid-card-title';
+    name.textContent = it.title || 'YouTube video';
+    name.title = it.title || '';
+    const meta = document.createElement('div');
+    meta.className = 'vid-card-meta';
+    meta.textContent = [it.channel, it.views, it.ago].filter(Boolean).join(' · ');
+    card.append(pic, name, meta);
+    const go = () => {
+      userPlay(v);
+      // Results step aside so the video is in view; one click brings them back.
+      $('vid-results').hidden = true;
+      $('vid-results-back').textContent = `← Back to results for "${searchQ}"`;
+      $('vid-results-back').hidden = false;
+      $('videos-wrap').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    card.addEventListener('click', go);
+    card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+    return card;
+  }
+
+  async function search(q, more = false) {
+    const seq = ++searchSeq;
+    const box = $('vid-results');
+    box.hidden = false;
+    $('vid-results-back').hidden = true;
+    $('vid-results-more').hidden = true;
+    if (!more) {
+      searchQ = q;
+      searchNext = '';
+      $('vid-results-title').textContent = `Results for "${q}"`;
+      $('vid-grid').replaceChildren();
+    }
+    $('vid-results-status').textContent = 'Searching…';
+    const token = localStorage.getItem('winedog_token');
+    const params = new URLSearchParams(more ? { q: searchQ, next: searchNext } : { q });
+    try {
+      const r = await fetch(`${window.WINEDOG_API}/api/videos/search?${params}`, {
+        headers: token ? { Authorization: 'Bearer ' + token } : {},
+      });
+      const data = await r.json().catch(() => ({}));
+      if (seq !== searchSeq) return;
+      if (!r.ok) { $('vid-results-status').textContent = data.error || "Search isn't working right now. You can still paste a link."; return; }
+      const have = new Set([...$('vid-grid').children].map((c) => c.dataset.id));
+      const items = (data.items || []).filter((it) => !have.has(it.id));
+      $('vid-grid').append(...items.map((it) => { const c = resultCard(it); c.dataset.id = it.id; return c; }));
+      write(LS.titles, titles);
+      searchNext = data.next || '';
+      $('vid-results-more').hidden = !searchNext || !items.length;
+      $('vid-results-status').textContent = $('vid-grid').children.length ? '' : 'No videos found. Try other words.';
+    } catch {
+      if (seq === searchSeq) $('vid-results-status').textContent = "Couldn't reach the server to search. Check your connection.";
+    }
+  }
+
+  $('vid-results-more').addEventListener('click', () => search(searchQ, true));
+  $('vid-results-close').addEventListener('click', () => { $('vid-results').hidden = true; $('vid-results-back').hidden = true; searchSeq++; });
+  $('vid-results-back').addEventListener('click', () => { $('vid-results').hidden = false; $('vid-results-back').hidden = true; });
 
   $('vid-form').addEventListener('submit', (e) => { e.preventDefault(); submitLink(false); });
   $('vid-queue-add').addEventListener('click', () => submitLink(true));
@@ -424,6 +545,7 @@
   $('vid-open').addEventListener('click', () => {
     if (!current) return;
     const t = Math.floor(now());
+    quietUntil = Date.now() + 1500;
     try { player?.pauseVideo?.(); } catch {}
     window.open(watchUrl({ ...current, start: t || current.start }), '_blank', 'noopener');
   });
@@ -481,6 +603,7 @@
     const p = new URLSearchParams({ autoplay: '1', start: String(t), rel: '0', playsinline: '1', enablejsapi: '1', origin: location.origin, iv_load_policy: '3' });
     if (current.list) p.set('list', current.list);
     const src = `https://www.youtube-nocookie.com/embed/${current.id || ''}?${p}`;
+    quietUntil = Date.now() + 1500;
     try { player?.pauseVideo?.(); } catch {}
 
     if (!window.documentPictureInPicture) {
@@ -534,6 +657,91 @@
 
   $('vid-popout').addEventListener('click', popOut);
 
+  // ---------------------------------------------------------------- play on site
+  // The player floats in a corner of WineDog and keeps playing while you use other tabs
+  // (games, chat, drawing...). The video never moves in the page, so it doesn't restart:
+  // only its position changes. Drag the bar to move it, drag the corner to resize it.
+
+  const SIZES = [320, 420, 560];
+  let floating = false;
+
+  function miniPrefs() { return { w: 420, x: null, y: null, ...read(LS.mini, {}) }; }
+
+  function placeMini() {
+    const st = $('vid-stage');
+    const m = miniPrefs();
+    const w = Math.max(240, Math.min(m.w, window.innerWidth - 16));
+    const h = Math.round(w * 9 / 16);
+    let x = m.x == null ? window.innerWidth - w - 20 : m.x;
+    let y = m.y == null ? window.innerHeight - h - (window.innerWidth <= 640 ? 84 : 20) : m.y; // above the phone tab bar
+    x = Math.max(4, Math.min(x, window.innerWidth - w - 4));
+    y = Math.max(4, Math.min(y, window.innerHeight - h - 4));
+    st.style.setProperty('--mini-w', w + 'px');
+    st.style.setProperty('--mini-x', x + 'px');
+    st.style.setProperty('--mini-y', y + 'px');
+  }
+
+  function setFloating(on) {
+    if (on && !current) { toast('Play a video first'); return; }
+    floating = !!on;
+    $('view-videos').classList.toggle('vid-floating', floating);
+    document.documentElement.classList.toggle('wd-vid-floating', floating);
+    $('vid-onsite').classList.toggle('on', floating);
+    $('vid-onsite').title = floating ? 'Bring the video back here' : 'Play on site (keeps the video in a corner while you use other tabs)';
+    if (floating) placeMini();
+    window.WDAmbient?.apply?.();
+  }
+
+  function stopVideo() {
+    try { player?.stopVideo?.(); } catch {}
+    hooks.closed?.();
+    setFloating(false);
+  }
+
+  function drag(handle, onMove) {
+    handle.addEventListener('pointerdown', (e) => {
+      if (!floating || e.button !== 0 || e.target.closest('button')) return;
+      e.preventDefault();
+      handle.setPointerCapture(e.pointerId);
+      const start = { x: e.clientX, y: e.clientY, r: $('vid-stage').getBoundingClientRect() };
+      $('vid-stage').classList.add('dragging');
+      const move = (ev) => onMove(ev, start);
+      const up = () => {
+        handle.removeEventListener('pointermove', move);
+        handle.removeEventListener('pointerup', up);
+        handle.removeEventListener('pointercancel', up);
+        $('vid-stage').classList.remove('dragging');
+      };
+      handle.addEventListener('pointermove', move);
+      handle.addEventListener('pointerup', up);
+      handle.addEventListener('pointercancel', up);
+    });
+  }
+
+  drag($('vid-mini-bar'), (ev, s) => {
+    write(LS.mini, { ...miniPrefs(), x: s.r.left + ev.clientX - s.x, y: s.r.top + ev.clientY - s.y });
+    placeMini();
+  });
+  // The resize handle is the top-left corner, so the bottom-right corner stays put.
+  drag($('vid-mini-resize'), (ev, s) => {
+    const w = Math.max(240, Math.min(window.innerWidth - 16, s.r.width - (ev.clientX - s.x)));
+    write(LS.mini, { ...miniPrefs(), w, x: s.r.right - w, y: s.r.bottom - w * 9 / 16 });
+    placeMini();
+  });
+  $('vid-mini-size').addEventListener('click', () => {
+    const m = miniPrefs();
+    const i = SIZES.findIndex((n) => n > m.w + 10);
+    const w = SIZES[i === -1 ? 0 : i];
+    const r = $('vid-stage').getBoundingClientRect();
+    write(LS.mini, { ...m, w, x: r.right - w, y: r.bottom - w * 9 / 16 });
+    placeMini();
+  });
+  $('vid-mini-back').addEventListener('click', () => { setFloating(false); location.hash = '#videos'; });
+  $('vid-mini-close').addEventListener('click', stopVideo);
+  $('vid-onsite').addEventListener('click', () => setFloating(!floating));
+  $('vid-dock').addEventListener('click', () => setFloating(false));
+  window.addEventListener('resize', () => { if (floating) placeMini(); });
+
   window.WDAmbient?.attach(() => player);
 
   window.WDVideos = {
@@ -545,8 +753,44 @@
       renderLists();
       if (!current) $('vid-url').focus();
     },
-    pause() { try { player?.pauseVideo?.(); } catch {} },
+    pause() { quietUntil = Date.now() + 800; try { player?.pauseVideo?.(); } catch {} },
+    // Leaving the Videos tab: keeps playing in the corner when Play on site is on (or in a
+    // watch party, so you don't fall behind), otherwise pauses.
+    hide() {
+      if (floating) return;
+      let st = -1;
+      try { st = player?.getPlayerState?.() ?? -1; } catch {}
+      if (hooks.active?.() && current && (st === 1 || st === 3)) { setFloating(true); return; }
+      window.WDVideos.pause();
+    },
+    isFloating: () => floating,
     parse,
+    // For assets/watch-party.js.
+    party: {
+      setHooks(h) { hooks = h || {}; },
+      current: () => current,
+      title: (v) => titles[keyOf(v)] || '',
+      titleFor,
+      load(v, start, playing) {
+        quietUntil = Date.now() + 2500;
+        if (v.title && !titles[v.id]) titles[v.id] = v.title;
+        return play({ id: v.id, list: null, start: Math.floor(start || 0) }).then(() => {
+          if (!playing) setTimeout(() => { quietUntil = Date.now() + 1500; try { player?.pauseVideo?.(); } catch {} }, 600);
+        });
+      },
+      // The party is playing while the Videos tab is hidden: show it in the corner.
+      showOnSite() { if (!floating && $('view-videos').hidden) setFloating(true); },
+      state() { try { return player?.getPlayerState?.() ?? -1; } catch { return -1; } },
+      time: now,
+      play() { quietUntil = Date.now() + 1500; try { player?.playVideo?.(); } catch {} },
+      pause() { quietUntil = Date.now() + 1500; try { player?.pauseVideo?.(); } catch {} },
+      seek(t) { quietUntil = Date.now() + 1500; try { player?.seekTo?.(t, true); } catch {} },
+      rate(r) { try { if (player?.getPlaybackRate?.() !== r) player?.setPlaybackRate?.(r); } catch {} },
+      getRate() { try { return player?.getPlaybackRate?.() || 1; } catch { return 1; } },
+      stage: () => $('vid-stage'),
+      toast,
+      showPane,
+    },
     // For the Videos window in VR (assets/vr-apps.js).
     vr: {
       state() {
