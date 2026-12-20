@@ -20,6 +20,12 @@
     ember:    { name: 'Ember',    bg: '#140d08', panel: '#2a1b10', accent: '#f59e42' },
     oled:     { name: 'Pure black', bg: '#000000', panel: '#121212', accent: '#ffffff' },
     light:    { name: 'Light',    bg: '#f4f4f6', panel: '#ffffff', accent: '#18181b' },
+    sakura:   { name: 'Sakura',   bg: '#170b12', panel: '#2b1623', accent: '#ff8fc7' },
+    aqua:     { name: 'Aqua',     bg: '#071413', panel: '#102725', accent: '#2ee6c8' },
+    sunset:   { name: 'Sunset',   bg: '#160a0c', panel: '#2b1519', accent: '#ff6b4a' },
+    cyber:    { name: 'Cyber',    bg: '#05090a', panel: '#0f181b', accent: '#39ff9f' },
+    slate:    { name: 'Slate',    bg: '#0c1016', panel: '#19212d', accent: '#8fb4ff' },
+    coffee:   { name: 'Coffee',   bg: '#120e0b', panel: '#241c16', accent: '#d9a066' },
   };
 
   function renderThemes() {
@@ -33,7 +39,28 @@
       b.querySelector('.nm').textContent = t.name;
       b.addEventListener('click', () => { S.set({ theme: id === 'midnight' ? null : id }); renderThemes(); });
       return b;
-    }));
+    }), customSwatch(current === 'custom'));
+  }
+
+  // "Custom": pick one color and the whole site is tinted from it.
+  function customSwatch(on) {
+    const color = S.get().themeColor || '#e05297';
+    const v = S.customVars(color);
+    const b = document.createElement('label');
+    b.className = 'theme-swatch theme-custom' + (on ? ' on' : '');
+    b.title = 'Pick any color';
+    b.innerHTML = '<span class="sw"><i></i><b></b><em>🎨</em></span><span class="nm">Custom</span><input type="color">';
+    const paint = (vars) => {
+      b.querySelector('.sw').style.background = vars['--bg'];
+      b.querySelector('.sw i').style.background = vars['--panel-2'];
+      b.querySelector('.sw b').style.background = vars['--accent'];
+    };
+    paint(v);
+    const pick = b.querySelector('input');
+    pick.value = color;
+    pick.addEventListener('input', () => { paint(S.customVars(pick.value)); S.set({ theme: 'custom', themeColor: pick.value }); });
+    pick.addEventListener('change', () => renderThemes());
+    return b;
   }
 
   function renderInstall() {

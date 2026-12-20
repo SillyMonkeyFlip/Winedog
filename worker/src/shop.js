@@ -149,7 +149,8 @@ export const SHOP_COLUMNS = [
   "ALTER TABLE accounts ADD COLUMN cosmetics TEXT NOT NULL DEFAULT ''",       // JSON { slot: itemId }
 ];
 
-// What someone has on, as sent to everyone: { color, font, glow, badge, frame, bg, fx }.
+// What someone has on, as sent to everyone: { color, font, glow, badge, frame, bg, fx, crown },
+// plus their free profile style { nameColor, cardColor, hideCrown }.
 // Unknown or removed items are left out. Badges carry their emoji so the page needs no list.
 export function lookOf(a) {
   let raw;
@@ -161,7 +162,38 @@ export function lookOf(a) {
     if (item && item.slot === slot) out[slot] = item.id;
   }
   if (out.badge) out.badgeEmoji = BY_ID.get(out.badge).emoji;
+  // Free profile style picked on the Profile tab (setProfileStyle below), kept in the same JSON.
+  if (HEX.test(raw.nameColor || '')) out.nameColor = raw.nameColor.toLowerCase();
+  if (HEX.test(raw.cardColor || '')) out.cardColor = raw.cardColor.toLowerCase();
+  if (raw.hideCrown === true) out.hideCrown = true;
   return Object.keys(out).length ? out : null;
+}
+
+const HEX = /^#[0-9a-f]{6}$/i;
+
+// Profile tab: free name color, profile card color, and (Admins only) hiding the Admin crown.
+//   POST /api/profile/style  { nameColor?, cardColor?, hideCrown? }
+//   Only the fields sent change. '' or null clears a color.
+export async function setProfileStyle(request, env, h, isAdmin) {
+  const { account } = await h.requireUser(request, env);
+  const body = await h.readJson(request);
+  const look = lookOf(account) || {};
+  delete look.badgeEmoji;
+  for (const k of ['nameColor', 'cardColor']) {
+    if (!(k in body)) continue;
+    const v = body[k] == null ? '' : String(body[k]);
+    if (v === '') delete look[k];
+    else if (HEX.test(v)) look[k] = v.toLowerCase();
+    else throw new h.HttpError(400, 'Colors look like #ff66aa.');
+  }
+  if ('hideCrown' in body) {
+    if (!isAdmin(account)) throw new h.HttpError(403, 'Only Admins have a crown to take off.');
+    if (body.hideCrown) look.hideCrown = true;
+    else delete look.hideCrown;
+  }
+  const text = Object.keys(look).length ? JSON.stringify(look) : '';
+  await env.DB.prepare('UPDATE accounts SET cosmetics = ? WHERE id = ?').bind(text, account.id).run();
+  return h.json({ ok: true, look: lookOf({ cosmetics: text }) || {} });
 }
 
 const dayOf = (sec) => new Date(sec * 1000).toISOString().slice(0, 10);

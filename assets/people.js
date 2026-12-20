@@ -33,8 +33,11 @@
   }
 
   // Round picture, or colored initials. size in px. Green dot when online.
+  // Admins wear the 👑 unless they took it off on the Profile tab (look.hideCrown).
+  const crowned = (u) => u?.role === 'Admin' && !u.look?.hideCrown;
+
   function avatar(u, size = 40, dot = false) {
-    const box = el('span', { class: 'pfp' + (u.role === 'Admin' ? ' is-admin' : '') });
+    const box = el('span', { class: 'pfp' + (crowned(u) ? ' is-admin' : '') });
     box.style.setProperty('--s', size + 'px');
     if (u.avatar) box.append(el('img', { src: u.avatar, alt: '' }));
     else {
@@ -43,7 +46,7 @@
       box.append(el('span', { textContent: initials(u.name) }));
     }
     window.WDLook?.frame(box, u); // picture frame from the shop
-    if (u.role === 'Admin') box.append(el('i', { class: 'crown', textContent: '👑', title: 'Admin' }));
+    if (crowned(u)) box.append(el('i', { class: 'crown', textContent: '👑', title: 'Admin' }));
     if (dot && u.online) {
       const pr = u.presence && u.presence !== 'offline' ? u.presence : 'online';
       box.append(el('b', { class: 'online-dot pr-' + pr, title: PRESENCE[pr] }));
@@ -66,8 +69,10 @@
   }
 
   const ROLE_CLASS = { Admin: 'admin', Special: 'special' };
-  function roleTag(role) {
-    return el('span', { class: 'tag ' + (ROLE_CLASS[role] || ''), textContent: role === 'Admin' ? '👑 Admin' : role });
+  // Pass the person too, so an Admin who took their crown off shows a plain "Admin" tag.
+  function roleTag(role, u) {
+    const crown = role === 'Admin' && !(u && u.look?.hideCrown);
+    return el('span', { class: 'tag ' + (ROLE_CLASS[role] || ''), textContent: crown ? '👑 Admin' : role });
   }
 
   // "Name [role]" on one line.
@@ -77,7 +82,7 @@
     return el('span', { class: 'name-line' },
       nm,
       window.WDLook?.badge(u),
-      roleTag(u.role),
+      roleTag(u.role, u),
       withLevel ? el('span', { class: 'lvl-chip', textContent: 'Lv ' + u.level }) : null);
   }
 
@@ -105,7 +110,7 @@
         avatar(u, 88, true),
         el('div', { class: 'pc-name' }, window.WDLook ? window.WDLook.name(u, 'pc-nm') : u.name),
         u.username && u.username !== u.name ? el('div', { class: 'pc-user muted', textContent: '@' + u.username }) : null,
-        el('div', { class: 'pc-tags' }, roleTag(u.role), el('span', { class: 'lvl-chip', textContent: 'Level ' + u.level })),
+        el('div', { class: 'pc-tags' }, roleTag(u.role, u), el('span', { class: 'lvl-chip', textContent: 'Level ' + u.level })),
         el('div', { class: 'pc-presence muted small-text' }, el('i', { class: 'st-dot st-' + (u.online ? u.presence || 'online' : 'offline') }), presenceText(u)),
         u.doing ? el('div', { class: 'pc-doing', textContent: u.doing }) : null,
       ),
@@ -205,5 +210,5 @@
     } catch (e) { toast(e.message); }
   }
 
-  window.WDPeople = { avatar, nameLine, roleTag, statusText, presenceText, openCard, showPlayers, hidePlayers, pickAvatar, editAvatar, removeAvatar, el, toast };
+  window.WDPeople = { avatar, crowned, nameLine, roleTag, statusText, presenceText, openCard, showPlayers, hidePlayers, pickAvatar, editAvatar, removeAvatar, el, toast };
 })();
