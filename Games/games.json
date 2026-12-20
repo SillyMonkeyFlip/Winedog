@@ -258,6 +258,12 @@
                       "special":  true
                   },
                   {
+                      "name":  "Chess",
+                      "path":  "Chess",
+                      "icon":  "cover.png",
+                      "iconAuto":  true
+                  },
+                  {
                       "name":  "Classic Minecraft",
                       "path":  "Classic Minecraft",
                       "icon":  "cover.jpg",
