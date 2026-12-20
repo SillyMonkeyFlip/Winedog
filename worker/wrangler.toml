@@ -63,3 +63,12 @@ binding = "BROWSER"
 # src/dog.js stops for the day at 7,000 so it never goes past the free amount. See README.
 [ai]
 binding = "AI"
+
+# Videos tab watch parties: one Durable Object per party code. See src/watch.js.
+[[durable_objects.bindings]]
+name = "WATCH"
+class_name = "WatchParty"
+
+[[migrations]]
+tag = "watch-v1"
+new_sqlite_classes = ["WatchParty"]

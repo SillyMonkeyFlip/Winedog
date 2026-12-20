@@ -432,7 +432,7 @@
     document.querySelectorAll('.view[data-extra]').forEach((v) => { v.hidden = v.id !== view; });
     if (parked) $('view-player').hidden = false; // kept alive off screen, see park()
     const tab = { 'view-home': 'home', 'view-settings': 'settings', 'view-videos': 'videos', 'view-maps': 'maps', 'view-requests': 'requests', 'view-stats': 'profile', 'view-chat': 'chat', 'view-alerts': 'alerts', 'view-draw': 'draw' }[view] || ($(view)?.hasAttribute('data-extra') ? ($(view).dataset.tab || '') : 'games');
-    if (view !== 'view-videos') window.WDVideos?.pause();
+    if (view !== 'view-videos') (window.WDVideos?.hide || window.WDVideos?.pause)?.();
     if (view !== 'view-draw') window.WDDraw?.hide?.();
     document.querySelectorAll('.rail .tab[data-tab]').forEach((t) => t.classList.toggle('active', t.dataset.tab === tab));
   }
@@ -461,7 +461,7 @@
     } else if (h === 'maps') {
       show('view-maps');
       window.WDMaps?.show();
-    } else if (h === 'videos') {
+    } else if (h === 'videos' || h.startsWith('videos/')) {
       show('view-videos');
       window.WDVideos?.show();
     } else if (h === 'requests') {

@@ -8,6 +8,8 @@ import { roomsRoute, roomsSocket } from './rooms.js';
 import { wallSocket } from './wall.js';
 import { specialGameRoute, publicGameFileRoute } from './special-games.js';
 import { mediaRoute } from './media.js';
+import { videosRoute } from './videos.js';
+import { watchRoute, watchSocket } from './watch.js';
 import { toolsRoute } from './tools.js';
 import { dogRoute, adminDogUsage, DOG_SCHEMA, DOG_COLUMNS } from './dog.js';
 import { shopRoute, adminPoints, adminGifts, lookOf, SHOP_SCHEMA, SHOP_COLUMNS } from './shop.js';
@@ -19,6 +21,7 @@ import { CALL_SCHEMA, callsRoute, callsSocket } from './calls.js';
 import { CATEGORY_SCHEMA, categoriesRoute, adminCategoriesRoute, categoriesForgetAccount } from './categories.js';
 
 export { CallRoom } from './calls.js';
+export { WatchParty } from './watch.js';
 
 const ADMIN_SESSION_HOURS = 12;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I to avoid confusion
@@ -48,6 +51,8 @@ export default {
     // Draw tab Corkboard: the shared pixel board. See wall.js.
     if (new URL(request.url).pathname === '/api/wall/ws') return wallSocket(request, env, { requireUser, profileOf });
 
+    // Videos tab watch parties. See watch.js.
+    if (new URL(request.url).pathname === '/api/watch/ws') return watchSocket(request, env, { requireUser, profileOf });
     // Voice and video calls. See calls.js.
     if (new URL(request.url).pathname === '/api/calls/ws') return callsSocket(request, env, { requireUser, profileOf, ensureSchema, nowSec });
     let res;
@@ -238,6 +243,12 @@ async function route(request, env, ctx) {
   if (m === 'POST' && path === '/api/logout') return logout(request, env);
   if (m === 'GET' && path === '/api/transcript') return transcript(request, env, url);
   if (m === 'GET' && path === '/api/storyboard') return storyboard(request, env, url);
+  if (path.startsWith('/api/videos/')) {
+    // Videos tab: YouTube search. See videos.js.
+    const res = await videosRoute(request, env, path, url, { requireUser, HttpError, json });
+    if (res) return res;
+  }
+  if (path === '/api/watch') return watchRoute(request, env, path, m, { requireUser, readJson, json, HttpError });
   if (path.startsWith('/api/music/')) {
     // Music tab: finds a song's YouTube video and the top-songs chart. See media.js.
     const res = await mediaRoute(request, env, path, url, { requireUser, HttpError, json });
