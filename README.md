@@ -127,6 +127,11 @@ The admin sign-in lasts 12 hours on a device.
 - **Draw:** the **Draw** tab is a full image editor (brushes, selections, layers, text, shapes, gradients,
   adjustments and effects). It all runs in the browser. Drawings save to the device automatically, and
   File, Save downloads a PNG/JPG/WebP or a `.wdraw` file that keeps the layers. Code is in `assets/draw/`.
+- **Image Modifier:** a tab on the Draw page for quick photo edits: Adjust (brightness, contrast, warmth and more,
+  plus Auto fix), Filters, Crop & rotate (straighten, square, 16:9…), Liquify (push, grow, shrink and twirl, for
+  silly faces), Draw (pen, marker, blur or pixelate to hide things), and Text & stickers (meme text too). Hold
+  **Hold to compare** to see the original. Save as PNG/JPG/WebP, copy it, or open it in the Drawing tab. Big photos
+  are shrunk to 1600 px on the long side so it stays smooth. Code is in `assets/draw/imagemod.js` and `imagemod.css`.
 - **Alerts:** the **Alerts** tab lists friend requests, messages, game request news and admin messages.
   Pop-ups can be turned off in Settings. Send someone a message from the dev panel (click their name →
   Message). Tick **Important** and they can't dismiss it; it stays on their home page until you remove it.

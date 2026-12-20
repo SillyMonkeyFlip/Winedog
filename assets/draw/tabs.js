@@ -1,10 +1,11 @@
-// WineDog Draw: browser-style tabs at the top of the Draw page (Drawing, Jelly Maker, Scribble Challenge,
+// WineDog Draw: browser-style tabs at the top of the Draw page (Drawing, Jelly Maker, Image Modifier, Scribble Challenge,
 // and the live ones: Shared Canvas, Corkboard). Grapevine and Sniff It Out are in the Games tab now (Games/Grapevine, Games/Sniff It Out).
 (() => {
   const W = (window.WDDraw = window.WDDraw || {});
   const ICON = {
     draw: '<path d="M19.5 3.2a1.9 1.9 0 0 1 2.7 2.7L13 15l-2.7-2.7z"/><path d="M9.5 13.5c-2.3-.2-4.2 1.2-4.5 3.6-.2 1.6-1 2.6-2.2 3.2 3.4 1.2 8.6.5 9.2-3.8z"/>',
     jelly: '<path d="M4 15.5C4 9.5 7.6 5 12 5s8 4.5 8 10.5c0 2.5-1.6 3.5-3.2 3.5-1.3 0-1.8-1-2.8-1s-1.5 1-2 1-1-1-2-1-1.5 1-2.8 1C5.6 19 4 18 4 15.5z"/><circle cx="9.5" cy="12" r=".9" fill="currentColor"/><circle cx="14.5" cy="12" r=".9" fill="currentColor"/>',
+    imagemod: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
     scribble: '<path d="M3 16c2-6 4-9 5.5-8.5S7 15 9 15.5s3.5-9 6-9-1 9.5 1.5 10 3-4 4.5-5"/>',
     together: '<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M7 14c2-4 4-5 5-3s3 1 5-2"/><circle cx="8" cy="21" r="1.2" fill="currentColor"/><circle cx="12" cy="21" r="1.2" fill="currentColor"/><circle cx="16" cy="21" r="1.2" fill="currentColor"/>',
     cork: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h3v3H7zM14 13h3v3h-3zM10 13h2v2h-2z" fill="currentColor"/>',
@@ -12,6 +13,7 @@
   const TABS = [
     { id: 'draw', title: 'Drawing', show: () => W.showEditor(), hide: () => W.hideEditor?.() },
     { id: 'jelly', title: 'Jelly Maker', show: (p) => W.Jelly?.show(p), hide: () => W.Jelly?.hide() },
+    { id: 'imagemod', title: 'Image Modifier', show: (p) => W.ImageMod?.show(p), hide: () => W.ImageMod?.hide() },
     { id: 'scribble', title: 'Scribble Challenge', show: (p) => W.Scribble?.show(p), hide: () => W.Scribble?.hide() },
     { id: 'together', title: 'Shared Canvas', show: (p) => W.Together?.show(p), hide: () => W.Together?.hide() },
     { id: 'cork', title: 'Corkboard', show: (p) => W.Cork?.show(p), hide: () => W.Cork?.hide() },
@@ -77,7 +79,7 @@
     visibleNow = false;
     current?.hide();
   };
-  // Alt+1 to Alt+5 switch tabs.
+  // Alt+1 to Alt+6 switch tabs.
   document.addEventListener('keydown', (e) => {
     const v = document.getElementById('view-draw');
     if (!v || v.hidden || !e.altKey || e.ctrlKey || e.metaKey || W.dialogOpen?.()) return;
