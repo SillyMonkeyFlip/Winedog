@@ -456,6 +456,29 @@ function collectPlaylist(node, out) {
     });
     return;
   }
+  // Newer YouTube responses (late 2025 on) list playlist videos as lockupViewModel instead.
+  const l = node.lockupViewModel;
+  if (l) {
+    if (l.contentId && (!l.contentType || l.contentType === 'LOCKUP_CONTENT_TYPE_VIDEO')) {
+      const md = l.metadata?.lockupMetadataViewModel;
+      const parts = md?.metadata?.contentMetadataViewModel?.metadataRows?.[0]?.metadataParts || [];
+      let secs = 0;
+      for (const o of l.contentImage?.thumbnailViewModel?.overlays || []) {
+        for (const b of o.thumbnailBottomOverlayViewModel?.badges || []) {
+          const t = b.thumbnailBadgeViewModel?.text;
+          if (!secs && /^\d+(:\d+)+$/.test(t || '')) secs = toSecs(t);
+        }
+      }
+      out.items.push({ id: l.contentId, title: textOf(md?.title), channel: textOf(parts[0]?.text) || '', secs });
+    }
+    return;
+  }
+  const cv = node.continuationItemViewModel;
+  if (cv) {
+    const tok = cv.continuationCommand?.innertubeCommand?.continuationCommand?.token || cv.continuationCommand?.continuationCommand?.token;
+    if (tok) out.next = tok;
+    return;
+  }
   if (node.playlistMetadataRenderer?.title && !out.title) out.title = node.playlistMetadataRenderer.title;
   if (node.playlistHeaderRenderer?.title && !out.title) out.title = textOf(node.playlistHeaderRenderer.title);
   if (node.pageHeaderViewModel?.title?.dynamicTextViewModel?.text?.content && !out.title) out.title = node.pageHeaderViewModel.title.dynamicTextViewModel.text.content;
