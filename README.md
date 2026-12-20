@@ -218,14 +218,17 @@ Group chat members are told that admins can read group chats. Chats between two 
 
 The tables are created by the Worker on its own (code in `worker/src/groups.js`).
 
-## Draw: live rooms
+## Live rooms: Shared Canvas, Grapevine, Sniff It Out
 
-The Draw tab has three multiplayer tabs. Someone presses **Make a room** and sends the 5-letter code to friends, who type it in to join.
+Someone presses **Make a room** and sends the 5-letter code to friends, who type it in to join.
 
-- **Shared Canvas:** everyone draws on one board at the same time and sees each other's cursors. You can undo your own lines; the host (👑) can clear the board.
-- **Grapevine:** everyone writes something, the next person draws it, the next describes that drawing, and so on. Then the host reveals each vine one step at a time.
-- **Sniff It Out:** take turns drawing a secret word while everyone else guesses in the chat. Faster guesses score more, and letter hints appear as time runs low.
+- **Shared Canvas** (Draw tab): everyone draws on one board at the same time and sees each other's cursors. You can undo your own lines; the host (👑) can clear the board.
+- **Grapevine** (Games tab, `Games/Grapevine`): everyone writes something, the next person draws it, the next describes that drawing, and so on. Then the host reveals each vine one step at a time. The host picks a mode in the lobby:
+  Classic, Speed (30 second drawings), Invisible Ink (your lines vanish while you draw), Animation (each person draws the next frame; the reveal plays the flipbook and can save a GIF),
+  Memory (peek at a drawing for 6 seconds, then redraw it), Add-On (add to the drawing you get) and Story (no drawing, write the next line).
+- **Sniff It Out** (Games tab, `Games/Sniff It Out`): take turns drawing a secret word while everyone else guesses in the chat. Faster guesses score more, and letter hints appear as time runs low.
 
+The two Games tab pages share `assets/draw/live.js` with the Draw tab, plus `assets/draw/party.js` and `assets/draw/party.css`.
 Rooms run in the Cloudflare Worker (`worker/src/rooms.js`, a Durable Object per room code) and only live in memory, so a room disappears a minute or two after everyone leaves.
 
 - **Corkboard** (also on the Draw tab, no code needed): one big 200 by 200 pixel board shared by everyone on WineDog.

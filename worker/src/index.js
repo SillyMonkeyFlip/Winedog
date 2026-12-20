@@ -43,7 +43,7 @@ export default {
     if (new URL(request.url).pathname.startsWith('/api/squillion/')) return squillionApi(request, cors);
     // Minellion (Games tab): a friend's game whose prompts and answers live on minellion.io. See minellionApi.
     if (new URL(request.url).pathname.startsWith('/api/minellion/')) return minellionApi(request, cors);
-    // Draw tab live rooms (Shared Canvas, Grapevine, Sniff It Out). See rooms.js.
+    // Live rooms: Shared Canvas (Draw tab), Grapevine and Sniff It Out (Games tab). See rooms.js.
     if (new URL(request.url).pathname === '/api/rooms/ws') return roomsSocket(request, env, { requireUser, profileOf });
     // Draw tab Corkboard: the shared pixel board. See wall.js.
     if (new URL(request.url).pathname === '/api/wall/ws') return wallSocket(request, env, { requireUser, profileOf });
@@ -311,7 +311,7 @@ async function route(request, env, ctx) {
     return shopRoute(request, env, path, m, { requireUser, readJson, json, HttpError, nowSec });
   }
 
-  // Draw tab live rooms (Shared Canvas, Grapevine, Sniff It Out)
+  // Live rooms: Shared Canvas (Draw tab), Grapevine and Sniff It Out (Games tab)
   if (path === '/api/rooms' || path.startsWith('/api/rooms/')) {
     return roomsRoute(request, env, path, m, { requireUser, readJson, json, HttpError });
   }
