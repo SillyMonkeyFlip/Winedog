@@ -8,6 +8,7 @@ import { roomsRoute, roomsSocket } from './rooms.js';
 import { wallSocket } from './wall.js';
 import { specialGameRoute, publicGameFileRoute } from './special-games.js';
 import { mediaRoute } from './media.js';
+import { bbmpSocket, bbmpLobbies } from './bbmp.js';
 import { videosRoute } from './videos.js';
 import { watchRoute, watchSocket } from './watch.js';
 import { partySocket } from './musicparty.js';
@@ -17,6 +18,7 @@ import { shopRoute, adminPoints, adminGifts, lookOf, setProfileStyle, SHOP_SCHEM
 
 export { Room } from './rooms.js';
 export { Wall } from './wall.js';
+export { BBRelay } from './bbmp.js';
 export { MusicParty } from './musicparty.js';
 import { SOCIAL_SCHEMA, SOCIAL_COLUMNS, setDoing, doingOf, storeImage, serveImage, dmMessageRoute, adminSocialRoute, maybeExpireChats, chatCutoff, dropImageSql } from './social.js';
 import { CALL_SCHEMA, callsRoute, callsSocket } from './calls.js';
@@ -48,6 +50,9 @@ export default {
     if (new URL(request.url).pathname.startsWith('/api/squillion/')) return squillionApi(request, cors);
     // Minellion (Games tab): a friend's game whose prompts and answers live on minellion.io. See minellionApi.
     if (new URL(request.url).pathname.startsWith('/api/minellion/')) return minellionApi(request, cors);
+    // Baldi's Basics Plus multiplayer relay, for networks that block direct connections. See bbmp.js.
+    if (new URL(request.url).pathname === '/api/bbmp/ws') return bbmpSocket(request, env);
+    if (new URL(request.url).pathname === '/api/bbmp/lobbies') return bbmpLobbies(request, env, cors);
     // Live rooms: Shared Canvas (Draw tab), Grapevine and Sniff It Out (Games tab). See rooms.js.
     if (new URL(request.url).pathname === '/api/rooms/ws') return roomsSocket(request, env, { requireUser, profileOf });
     // Music tab listening parties (listen together). See musicparty.js.

@@ -50,6 +50,16 @@ class_name = "CallRoom"
 tag = "calls-v1"
 new_sqlite_classes = ["CallRoom"]
 
+# Baldi's Basics Plus multiplayer: relays game messages when a network blocks direct connections,
+# plus the public lobby list. One Durable Object per room code, see src/bbmp.js.
+[[durable_objects.bindings]]
+name = "BBRELAY"
+class_name = "BBRelay"
+
+[[migrations]]
+tag = "bbrelay-v1"
+new_sqlite_classes = ["BBRelay"]
+
 # Music tab listening parties (listen together): one Durable Object per party code. See src/musicparty.js.
 [[durable_objects.bindings]]
 name = "MUSIC_PARTY"
