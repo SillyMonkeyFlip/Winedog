@@ -10,12 +10,14 @@ import { specialGameRoute, publicGameFileRoute } from './special-games.js';
 import { mediaRoute } from './media.js';
 import { videosRoute } from './videos.js';
 import { watchRoute, watchSocket } from './watch.js';
+import { partySocket } from './musicparty.js';
 import { toolsRoute } from './tools.js';
 import { dogRoute, adminDogUsage, DOG_SCHEMA, DOG_COLUMNS } from './dog.js';
 import { shopRoute, adminPoints, adminGifts, lookOf, SHOP_SCHEMA, SHOP_COLUMNS } from './shop.js';
 
 export { Room } from './rooms.js';
 export { Wall } from './wall.js';
+export { MusicParty } from './musicparty.js';
 import { SOCIAL_SCHEMA, SOCIAL_COLUMNS, setDoing, doingOf, storeImage, serveImage, dmMessageRoute, adminSocialRoute, maybeExpireChats, chatCutoff, dropImageSql } from './social.js';
 import { CALL_SCHEMA, callsRoute, callsSocket } from './calls.js';
 import { CATEGORY_SCHEMA, categoriesRoute, adminCategoriesRoute, categoriesForgetAccount } from './categories.js';
@@ -48,6 +50,8 @@ export default {
     if (new URL(request.url).pathname.startsWith('/api/minellion/')) return minellionApi(request, cors);
     // Live rooms: Shared Canvas (Draw tab), Grapevine and Sniff It Out (Games tab). See rooms.js.
     if (new URL(request.url).pathname === '/api/rooms/ws') return roomsSocket(request, env, { requireUser, profileOf });
+    // Music tab listening parties (listen together). See musicparty.js.
+    if (new URL(request.url).pathname === '/api/music/party/ws') return partySocket(request, env, { requireUser, profileOf });
     // Draw tab Corkboard: the shared pixel board. See wall.js.
     if (new URL(request.url).pathname === '/api/wall/ws') return wallSocket(request, env, { requireUser, profileOf });
 
