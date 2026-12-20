@@ -572,6 +572,12 @@
                       "iconAuto":  false
                   },
                   {
+                      "name":  "Grapevine",
+                      "path":  "Grapevine",
+                      "icon":  "cover.svg",
+                      "iconAuto":  true
+                  },
+                  {
                       "name":  "Half Life",
                       "path":  "Half Life",
                       "icon":  "2133.png",
@@ -928,6 +934,12 @@
                       "name":  "Snake",
                       "path":  "Snake",
                       "icon":  "cover.png",
+                      "iconAuto":  true
+                  },
+                  {
+                      "name":  "Sniff It Out",
+                      "path":  "Sniff It Out",
+                      "icon":  "cover.svg",
                       "iconAuto":  true
                   },
                   {
