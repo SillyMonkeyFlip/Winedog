@@ -50,6 +50,15 @@ class_name = "CallRoom"
 tag = "calls-v1"
 new_sqlite_classes = ["CallRoom"]
 
+# Music tab listening parties (listen together): one Durable Object per party code. See src/musicparty.js.
+[[durable_objects.bindings]]
+name = "MUSIC_PARTY"
+class_name = "MusicParty"
+
+[[migrations]]
+tag = "musicparty-v1"
+new_sqlite_classes = ["MusicParty"]
+
 # Special-only game files (Changed). Sent only to Special and Admin accounts, see src/special-games.js.
 [[kv_namespaces]]
 binding = "GAMEFILES"

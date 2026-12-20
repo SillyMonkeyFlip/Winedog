@@ -247,6 +247,16 @@ These tabs are in `assets/weather.js`, `assets/radio.js` and `assets/music.js` (
 - **Weather:** forecasts from Open-Meteo, rain radar from RainViewer (its free tiles stop at zoom 7, so close-up radar looks blocky), map tiles from CARTO/OpenStreetMap. The map library (Leaflet) loads from cdn.jsdelivr.net, which `sw.js` already sends through the Worker on school wifi.
 - **Radio:** stations from the Radio Browser directory. Only https streams are listed, because browsers block http audio on an https site.
 - **Music:** song search and 30-second previews from Apple's iTunes Search API. Full songs play through YouTube's own embedded player; the Worker's `/api/music/yt` (in `worker/src/media.js`) finds the song's video. Some music videos don't allow embedding, so the tab tries the next match and then falls back to the preview.
+  - **Looks:** WineDog, Spotify or YouTube Music style (buttons at the top of the tab, saved per device). They only change the look.
+  - **Transitions:** the gear button sets a crossfade (0 to 12 seconds), so songs blend into each other. In a playlist, the arrows button
+    next to a song makes a custom transition into the next song: crossfade, fade out then in, or a cut, at chosen times. Saved with the playlist.
+  - **Import:** Playlists → Import from a link. Works with public or unlisted YouTube / YouTube Music playlists and public Spotify
+    playlists or albums (`/api/music/import`). Imported YouTube songs play that exact video; Spotify songs are matched on YouTube.
+  - **Shared playlists:** open a playlist → Share makes a code (and a link). Friends join it from Playlists → Join a shared playlist and can
+    add, remove and reorder songs. Only the owner can rename, delete or stop sharing.
+  - **Listen together (Party):** Listen together → Start a party, then send the code or link. Everyone hears the same song at the same
+    spot, shares one queue, chats and sends reactions. The host picks whether only they or everyone can play, pause and skip.
+    It runs on the `MUSIC_PARTY` Durable Object (`worker/src/musicparty.js`), which Cloudflare sets up from `wrangler.toml` on the next deploy.
 
 ## Tools tab
 
