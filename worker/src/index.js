@@ -10,7 +10,7 @@ import { specialGameRoute, publicGameFileRoute } from './special-games.js';
 import { mediaRoute } from './media.js';
 import { toolsRoute } from './tools.js';
 import { dogRoute, adminDogUsage, DOG_SCHEMA, DOG_COLUMNS } from './dog.js';
-import { shopRoute, adminPoints, adminGifts, lookOf, SHOP_SCHEMA, SHOP_COLUMNS } from './shop.js';
+import { shopRoute, adminPoints, adminGifts, lookOf, setProfileStyle, SHOP_SCHEMA, SHOP_COLUMNS } from './shop.js';
 
 export { Room } from './rooms.js';
 export { Wall } from './wall.js';
@@ -263,6 +263,7 @@ async function route(request, env, ctx) {
     if (m === 'POST' && path === '/api/profile/status') return setStatus(request, env);
     if (m === 'POST' && path === '/api/profile/name') return setDisplayName(request, env);
     if (m === 'POST' && path === '/api/profile/doing') return setDoing(request, env, socialHelpers);
+    if (m === 'POST' && path === '/api/profile/style') return setProfileStyle(request, env, { requireUser, readJson, json, HttpError }, (a) => roleOf(a) === 'Admin');
     if (m === 'GET' && path === '/api/players') return players(request, env);
     if (m === 'GET' && path === '/api/pulse') return pulse(request, env, url);
     if (m === 'GET' && path === '/api/notifications') return listNotifications(request, env);

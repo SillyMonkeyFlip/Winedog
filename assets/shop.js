@@ -3,7 +3,8 @@
 //   window.WDLook   used by people.js, chat.js, calls.js and stats.js to draw names, frames and
 //                   profile backgrounds the same way everywhere. A person object carries `look`
 //                   (from the Worker's publicCard / profileOf): { color, font, glow, badge,
-//                   badgeEmoji, frame, bg, fx }. Each id has a class lk-<id> in assets/shop.css.
+//                   badgeEmoji, frame, bg, fx, crown } plus the free Profile-tab style { nameColor,
+//                   cardColor, hideCrown }. Each item id has a class lk-<id> in assets/shop.css.
 //   window.WDShop   start() / stop() from home.js when someone signs in or out.
 //
 // Prices and the rules for earning live in worker/src/shop.js; the page only asks.
@@ -29,6 +30,7 @@
 
   const ID_OK = /^[a-z]{1,3}-[a-z0-9-]{1,20}$/;
   const ok = (id) => typeof id === 'string' && ID_OK.test(id);
+  const HEX = /^#[0-9a-f]{6}$/i;
 
   // Name text: color, font and glow go on the element that holds the name.
   function styleName(node, u) {
@@ -38,6 +40,8 @@
     node.classList.add('lk-name');
     for (const slot of ['color', 'font', 'glow']) if (ok(l[slot])) node.classList.add('lk-' + l[slot]);
     if (ok(l.color) && l.color.startsWith('g-')) node.classList.add('lk-grad');
+    // Free name color from the Profile tab. A Shop color, while worn, shows instead.
+    else if (!ok(l.color) && HEX.test(l.nameColor || '')) node.style.color = l.nameColor;
     return node;
   }
   function badge(u) {
@@ -76,9 +80,17 @@
     [...box.classList].filter((c) => c === 'lk-card' || c === 'has-bg' || c === 'has-fx').forEach((c) => box.classList.remove(c));
     const bg = ok(look?.bg) ? look.bg : null;
     const fx = ok(look?.fx) ? look.fx : null;
-    if (!bg && !fx) return box;
+    // Free card color from the Profile tab. A Shop background, while worn, shows instead.
+    const tint = !bg && HEX.test(look?.cardColor || '') ? look.cardColor : null;
+    if (!bg && !fx && !tint) return box;
     box.classList.add('lk-card');
     if (bg) { box.classList.add('has-bg'); box.prepend(el('div', { class: 'lk-bg lk-' + bg })); }
+    else if (tint) {
+      const b = el('div', { class: 'lk-bg lk-tint' });
+      b.style.setProperty('--tint', tint);
+      box.classList.add('has-bg');
+      box.prepend(b);
+    }
     if (fx) {
       box.classList.add('has-fx');
       const layer = el('div', { class: 'lk-fx lk-' + fx });
