@@ -648,6 +648,12 @@
                       "special":  true
                   },
                   {
+                      "name":  "Krillion",
+                      "path":  "Krillion",
+                      "icon":  "cover.svg",
+                      "iconAuto":  false
+                  },
+                  {
                       "name":  "Lethal Company",
                       "path":  "Lethal Company",
                       "icon":  "cover.png",
