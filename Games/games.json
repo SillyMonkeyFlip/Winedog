@@ -648,6 +648,12 @@
                       "special":  true
                   },
                   {
+                      "name":  "Krillion",
+                      "path":  "Krillion",
+                      "icon":  "cover.svg",
+                      "iconAuto":  false
+                  },
+                  {
                       "name":  "Lethal Company",
                       "path":  "Lethal Company",
                       "icon":  "cover.png",
@@ -966,12 +972,6 @@
                       "path":  "Space Waves",
                       "icon":  "icon.png",
                       "iconAuto":  true
-                  },
-                  {
-                      "name":  "Squillion",
-                      "path":  "Squillion",
-                      "icon":  "cover.png",
-                      "iconAuto":  false
                   },
                   {
                       "name":  "Stickman Hook",

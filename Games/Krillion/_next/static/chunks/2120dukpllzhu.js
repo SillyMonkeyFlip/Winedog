@@ -1,0 +1,1 @@
+(globalThis.TURBOPACK||(globalThis.TURBOPACK=[])).push(["object"==typeof document?document.currentScript:void 0,892787,t=>{"use strict";var c=t.i(843476),e=t.i(36513),i=t.i(355067);t.s(["default",0,function(){return(0,c.jsx)(e.default,{pack:(0,i.clientPack)("lexicon")})}])}]);
