@@ -46,6 +46,8 @@ export default {
       return new Response(null, { status: 204, headers: cors });
     }
     if (new URL(request.url).pathname.startsWith('/p/')) return gameFile(request, cors);
+    // Krillion (Games tab): a friend's game whose prompts and answers live on krillion.io. See krillionApi.
+    if (new URL(request.url).pathname.startsWith('/api/krillion/')) return krillionApi(request, cors);
     // Minellion (Games tab): a friend's game whose prompts and answers live on minellion.io. See minellionApi.
     if (new URL(request.url).pathname.startsWith('/api/minellion/')) return minellionApi(request, cors);
     // Baldi's Basics Plus multiplayer relay, for networks that block direct connections. See bbmp.js.
@@ -127,6 +129,43 @@ async function gameFile(request, cors) {
   out.set('Cache-Control', upstream.ok ? 'public, max-age=604800' : 'no-store');
   for (const [k, v] of Object.entries(cors)) out.set(k, v);
   out.set('Access-Control-Expose-Headers', 'Content-Range, Content-Type');
+  return new Response(upstream.body, { status: upstream.status, headers: out });
+}
+
+// ---------------------------------------------------------------- krillion
+// Krillion (Games/Krillion) is kp's daily rare-answer game, copied into WineDog with permission.
+// Its prompts and answers live on krillion.io, which doesn't allow calls from other sites, so the
+// game's page sends /api/... here as /api/krillion/... and this passes it on. Only the game's own
+// calls are let through: accounts, purchases and Puffer Party stay on krillion.io.
+
+const KRILLION_ALLOWED = new RegExp(
+  '^(today(/complete)?|submit|shuffle|answer-popularity|announcements/(current|vote)|feedback|suggest' +
+  '|(archive|unlimited|packs/(movies|sports|geography|lexicon))/[0-9]{1,5}(/(submit|reveal|complete))?)$'
+);
+
+async function krillionApi(request, cors) {
+  const url = new URL(request.url);
+  // Only for WineDog's own pages, so it isn't an open relay.
+  if (!cors['Access-Control-Allow-Origin']) return new Response('Forbidden', { status: 403 });
+  if (request.method !== 'GET' && request.method !== 'POST') return new Response('Method not allowed', { status: 405, headers: cors });
+  const jsonHeaders = { ...cors, 'Content-Type': 'application/json' };
+  const rest = url.pathname.slice('/api/krillion/'.length);
+  if (!KRILLION_ALLOWED.test(rest)) {
+    return new Response(JSON.stringify({ error: 'Only available on krillion.io' }), { status: 404, headers: jsonHeaders });
+  }
+
+  let upstream;
+  try {
+    upstream = await fetch(`https://krillion.io/api/${rest}${url.search}`, {
+      method: request.method,
+      headers: { 'Content-Type': request.headers.get('Content-Type') || 'application/json', 'User-Agent': 'WineDog-Krillion-Relay' },
+      body: request.method === 'POST' ? await request.text() : undefined,
+    });
+  } catch {
+    return new Response(JSON.stringify({ error: 'Could not reach Krillion' }), { status: 502, headers: jsonHeaders });
+  }
+  const out = new Headers({ 'Content-Type': upstream.headers.get('Content-Type') || 'application/json', 'Cache-Control': 'no-store' });
+  for (const [k, v] of Object.entries(cors)) out.set(k, v);
   return new Response(upstream.body, { status: upstream.status, headers: out });
 }
 
@@ -1629,7 +1668,7 @@ function corsHeaders(request, env) {
   const allowed = (env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
   const h = {
     'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Authorization, Content-Type, Range, X-Minellion, X-Minellion-Lang',
+    'Access-Control-Allow-Headers': 'Authorization, Content-Type, Range, X-Minellion, X-Minellion-Lang, X-Krillion-Unlock',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',
   };
