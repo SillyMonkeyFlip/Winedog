@@ -46,8 +46,6 @@ export default {
       return new Response(null, { status: 204, headers: cors });
     }
     if (new URL(request.url).pathname.startsWith('/p/')) return gameFile(request, cors);
-    // Squillion (Games tab): a friend's game whose answers are checked by squillion.ink. See squillionApi.
-    if (new URL(request.url).pathname.startsWith('/api/squillion/')) return squillionApi(request, cors);
     // Minellion (Games tab): a friend's game whose prompts and answers live on minellion.io. See minellionApi.
     if (new URL(request.url).pathname.startsWith('/api/minellion/')) return minellionApi(request, cors);
     // Baldi's Basics Plus multiplayer relay, for networks that block direct connections. See bbmp.js.
@@ -129,35 +127,6 @@ async function gameFile(request, cors) {
   out.set('Cache-Control', upstream.ok ? 'public, max-age=604800' : 'no-store');
   for (const [k, v] of Object.entries(cors)) out.set(k, v);
   out.set('Access-Control-Expose-Headers', 'Content-Range, Content-Type');
-  return new Response(upstream.body, { status: upstream.status, headers: out });
-}
-
-// ---------------------------------------------------------------- squillion
-// Squillion (Games/Squillion) is Vaya's daily game, copied into WineDog with permission. Its
-// prompts and answer lists live on squillion.ink, which doesn't allow calls from other sites,
-// so the game's page sends /api/games/... here as /api/squillion/games/... and this passes it on.
-
-async function squillionApi(request, cors) {
-  const url = new URL(request.url);
-  // Only for WineDog's own pages, so it isn't an open relay.
-  if (!cors['Access-Control-Allow-Origin']) return new Response('Forbidden', { status: 403 });
-  if (request.method !== 'GET' && request.method !== 'POST') return new Response('Method not allowed', { status: 405, headers: cors });
-  const rest = url.pathname.slice('/api/squillion/'.length);
-  if (!/^games(\/[A-Za-z0-9_-]+(\/[a-z]+)?)?$/.test(rest)) return new Response('Not found', { status: 404, headers: cors });
-
-  const headers = { 'Content-Type': request.headers.get('Content-Type') || 'application/json' };
-  let upstream;
-  try {
-    upstream = await fetch(`https://squillion.ink/api/${rest}${url.search}`, {
-      method: request.method,
-      headers,
-      body: request.method === 'POST' ? await request.text() : undefined,
-    });
-  } catch {
-    return new Response(JSON.stringify({ error: 'Could not reach Squillion' }), { status: 502, headers: { ...cors, 'Content-Type': 'application/json' } });
-  }
-  const out = new Headers({ 'Content-Type': upstream.headers.get('Content-Type') || 'application/json', 'Cache-Control': 'no-store' });
-  for (const [k, v] of Object.entries(cors)) out.set(k, v);
   return new Response(upstream.body, { status: upstream.status, headers: out });
 }
 
