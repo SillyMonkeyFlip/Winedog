@@ -1,0 +1,123 @@
+/* WineDog party games (Games tab: Grapevine, Sniff It Out). Shared layout for the pieces made by
+   assets/draw/live.js. Each game page sets the colors with these variables:
+     --bg        page background          --ink      outlines and main text
+     --card      panels                   --card2    inner boxes on a panel
+     --accent    main buttons             --accent-ink  text on main buttons
+     --muted     quiet text               --line     thin borders
+     --head      display font for logos and big titles */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font-family: "Nunito", ui-rounded, "Segoe UI Rounded", "Segoe UI", system-ui, sans-serif; color: var(--ink); background: var(--bg); overflow: hidden; -webkit-font-smoothing: antialiased; }
+[hidden] { display: none !important; }
+@font-face { font-family: "WD Bungee"; src: url("/assets/fonts/bungee.woff2") format("woff2"); font-display: swap; }
+h1, h2, h3 { margin: 0; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: .5; }
+input[type=text] { background: #fff; color: #1b1b1b; border: 2px solid var(--line); border-radius: 12px; padding: 10px 12px; outline: none; }
+input[type=text]:focus { border-color: var(--accent); }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.dw-i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Buttons: chunky with a hard shadow */
+button.primary, .pt-btn, button.lv-big { font-weight: 800; background: var(--accent); color: var(--accent-ink); border: 3px solid var(--ink); border-radius: 14px; padding: 10px 18px; box-shadow: 0 4px 0 var(--ink); transition: transform .06s, box-shadow .06s, filter .1s; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+button.primary:hover:not(:disabled), .pt-btn:hover, button.lv-big:hover:not(:disabled) { filter: brightness(1.07); }
+button.primary:active:not(:disabled), .pt-btn:active, button.lv-big:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+button.lv-big:not(.primary), .pt-btn.ghost { background: #fff; color: #1b1b1b; }
+button.lv-big { font-size: 17px; padding: 12px 18px; }
+button.small { font-weight: 700; font-size: 13px; background: #fff; color: #1b1b1b; border: 2px solid var(--ink); border-radius: 10px; padding: 6px 12px; box-shadow: 0 2px 0 var(--ink); }
+button.small:active:not(:disabled) { transform: translateY(2px); box-shadow: none; }
+button.small.primary { background: var(--accent); color: var(--accent-ink); }
+
+.seg { display: flex; gap: 6px; flex-wrap: wrap; }
+.seg button { flex: 1; min-width: 56px; font-weight: 800; font-size: 14px; padding: 8px 10px; border-radius: 10px; background: var(--card2); color: var(--ink); border: 2px solid transparent; }
+.seg button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--ink); }
+.seg button:disabled { opacity: 1; cursor: default; }
+.seg button:disabled:not(.on) { opacity: .55; }
+
+/* Cards */
+.pt-card, .lv-gate-card, .lv-card { background: var(--card); color: var(--ink); border: 3px solid var(--ink); border-radius: 22px; box-shadow: 0 8px 0 rgba(0,0,0,.28); }
+.pt-center { height: 100%; display: grid; place-items: center; padding: 20px; overflow-y: auto; }
+.pt-signin { padding: 28px; text-align: center; display: flex; flex-direction: column; gap: 14px; width: min(380px, 100%); }
+
+/* Make-or-join screen */
+.lv-gate { height: 100%; overflow-y: auto; display: grid; place-items: center; padding: 24px 14px; }
+.lv-gate-card { width: min(440px, 100%); padding: 24px 26px 22px; display: flex; flex-direction: column; gap: 12px; text-align: center; }
+.lv-gate-card h2 { font-family: var(--head); font-size: 34px; font-weight: 400; line-height: 1; }
+.lv-gate-card > p { margin: 0; font-size: 15px; line-height: 1.45; }
+.lv-gate-art { width: 150px; height: 112px; margin: 0 auto; color: var(--ink); }
+.lv-gate-art svg { width: 100%; height: 100%; }
+.lv-steps { margin: 0; padding: 12px 14px 12px 34px; background: var(--card2); border-radius: 14px; font-size: 14px; line-height: 1.75; text-align: left; font-weight: 600; }
+.lv-or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12.5px; font-weight: 700; }
+.lv-or::before, .lv-or::after { content: ""; flex: 1; height: 2px; border-radius: 2px; background: var(--line); }
+.lv-join { display: flex; gap: 8px; }
+.lv-join .lv-code-in { flex: 1; min-width: 0; text-align: center; font: 800 24px ui-monospace, monospace; letter-spacing: .3em; text-transform: uppercase; padding: 8px; border: 3px solid var(--ink); }
+.lv-join button { width: 96px; }
+.lv-err { color: #e11d48; font-weight: 700; font-size: 13.5px; margin: 0; }
+.lv-wait { color: var(--muted); font-size: 14px; font-weight: 700; padding: 10px; background: var(--card2); border-radius: 12px; margin: 0; text-align: center; }
+
+/* Room header */
+.lv-top { display: flex; align-items: center; gap: 12px; padding: 10px 14px; flex-wrap: wrap; }
+.lv-top > h2 { font-family: var(--head); font-weight: 400; font-size: 24px; line-height: 1; }
+.lv-grow { flex: 1; }
+.lv-chip { display: inline-flex; align-items: center; gap: 8px; padding: 5px 11px; border-radius: 12px; background: #fff; color: #1b1b1b; border: 2px solid var(--ink); box-shadow: 0 2px 0 var(--ink); }
+.lv-chip small { color: #666; font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; }
+.lv-chip b { font: 800 17px ui-monospace, monospace; letter-spacing: .18em; }
+.lv-chip .dw-i { width: 15px; height: 15px; }
+.lv-status { font-size: 13px; font-weight: 800; color: #fbbf24; }
+.lv-people { display: flex; align-items: center; }
+.lv-people .lv-av { margin-left: -7px; box-shadow: 0 0 0 2px var(--ink); }
+.lv-people .lv-av:first-child { margin-left: 0; }
+.lv-av { flex: none; display: inline-grid; place-items: center; border-radius: 50%; background: var(--c, #888); color: #fff; font-weight: 800; font-size: 12px; overflow: hidden; position: relative; }
+.lv-av img { width: 100%; height: 100%; object-fit: cover; }
+.lv-av.host::after { content: "👑"; position: absolute; top: -10px; right: -5px; font-size: 12px; }
+.lv-av.host { overflow: visible; }
+.lv-av.host img { border-radius: 50%; }
+.lv-clock { background: #fff; color: #1b1b1b; border: 3px solid var(--ink); font: 800 17px ui-monospace, monospace; padding: 3px 12px; border-radius: 999px; min-width: 52px; text-align: center; }
+.lv-clock.low { background: #ef4444; color: #fff; animation: ptPulse 1s infinite; }
+@keyframes ptPulse { 50% { transform: scale(1.08); } }
+
+/* Board */
+.lv-stage { position: relative; container-type: size; display: grid; place-items: center; min-height: 0; }
+.lv-paper { position: relative; width: min(100cqw, calc(100cqh * 10 / 7)); max-width: 100%; }
+.lv-canvas { display: block; width: 100%; height: 100%; background: #fff; touch-action: none; cursor: none; }
+.lv-cur { position: absolute; pointer-events: none; transform: translate(-3px, -3px); display: flex; gap: 2px; z-index: 2; }
+
+/* Toolbar (pen, eraser, undo, clear, sizes, colors) */
+.sc-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 10px; transition: opacity .15s; }
+.sc-bar.off { opacity: .4; pointer-events: none; }
+.sc-tools, .sc-sizes { display: flex; align-items: center; gap: 4px; }
+.sc-tool { width: 40px; height: 40px; padding: 0; display: grid; place-items: center; background: #fff; color: #1b1b1b; border: 2px solid var(--ink); border-radius: 10px; }
+.sc-tool.on { background: var(--accent); color: var(--accent-ink); }
+.sc-sep { width: 4px; }
+.sc-sizes button { width: 36px; height: 36px; padding: 0; display: grid; place-items: center; background: #fff; border: 2px solid var(--ink); border-radius: 10px; }
+.sc-sizes button i { display: block; border-radius: 50%; background: #1b1b1b; }
+.sc-sizes button.on { background: var(--accent); }
+.sc-sizes button.on i { background: var(--accent-ink); }
+.sc-colors { display: grid; grid-template-columns: repeat(9, 24px); gap: 3px; }
+.sc-colors button { width: 24px; height: 24px; padding: 0; border-radius: 6px; border: 2px solid var(--ink); }
+.sc-colors button.on { transform: scale(1.18); box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--ink); position: relative; z-index: 1; }
+.sc-custom { width: 24px; height: 24px; border-radius: 6px; overflow: hidden; background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red); border: 2px solid var(--ink); position: relative; cursor: pointer; }
+.sc-custom input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; padding: 0; }
+
+/* Chat */
+.lv-chat { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.lv-chat-list { flex: 1; min-height: 80px; overflow-y: auto; display: flex; flex-direction: column; font-size: 14px; line-height: 1.35; }
+.lv-msg { overflow-wrap: anywhere; padding: 5px 10px; }
+.lv-sys { color: #2563eb; font-weight: 700; font-size: 13px; }
+.lv-good { color: #15803d; background: #dcfce7; font-weight: 800; }
+.lv-close { color: #a16207; background: #fef9c3; font-weight: 700; }
+.lv-good-chat { color: #15803d; }
+.lv-chat-form { display: flex; gap: 6px; padding: 8px; }
+.lv-chat-form input { flex: 1; min-width: 0; }
+
+/* Toast + yes/no box */
+.pt-toast { position: fixed; left: 50%; bottom: 22px; transform: translate(-50%, 30px); opacity: 0; pointer-events: none; background: #1b1b1b; color: #fff; font-weight: 700; font-size: 14px; padding: 10px 18px; border-radius: 999px; transition: .2s; z-index: 50; max-width: 90vw; text-align: center; }
+.pt-toast.on { opacity: 1; transform: translate(-50%, 0); }
+.pt-modal { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: rgba(0,0,0,.45); padding: 16px; }
+.pt-modal-card { background: #fff; color: #1b1b1b; border: 3px solid #1b1b1b; border-radius: 18px; padding: 20px 22px; width: min(360px, 100%); box-shadow: 0 8px 0 rgba(0,0,0,.3); }
+.pt-modal-card h3 { font-size: 19px; margin-bottom: 6px; }
+.pt-modal-card p { margin: 0 0 16px; color: #555; line-height: 1.4; }
+.pt-modal-row { display: flex; justify-content: flex-end; gap: 8px; }
+.pt-modal .pt-btn { --ink: #1b1b1b; }

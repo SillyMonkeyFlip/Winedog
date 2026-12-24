@@ -258,6 +258,12 @@
                       "special":  true
                   },
                   {
+                      "name":  "Chess",
+                      "path":  "Chess",
+                      "icon":  "cover.png",
+                      "iconAuto":  true
+                  },
+                  {
                       "name":  "Classic Minecraft",
                       "path":  "Classic Minecraft",
                       "icon":  "cover.jpg",
@@ -572,6 +578,12 @@
                       "iconAuto":  false
                   },
                   {
+                      "name":  "Grapevine",
+                      "path":  "Grapevine",
+                      "icon":  "cover.svg",
+                      "iconAuto":  true
+                  },
+                  {
                       "name":  "Half Life",
                       "path":  "Half Life",
                       "icon":  "2133.png",
@@ -634,6 +646,12 @@
                       "icon":  "cover.png",
                       "iconAuto":  true,
                       "special":  true
+                  },
+                  {
+                      "name":  "Krillion",
+                      "path":  "Krillion",
+                      "icon":  "cover.svg",
+                      "iconAuto":  false
                   },
                   {
                       "name":  "Lethal Company",
@@ -931,6 +949,12 @@
                       "iconAuto":  true
                   },
                   {
+                      "name":  "Sniff It Out",
+                      "path":  "Sniff It Out",
+                      "icon":  "cover.svg",
+                      "iconAuto":  true
+                  },
+                  {
                       "name":  "Snow Rider 3D",
                       "path":  "snowrider3d",
                       "icon":  "TemplateData/logo.png",
@@ -948,12 +972,6 @@
                       "path":  "Space Waves",
                       "icon":  "icon.png",
                       "iconAuto":  true
-                  },
-                  {
-                      "name":  "Squillion",
-                      "path":  "Squillion",
-                      "icon":  "cover.png",
-                      "iconAuto":  false
                   },
                   {
                       "name":  "Stickman Hook",

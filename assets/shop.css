@@ -114,6 +114,7 @@
 .lk-card > .lk-bg, .lk-card > .lk-fx { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
 .lk-card > .lk-fx { z-index: 0; overflow: hidden; }
 
+.lk-tint { background: linear-gradient(rgba(0,0,0,.22), rgba(0,0,0,.22)), linear-gradient(160deg, var(--tint) 0%, color-mix(in srgb, var(--tint) 40%, #000) 100%); }
 .lk-bg-sunset { background: linear-gradient(180deg, #2b1055 0%, #d53369 55%, #ffb46b 100%); }
 .lk-bg-paws {
   background-color: #6b3f22;

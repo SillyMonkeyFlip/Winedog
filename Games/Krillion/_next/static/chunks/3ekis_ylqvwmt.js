@@ -1,0 +1,1 @@
+(globalThis.TURBOPACK||(globalThis.TURBOPACK=[])).push(["object"==typeof document?document.currentScript:void 0,899563,t=>{"use strict";var e=t.i(843476),c=t.i(36513),i=t.i(355067);t.s(["default",0,function(){return(0,e.jsx)(c.default,{pack:(0,i.clientPack)("geography")})}])}]);

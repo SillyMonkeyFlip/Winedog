@@ -127,6 +127,11 @@ The admin sign-in lasts 12 hours on a device.
 - **Draw:** the **Draw** tab is a full image editor (brushes, selections, layers, text, shapes, gradients,
   adjustments and effects). It all runs in the browser. Drawings save to the device automatically, and
   File, Save downloads a PNG/JPG/WebP or a `.wdraw` file that keeps the layers. Code is in `assets/draw/`.
+- **Image Modifier:** a tab on the Draw page for quick photo edits: Adjust (brightness, contrast, warmth and more,
+  plus Auto fix), Filters, Crop & rotate (straighten, square, 16:9…), Liquify (push, grow, shrink and twirl, for
+  silly faces), Draw (pen, marker, blur or pixelate to hide things), and Text & stickers (meme text too). Hold
+  **Hold to compare** to see the original. Save as PNG/JPG/WebP, copy it, or open it in the Drawing tab. Big photos
+  are shrunk to 1600 px on the long side so it stays smooth. Code is in `assets/draw/imagemod.js` and `imagemod.css`.
 - **Alerts:** the **Alerts** tab lists friend requests, messages, game request news and admin messages.
   Pop-ups can be turned off in Settings. Send someone a message from the dev panel (click their name →
   Message). Tick **Important** and they can't dismiss it; it stays on their home page until you remove it.
@@ -218,14 +223,17 @@ Group chat members are told that admins can read group chats. Chats between two 
 
 The tables are created by the Worker on its own (code in `worker/src/groups.js`).
 
-## Draw: live rooms
+## Live rooms: Shared Canvas, Grapevine, Sniff It Out
 
-The Draw tab has three multiplayer tabs. Someone presses **Make a room** and sends the 5-letter code to friends, who type it in to join.
+Someone presses **Make a room** and sends the 5-letter code to friends, who type it in to join.
 
-- **Shared Canvas:** everyone draws on one board at the same time and sees each other's cursors. You can undo your own lines; the host (👑) can clear the board.
-- **Grapevine:** everyone writes something, the next person draws it, the next describes that drawing, and so on. Then the host reveals each vine one step at a time.
-- **Sniff It Out:** take turns drawing a secret word while everyone else guesses in the chat. Faster guesses score more, and letter hints appear as time runs low.
+- **Shared Canvas** (Draw tab): everyone draws on one board at the same time and sees each other's cursors. You can undo your own lines; the host (👑) can clear the board.
+- **Grapevine** (Games tab, `Games/Grapevine`): everyone writes something, the next person draws it, the next describes that drawing, and so on. Then the host reveals each vine one step at a time. The host picks a mode in the lobby:
+  Classic, Speed (30 second drawings), Invisible Ink (your lines vanish while you draw), Animation (each person draws the next frame; the reveal plays the flipbook and can save a GIF),
+  Memory (peek at a drawing for 6 seconds, then redraw it), Add-On (add to the drawing you get) and Story (no drawing, write the next line).
+- **Sniff It Out** (Games tab, `Games/Sniff It Out`): take turns drawing a secret word while everyone else guesses in the chat. Faster guesses score more, and letter hints appear as time runs low.
 
+The two Games tab pages share `assets/draw/live.js` with the Draw tab, plus `assets/draw/party.js` and `assets/draw/party.css`.
 Rooms run in the Cloudflare Worker (`worker/src/rooms.js`, a Durable Object per room code) and only live in memory, so a room disappears a minute or two after everyone leaves.
 
 - **Corkboard** (also on the Draw tab, no code needed): one big 200 by 200 pixel board shared by everyone on WineDog.
@@ -240,6 +248,23 @@ so a typo stops your dog until you fix it. The host picks Short, Medium or Long 
 It works alone too, for practice. Wins in a room are counted, and your best speed is kept on your device.
 Races use the same live rooms as the Draw tab (`worker/src/rooms.js`, room type `race`); the page is `Games/Zoomies/index.html`.
 
+## Videos: search, Play on site and watch parties
+
+- **Search:** type anything in the Videos box (or paste a link as before). Results come from the Worker's
+  `/api/videos/search` (`worker/src/videos.js`), which reads YouTube's own search. Click a result to play it, or **+** to queue it.
+- **Play on site** (the button next to Pop out): the video shrinks into a corner of WineDog and keeps playing while you
+  use other tabs, like playing a game. Drag its top bar to move it, drag its top-left corner to resize it, and use its
+  buttons to change size, go back to the Videos tab, or stop. It remembers where you put it.
+- **Watch parties** (the **Party** pane next to History): press **Start a watch party** and send the 5-letter code or the
+  invite link (`winedog.site/1#videos/party/CODE`). Everyone sees the same video at the same moment. Anyone can play,
+  pause, skip around, change speed or put on a video, unless the host ticks **Only I can control the video**. There's a
+  party queue, chat and emoji reactions that float over the video. In a party, leaving the Videos tab keeps the video
+  playing in the corner so you don't fall behind. Parties run in the Worker (`worker/src/watch.js`, one Durable Object
+  per code, class `WatchParty`) and only live in memory.
+
+After changing these, run **Setup Cloudflare.bat** again so the Worker gets the new search and party code (the first
+time, it also creates the `WatchParty` Durable Object from `wrangler.toml`).
+
 ## Weather, Radio and Music
 
 These tabs are in `assets/weather.js`, `assets/radio.js` and `assets/music.js` (shared bits in `assets/media-common.js`, styles in `assets/media-tabs.css`). They use free services with no keys:
@@ -247,6 +272,16 @@ These tabs are in `assets/weather.js`, `assets/radio.js` and `assets/music.js` (
 - **Weather:** forecasts from Open-Meteo, rain radar from RainViewer (its free tiles stop at zoom 7, so close-up radar looks blocky), map tiles from CARTO/OpenStreetMap. The map library (Leaflet) loads from cdn.jsdelivr.net, which `sw.js` already sends through the Worker on school wifi.
 - **Radio:** stations from the Radio Browser directory. Only https streams are listed, because browsers block http audio on an https site.
 - **Music:** song search and 30-second previews from Apple's iTunes Search API. Full songs play through YouTube's own embedded player; the Worker's `/api/music/yt` (in `worker/src/media.js`) finds the song's video. Some music videos don't allow embedding, so the tab tries the next match and then falls back to the preview.
+  - **Looks:** WineDog, Spotify or YouTube Music style (buttons at the top of the tab, saved per device). They only change the look.
+  - **Transitions:** the gear button sets a crossfade (0 to 12 seconds), so songs blend into each other. In a playlist, the arrows button
+    next to a song makes a custom transition into the next song: crossfade, fade out then in, or a cut, at chosen times. Saved with the playlist.
+  - **Import:** Playlists → Import from a link. Works with public or unlisted YouTube / YouTube Music playlists and public Spotify
+    playlists or albums (`/api/music/import`). Imported YouTube songs play that exact video; Spotify songs are matched on YouTube.
+  - **Shared playlists:** open a playlist → Share makes a code (and a link). Friends join it from Playlists → Join a shared playlist and can
+    add, remove and reorder songs. Only the owner can rename, delete or stop sharing.
+  - **Listen together (Party):** Listen together → Start a party, then send the code or link. Everyone hears the same song at the same
+    spot, shares one queue, chats and sends reactions. The host picks whether only they or everyone can play, pause and skip.
+    It runs on the `MUSIC_PARTY` Durable Object (`worker/src/musicparty.js`), which Cloudflare sets up from `wrangler.toml` on the next deploy.
 
 ## Tools tab
 

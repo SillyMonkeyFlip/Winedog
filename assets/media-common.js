@@ -10,7 +10,7 @@
   };
 
   // Adds a rail tab (after `after`, or before Requests) and an empty view. Returns the view element.
-  function addTab({ id, label, after }) {
+  function addTab({ id, label, after, icon }) {
     const rail = document.querySelector('.rail');
     let link = rail.querySelector(`.tab[data-tab="${id}"]`);
     if (!link) {
@@ -18,7 +18,7 @@
       link.className = 'tab';
       link.href = '#' + id;
       link.dataset.tab = id;
-      link.innerHTML = `${ICONS[id] || ''}<span>${label}</span>`;
+      link.innerHTML = `${icon || ICONS[id] || ''}<span>${label}</span>`;
       const prev = after && rail.querySelector(`.tab[data-tab="${after}"]`);
       if (prev) prev.after(link);
       else (rail.querySelector('.tab[data-tab="requests"]') || rail.querySelector('.rail-spacer')).before(link);

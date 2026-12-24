@@ -1,4 +1,5 @@
-// WineDog Draw: shared pieces for the live (multiplayer) tabs: Shared Canvas, Grapevine and Sniff It Out.
+// WineDog Draw: shared pieces for the live (multiplayer) games: Shared Canvas (Draw tab), and Grapevine and
+// Sniff It Out (Games tab, which load this file with assets/draw/party.js).
 //   W.Live.el(...)            tiny DOM helper
 //   W.Live.Room               WebSocket connection to a room (create / join by code, auto-reconnect)
 //   W.Live.Board              a stroke-based drawing board that can be shared live

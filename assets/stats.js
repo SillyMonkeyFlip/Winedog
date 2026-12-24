@@ -57,6 +57,73 @@
       ),
     );
     window.WDLook?.card($('profile-card'), p); // profile background and effect from the shop
+    renderStyle(p);
+  }
+
+  // ---------------------------------------------------------------- customize (free)
+  // Name color, profile card color, and for Admins: wear or take off the 👑 crown.
+  // Saved on the account (POST /api/profile/style), so everyone sees it.
+  const NAME_COLORS = ['#ff5c8a', '#ff8a3d', '#ffd23f', '#7ee081', '#2ec4b6', '#4cc9f0', '#4895ef', '#9b5de5', '#f15bb5', '#ffffff', '#b8b8c4', '#c9a227'];
+  const CARD_COLORS = ['#7a1f3d', '#b3261e', '#c2571a', '#a07b00', '#2e7d32', '#00796b', '#0277bd', '#283593', '#6a1b9a', '#ad1457', '#37474f', '#3e2723'];
+
+  function renderStyle(p) {
+    const body = $('profile-style-body');
+    if (!body) return;
+    const look = p.look || {};
+    const P = window.WDPeople;
+    const save = async (patch, msg) => {
+      try {
+        const r = await window.WDApi('/api/profile/style', { method: 'POST', body: JSON.stringify(patch) });
+        p.look = r.look || {};
+        P.toast(msg);
+        renderProfile(p);
+      } catch (e) { P.toast(e.message); }
+    };
+
+    // Live preview: your picture and name as others see them.
+    const preview = el('div', { class: 'ps-preview' });
+    const drawPreview = (over = {}) => {
+      const u = { ...p, look: { ...look, ...over } };
+      preview.replaceChildren(P.avatar(u, 44), el('div', { class: 'ps-pv-text' }, P.nameLine(u), el('div', { class: 'muted small-text', textContent: 'How others see you' })));
+      window.WDLook?.card(preview, u);
+    };
+    drawPreview();
+
+    const colorRow = (label, key, colors, savedMsg, note) => {
+      const current = look[key] || '';
+      const swatch = (c) => {
+        const b = el('button', { type: 'button', class: 'ps-sw' + (c === current ? ' on' : '') + (c ? '' : ' none'), title: c || 'None' });
+        if (c) b.style.background = c; else b.textContent = '∅';
+        b.addEventListener('click', () => save({ [key]: c }, c ? savedMsg : 'Color removed'));
+        return b;
+      };
+      const pick = el('input', { type: 'color', class: 'ps-pick', title: 'Pick any color', value: current || colors[0] });
+      pick.addEventListener('input', () => drawPreview({ [key]: pick.value }));
+      pick.addEventListener('change', () => save({ [key]: pick.value }, savedMsg));
+      const custom = current && !colors.includes(current);
+      return el('div', { class: 'ps-row' },
+        el('span', { class: 'stat-label', textContent: label }),
+        el('div', { class: 'ps-swatches' }, swatch(''), ...colors.map(swatch),
+          el('label', { class: 'ps-sw ps-custom' + (custom ? ' on' : ''), title: 'Pick any color' }, pick, el('span', { textContent: '🎨' }))),
+        note ? el('div', { class: 'muted small-text', textContent: note }) : null);
+    };
+
+    const rows = [
+      preview,
+      colorRow('Name color', 'nameColor', NAME_COLORS, 'Name color saved',
+        p.look?.color ? 'You\'re wearing a Shop name color, so it shows instead. Take it off in the Shop to use this one.' : null),
+      colorRow('Profile card color', 'cardColor', CARD_COLORS, 'Card color saved',
+        p.look?.bg ? 'You\'re wearing a Shop background, so it shows instead.' : null),
+    ];
+
+    if (p.role === 'Admin') {
+      const box = el('input', { type: 'checkbox', checked: !look.hideCrown });
+      box.addEventListener('change', () => save({ hideCrown: !box.checked }, box.checked ? 'Crown is back on 👑' : 'Crown taken off'));
+      rows.push(el('label', { class: 'ps-row ps-crown check' }, box,
+        el('span', {}, el('b', { textContent: 'Wear my 👑 Admin crown' }),
+          el('div', { class: 'muted small-text', textContent: 'Turn off to hide the crown and gold ring on your picture and name. You still have the Admin role.' }))));
+    }
+    body.replaceChildren(...rows);
   }
 
   const STATUS_INFO = {
@@ -141,7 +208,7 @@
       pen.addEventListener('click', edit);
       const nm = el('span', { textContent: p.name });
       window.WDLook?.styleName(nm, p); // color, font and glow from the shop
-      wrap.replaceChildren(nm, window.WDLook?.badge(p) || '', pen, P.roleTag(p.role),
+      wrap.replaceChildren(nm, window.WDLook?.badge(p) || '', pen, P.roleTag(p.role, p),
         p.username && p.username !== p.name ? el('div', { class: 'pc-user muted', textContent: '@' + p.username }) : '');
     };
     const edit = () => {
