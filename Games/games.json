@@ -923,6 +923,12 @@
                       "iconAuto":  true
                   },
                   {
+                      "name":  "Slendytubbies",
+                      "path":  "Slendytubbies",
+                      "icon":  "cover.png",
+                      "iconAuto":  false
+                  },
+                  {
                       "name":  "Slope",
                       "path":  "slope",
                       "icon":  "slope.jpg",
