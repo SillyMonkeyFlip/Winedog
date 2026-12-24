@@ -1,0 +1,2 @@
+This game loads from https://rawcdn.githack.com/SillyMonkeyFlip/Casualties-Unknown-WebGL-Build/b5e78cc90b57967a2e2aa210c06ed604b9566eab/index.html
+(github.com/SillyMonkeyFlip/Casualties-Unknown-WebGL-Build). Only its picture is kept here.

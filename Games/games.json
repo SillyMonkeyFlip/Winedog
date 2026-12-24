@@ -244,6 +244,13 @@
                       "iconAuto":  true
                   },
                   {
+                      "name":  "Casualties Unknown",
+                      "path":  "Casualties-Unknown",
+                      "icon":  "cover.png",
+                      "iconAuto":  false,
+                      "special":  true
+                  },
+                  {
                       "name":  "Changed",
                       "path":  "Changed",
                       "icon":  "cover.png",
