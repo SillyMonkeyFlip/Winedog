@@ -929,6 +929,12 @@
                       "iconAuto":  false
                   },
                   {
+                      "name":  "Slendytubbies 2",
+                      "path":  "Slendytubbies 2",
+                      "icon":  "thumbnail.webp",
+                      "iconAuto":  false
+                  },
+                  {
                       "name":  "Slope",
                       "path":  "slope",
                       "icon":  "slope.jpg",

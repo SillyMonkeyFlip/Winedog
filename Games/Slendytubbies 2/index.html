@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Slendytubbies II V2.2</title>
+<style>
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: monospace; color: #ddd; }
+#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+#loading { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 280px; text-align: center; }
+#track { height: 6px; background: #333; margin-top: 12px; }
+#fill { height: 100%; width: 0; background: #d33; }
+#full { position: fixed; left: 10px; bottom: 10px; background: rgba(0,0,0,.5); color: #ddd; border: 1px solid #555; padding: 6px 10px; font: inherit; cursor: pointer; }
+</style>
+</head>
+<body>
+<canvas id="game" tabindex="-1"></canvas>
+<div id="loading"><span id="text">Loading...</span><div id="track"><div id="fill"></div></div></div>
+<button id="full" type="button">Full screen</button>
+<script>
+var canvas = document.getElementById("game"), fill = document.getElementById("fill"), text = document.getElementById("text"), full = document.getElementById("full");
+// Right click zooms the camera, so keep the browser from using it.
+document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+window.addEventListener("keydown", function (e) { if (e.key === "Alt" || e.key === "Tab") e.preventDefault(); });
+window.addEventListener("keyup", function (e) { if (e.key === "Alt") e.preventDefault(); });
+
+new Promise(function (resolve, reject) {
+    var s = document.createElement("script");
+    s.src = "Build/slendytubbies2.loader.js";
+    s.onload = resolve;
+    s.onerror = function () { reject(new Error("Could not download the loader")); };
+    document.body.appendChild(s);
+}).then(function () {
+  // GitHub only accepts files up to 100 MB, so the game data comes in parts that are joined here.
+  var total = 147063341, parts = [], done = 0, all = [];
+  for (var i = 0; i < 4; i++) parts.push(i);
+  return Promise.all(parts.map(async function (i) {
+    var r = await fetch("Build/slendytubbies2.data.unityweb.part" + i);
+    if (!r.ok) throw new Error("Could not download the game data (" + r.status + ")");
+    var reader = r.body.getReader(), chunks = [];
+    for (;;) {
+      var c = await reader.read();
+      if (c.done) break;
+      chunks.push(c.value); done += c.value.length;
+      fill.style.width = 80 * Math.min(1, done / total) + "%";
+    }
+    all[i] = new Blob(chunks);
+  })).then(function () {
+    var blob = new Blob(all);
+    if (blob.size !== total) throw new Error("The game data is incomplete, please reload");
+    return URL.createObjectURL(blob);
+  });
+}).then(function (dataUrl) {
+  return createUnityInstance(canvas, {
+    dataUrl: dataUrl,
+    cacheControl: function (url) { return url === dataUrl ? "no-store" : "must-revalidate"; },
+    frameworkUrl: "Build/slendytubbies2.framework.js.unityweb",
+    codeUrl: "Build/slendytubbies2.wasm.unityweb",
+    streamingAssetsUrl: "StreamingAssets",
+    companyName: "ZeoWorks",
+    productName: "Slendytubbies II V2.2",
+    productVersion: "1.0"
+  }, function (p) { fill.style.width = 80 + 20 * p + "%"; });
+}).then(function (instance) {
+  window.unityInstance = instance;
+  document.getElementById("loading").remove();
+  full.onclick = function () { instance.SetFullscreen(1); canvas.focus(); };
+  canvas.focus();
+}).catch(function (e) { text.textContent = "Couldn't start the game: " + (e.message || e); });
+</script>
+</body>
+</html>
