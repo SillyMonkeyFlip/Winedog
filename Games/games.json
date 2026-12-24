@@ -1101,6 +1101,13 @@
                       "folder":  "Baldis Basics + Mods/Slop Mods"
                   },
                   {
+                      "name":  "Tattletail",
+                      "path":  "Tattletail",
+                      "icon":  "cover.jpg",
+                      "iconAuto":  false,
+                      "special":  true
+                  },
+                  {
                       "name":  "Temple Run 2",
                       "path":  "Temple Run 2",
                       "icon":  "temple-run-2-logo.png",

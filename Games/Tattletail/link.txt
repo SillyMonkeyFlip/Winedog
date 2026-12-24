@@ -1,0 +1,2 @@
+This game loads from https://rawcdn.githack.com/SillyMonkeyFlip/Tattletail-WebGL-Build/604eb2e3f605ba9f7b2aaba6a3fc276fb0449c61/index.html
+(github.com/SillyMonkeyFlip/Tattletail-WebGL-Build). Only its picture is kept here.
