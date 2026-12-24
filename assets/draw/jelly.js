@@ -18,10 +18,19 @@
     return e;
   };
   const MAX_SIDE = 720;
-  const st = { img: null, mask: null, mode: 'paint', tool: 'brush', soft: true, size: 70, stretch: 60, wobble: 60, auto: false };
+  // How each kind of jelly moves: k pulls points home, c ties neighbours together (so a poke ripples
+  // across the jelly instead of moving one spot), damp is how fast it calms down.
+  const FEELS = {
+    jelly: { label: 'Jelly', k: 200, c: 900, damp: 1 },
+    bouncy: { label: 'Bouncy', k: 340, c: 450, damp: 0.55 },
+    gooey: { label: 'Gooey', k: 70, c: 1300, damp: 1.7 },
+    stiff: { label: 'Firm', k: 620, c: 650, damp: 1.3 },
+  };
+  const st = { img: null, mask: null, mode: 'paint', tool: 'brush', soft: true, size: 70, stretch: 60, wobble: 60, grab: 22, feel: 'jelly', auto: false };
   try { Object.assign(st, JSON.parse(localStorage.getItem('wd_jelly_opts')) || {}); } catch {}
   st.mode = 'paint'; st.auto = false; st.img = null; st.mask = null;
-  const saveOpts = () => { try { localStorage.setItem('wd_jelly_opts', JSON.stringify({ tool: st.tool, soft: st.soft, size: st.size, stretch: st.stretch, wobble: st.wobble })); } catch {} };
+  if (!FEELS[st.feel]) st.feel = 'jelly';
+  const saveOpts = () => { try { localStorage.setItem('wd_jelly_opts', JSON.stringify({ tool: st.tool, soft: st.soft, size: st.size, stretch: st.stretch, wobble: st.wobble, grab: st.grab, feel: st.feel })); } catch {} };
   let built = false, pane, ui = {}, raf = 0, active = false;
 
   // ---------------------------------------------------------------- the built-in sample (an original WineDog blob)
@@ -86,6 +95,8 @@
     x.imageSmoothingQuality = 'high';
     x.drawImage(src, 0, 0, w, h);
     st.mask = mask || W.newCanvas(w, h);
+    undo.length = 0; redo.length = 0;
+    cancelGif();
     setMode('paint');
     layout();
     renderPaint();
@@ -138,15 +149,23 @@
     };
 
     ui.playBtn = el('button', { type: 'button', class: 'primary jl-play', onclick: () => setMode(st.mode === 'play' ? 'paint' : 'play') });
-    ui.autoBtn = el('button', { type: 'button', class: 'small', text: 'Auto wobble', onclick: () => { st.auto = !st.auto; updateUi(); } });
+    ui.autoBtn = el('button', { type: 'button', class: 'small', text: 'Auto wobble', title: 'Pokes the jelly by itself (A)', onclick: () => { st.auto = !st.auto; updateUi(); } });
+    ui.calmBtn = el('button', { type: 'button', class: 'small', text: 'Calm down', title: 'Stops all the wobbling (R)', onclick: calm });
     ui.gifBtn = el('button', { type: 'button', class: 'small', text: 'Save GIF', onclick: recordGif });
+    ui.undoBtn = el('button', { type: 'button', class: 'small', title: 'Undo (Ctrl+Z)', text: '↶ Undo', onclick: doUndo });
+    ui.redoBtn = el('button', { type: 'button', class: 'small', title: 'Redo (Ctrl+Shift+Z)', text: '↷ Redo', onclick: doRedo });
+    ui.toolSeg = seg([['brush', 'Brush'], ['eraser', 'Eraser']], () => st.tool, (v) => { st.tool = v; saveOpts(); });
+    ui.sizeRange = range('Brush size', 8, 240, () => st.size, (v) => { st.size = v; });
     ui.paintTools = el('div', { class: 'jl-tools' },
-      seg([['brush', 'Brush'], ['eraser', 'Eraser']], () => st.tool, (v) => { st.tool = v; saveOpts(); }),
+      ui.toolSeg,
       seg([['soft', 'Soft edge'], ['sharp', 'Sharp edge']], () => (st.soft ? 'soft' : 'sharp'), (v) => { st.soft = v === 'soft'; saveOpts(); }),
-      range('Brush size', 8, 240, () => st.size, (v) => { st.size = v; }),
+      ui.sizeRange,
+      el('div', { class: 'jl-row' }, ui.undoBtn, ui.redoBtn),
       el('div', { class: 'jl-row' },
-        el('button', { type: 'button', class: 'small', text: 'Clear', onclick: () => { st.mask.getContext('2d').clearRect(0, 0, st.mask.width, st.mask.height); renderPaint(); } }),
-        el('button', { type: 'button', class: 'small', text: 'Make it all squishy', onclick: () => { const x = st.mask.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, st.mask.width, st.mask.height); renderPaint(); } })));
+        el('button', { type: 'button', class: 'small', text: 'Clear', onclick: () => editMask((x, w, h) => x.clearRect(0, 0, w, h)) }),
+        el('button', { type: 'button', class: 'small', text: 'Invert', title: 'Swap squishy and still parts', onclick: () => editMask((x, w, h) => { x.globalCompositeOperation = 'xor'; x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); }) }),
+        el('button', { type: 'button', class: 'small', text: 'All squishy', onclick: () => editMask((x, w, h) => { x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); }) })),
+      el('p', { class: 'muted small jl-keys', html: '<kbd>B</kbd> brush · <kbd>E</kbd> eraser · <kbd>[</kbd> <kbd>]</kbd> size · scroll to resize' }));
     const side = el('aside', { class: 'jl-side' },
       el('div', { class: 'jl-head' }, el('h2', { text: 'Jelly Maker' }), el('p', { class: 'muted', text: 'Paint the parts that should be squishy, then pull, poke and wobble them.' })),
       el('section', { class: 'jl-step' },
@@ -160,10 +179,18 @@
       el('section', { class: 'jl-step' },
         el('h3', {}, el('b', { text: '3' }), 'Squish it'),
         ui.playBtn,
+        el('div', { class: 'jl-feel' }, el('span', { class: 'muted small', text: 'Feels like' }),
+          seg(Object.entries(FEELS).map(([k, f]) => [k, f.label]), () => st.feel, (v) => { st.feel = v; saveOpts(); if (st.mode === 'play' && mesh) poke(centre(), 0.8); })),
         range('Stretch', 10, 100, () => st.stretch, (v) => { st.stretch = v; }),
         range('Wobble', 0, 100, () => st.wobble, (v) => { st.wobble = v; }),
-        el('div', { class: 'jl-row' }, ui.autoBtn, ui.gifBtn,
-          el('button', { type: 'button', class: 'small', text: 'Save picture', onclick: savePng }))));
+        range('Pull area', 8, 50, () => st.grab, (v) => { st.grab = v; }),
+        el('div', { class: 'jl-row' }, ui.autoBtn, ui.calmBtn),
+        el('p', { class: 'muted small jl-keys', html: '<kbd>Space</kbd> play / paint · <kbd>A</kbd> auto · <kbd>R</kbd> calm' })),
+      el('section', { class: 'jl-step' },
+        el('h3', {}, el('b', { text: '4' }), 'Save it'),
+        el('div', { class: 'jl-row' }, ui.gifBtn,
+          el('button', { type: 'button', class: 'small', text: 'Save picture', onclick: savePng })),
+        el('p', { class: 'muted small', text: 'Save GIF records 3 seconds. Squish it while it records!' })));
     pane.append(el('div', { class: 'jl' }, ui.stage, side), ui.file);
 
     wirePointer();
@@ -176,8 +203,46 @@
       const it = [...(e.clipboardData?.items || [])].find((i) => i.type.startsWith('image/'));
       if (it) { e.preventDefault(); fromFile(it.getAsFile()); }
     });
+    document.addEventListener('keydown', onKey);
+    ui.stage.addEventListener('wheel', (e) => {
+      if (!st.img || st.mode !== 'paint') return;
+      e.preventDefault();
+      setSize(st.size * (e.deltaY < 0 ? 1.12 : 1 / 1.12));
+    }, { passive: false });
     new ResizeObserver(layout).observe(ui.stage);
     updateUi();
+  }
+
+  // ---------------------------------------------------------------- keyboard
+  function setSize(v) {
+    st.size = Math.round(clamp(v, 8, 240));
+    const r = ui.sizeRange.querySelector('input'), o = ui.sizeRange.querySelector('output');
+    r.value = st.size; o.textContent = st.size;
+    saveOpts();
+    renderPaint();
+  }
+  function setTool(t) {
+    st.tool = t; saveOpts();
+    [...ui.toolSeg.children].forEach((b, i) => b.classList.toggle('on', (i === 0 ? 'brush' : 'eraser') === t));
+  }
+  function onKey(e) {
+    if (!active || !built || pane.hidden || !pane.isConnected || pane.offsetParent === null) return;
+    if (e.target.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+    if (!st.img) return;
+    const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
+    if (mod && k === 'z') { e.preventDefault(); return e.shiftKey ? doRedo() : doUndo(); }
+    if (mod && k === 'y') { e.preventDefault(); return doRedo(); }
+    if (mod || e.altKey) return;
+    if (k === ' ') { e.preventDefault(); return setMode(st.mode === 'play' ? 'paint' : 'play'); }
+    if (st.mode === 'paint') {
+      if (k === '[') return setSize(st.size / 1.15);
+      if (k === ']') return setSize(st.size * 1.15);
+      if (k === 'b') return setTool('brush');
+      if (k === 'e') return setTool('eraser');
+    } else {
+      if (k === 'a') { st.auto = !st.auto; return updateUi(); }
+      if (k === 'r') return calm();
+    }
   }
 
   function updateUi() {
@@ -188,13 +253,16 @@
     ui.playBtn.textContent = st.mode === 'play' ? 'Back to painting' : 'Play!';
     ui.playBtn.disabled = !has;
     ui.gifBtn.disabled = !has;
-    ui.autoBtn.disabled = !has;
+    ui.autoBtn.disabled = !has || st.mode !== 'play';
+    ui.calmBtn.disabled = !has || st.mode !== 'play';
     ui.autoBtn.classList.toggle('on', st.auto);
+    ui.undoBtn.disabled = !undo.length;
+    ui.redoBtn.disabled = !redo.length;
     ui.step2.classList.toggle('off', st.mode === 'play');
     ui.paint.hidden = st.mode === 'play';
     ui.gl.hidden = st.mode !== 'play';
     ui.hint.textContent = !has ? '' : st.mode === 'play'
-      ? 'Drag the squishy parts to pull them. Tap to poke. Two fingers work too.'
+      ? 'Drag the squishy parts to pull them, then let go. Tap to poke. Two fingers work too.'
       : 'Paint over the parts that should be squishy, like cheeks. Then press Play!';
   }
 
@@ -225,6 +293,33 @@
 
   // ---------------------------------------------------------------- painting the squishy mask
   let cursor = null;
+  const undo = [], redo = [];
+  function snapshot() { return st.mask.getContext('2d').getImageData(0, 0, st.mask.width, st.mask.height); }
+  function pushUndo() {
+    undo.push(snapshot());
+    if (undo.length > 40) undo.shift();
+    redo.length = 0;
+    updateUi();
+  }
+  function restore(from, to) {
+    if (!st.img || !from.length) return;
+    if (st.mode !== 'paint') setMode('paint');
+    to.push(snapshot());
+    st.mask.getContext('2d').putImageData(from.pop(), 0, 0);
+    renderPaint();
+    updateUi();
+  }
+  const doUndo = () => restore(undo, redo);
+  const doRedo = () => restore(redo, undo);
+  // A one-click change to the whole mask (clear, invert, fill), saved for undo.
+  function editMask(fn) {
+    if (!st.img) return;
+    if (st.mode !== 'paint') setMode('paint');
+    pushUndo();
+    const x = st.mask.getContext('2d');
+    x.save(); fn(x, st.mask.width, st.mask.height); x.restore();
+    renderPaint();
+  }
   function renderPaint() {
     if (!st.img || st.mode !== 'paint') return;
     const x = ui.paint.getContext('2d');
@@ -242,7 +337,9 @@
       x.beginPath();
       x.arc(cursor.x, cursor.y, st.size / 2, 0, Math.PI * 2);
       x.lineWidth = 2 / scale; x.strokeStyle = 'rgba(0,0,0,.6)'; x.stroke();
+      if (st.tool === 'eraser') x.setLineDash([5 / scale, 4 / scale]);
       x.lineWidth = 1 / scale; x.strokeStyle = '#fff'; x.stroke();
+      x.setLineDash([]);
     }
   }
   function dab(p) {
@@ -270,24 +367,55 @@
     bx.drawImage(st.mask, 0, 0);
     bx.filter = 'none';
     const md = bx.getImageData(0, 0, w, h).data;
+    // Opaque pictures keep their outline still, so pulling never tears a see-through hole at the
+    // edge or slides the picture out of its frame. Stickers with see-through edges can move freely.
+    let edgeOpaque = 0, edgeCount = 0;
+    const id = W.scratch('jellyedge', w, h).getContext('2d');
+    id.drawImage(st.img, 0, 0);
+    const pd = id.getImageData(0, 0, w, h).data;
+    for (let k = 0; k <= cols; k++) for (const py of [0, h - 1]) { edgeCount++; if (pd[(py * w + Math.min(w - 1, Math.round((k / cols) * w))) * 4 + 3] > 200) edgeOpaque++; }
+    for (let j = 0; j <= rows; j++) for (const px of [0, w - 1]) { edgeCount++; if (pd[(Math.min(h - 1, Math.round((j / rows) * h)) * w + px) * 4 + 3] > 200) edgeOpaque++; }
+    const pin = edgeOpaque / edgeCount > 0.5;
     for (let j = 0, i = 0; j <= rows; j++) for (let k = 0; k <= cols; k++, i++) {
       const x = (k / cols) * w, y = (j / rows) * h;
       rest[i * 2] = x; rest[i * 2 + 1] = y;
       uv[i * 2] = k / cols; uv[i * 2 + 1] = j / rows;
       const px = Math.min(w - 1, Math.round(x)), py = Math.min(h - 1, Math.round(y));
       wt[i] = md[(py * w + px) * 4 + 3] / 255;
+      if (pin) {
+        const ring = Math.min(k, j, cols - k, rows - j);
+        wt[i] *= ring === 0 ? 0 : ring === 1 ? 0.35 : ring === 2 ? 0.75 : 1;
+      }
     }
     const idx = new Uint16Array(cols * rows * 6);
     for (let j = 0, t = 0; j < rows; j++) for (let k = 0; k < cols; k++) {
       const a = j * (cols + 1) + k, b = a + 1, c = a + cols + 1, d = c + 1;
       idx.set([a, b, c, b, d, c], t); t += 6;
     }
-    let total = 0;
-    for (const v of wt) total += v;
-    mesh = { cols, rows, n, rest, uv, wt, idx, d: new Float32Array(n * 2), v: new Float32Array(n * 2), pos: new Float32Array(n * 2), empty: total < 0.5 };
+    let total = 0, cx = 0, cy = 0;
+    for (let i = 0; i < n; i++) { total += wt[i]; cx += rest[i * 2] * wt[i]; cy += rest[i * 2 + 1] * wt[i]; }
+    mesh = {
+      cols, rows, n, rest, uv, wt, idx, empty: total < 0.5,
+      d: new Float32Array(n * 2), v: new Float32Array(n * 2), pos: new Float32Array(n * 2), tg: new Float32Array(n * 2),
+      centre: total ? { x: cx / total, y: cy / total } : { x: w / 2, y: h / 2 },
+    };
+  }
+  const centre = () => mesh?.centre || { x: st.img.width / 2, y: st.img.height / 2 };
+  function calm() {
+    if (!mesh) return;
+    grabs.clear(); st.auto = false;
+    mesh.d.fill(0); mesh.v.fill(0);
+    updateUi();
+  }
+  // How squishy the picture is under a point (0 = still), from the nearest mesh point.
+  function squishAt(p) {
+    if (!mesh) return 0;
+    const k = Math.round((p.x / st.img.width) * mesh.cols), j = Math.round((p.y / st.img.height) * mesh.rows);
+    if (k < 0 || j < 0 || k > mesh.cols || j > mesh.rows) return 0;
+    return mesh.wt[j * (mesh.cols + 1) + k];
   }
   const grabs = new Map();
-  function sigma() { return Math.min(st.img.width, st.img.height) * 0.2; }
+  function sigma() { return Math.min(st.img.width, st.img.height) * (st.grab / 100); }
   function influence(i, g) {
     const dx = mesh.rest[i * 2] - g.x, dy = mesh.rest[i * 2 + 1] - g.y, s = sigma();
     return mesh.wt[i] * Math.exp(-(dx * dx + dy * dy) / (2 * s * s));
@@ -297,14 +425,18 @@
       const f = influence(i, g);
       if (f < 0.01) continue;
       const dx = mesh.rest[i * 2] - g.x, dy = mesh.rest[i * 2 + 1] - g.y, d = Math.hypot(dx, dy) || 1;
-      mesh.v[i * 2] += (dx / d) * 260 * f * power;
-      mesh.v[i * 2 + 1] += ((dy / d) * 260 + 380) * f * power;
+      // Push outward from the tap like a finger pressing in, plus a little squash downward.
+      const near = Math.min(1, d / (sigma() * 0.6));
+      mesh.v[i * 2] += (dx / d) * 420 * near * f * power;
+      mesh.v[i * 2 + 1] += ((dy / d) * 420 * near + 160) * f * power;
     }
   }
   function step(dt) {
-    const k = 240, damp = 2 + (1 - st.wobble / 100) * 22;
+    const feel = FEELS[st.feel] || FEELS.jelly;
+    const k = feel.k, c = feel.c, damp = (1.5 + (1 - st.wobble / 100) * 20) * feel.damp;
     const maxPull = Math.min(st.img.width, st.img.height) * (0.2 + st.stretch / 100);
-    const tg = new Float32Array(mesh.n * 2);
+    const tg = mesh.tg;
+    tg.fill(0);
     for (const g of grabs.values()) {
       let dx = (g.p.x - g.g.x) * (0.5 + st.stretch / 100), dy = (g.p.y - g.g.y) * (0.5 + st.stretch / 100);
       const len = Math.hypot(dx, dy);
@@ -315,15 +447,22 @@
         tg[i * 2] += dx * f; tg[i * 2 + 1] += dy * f;
       }
     }
-    const { d, v, wt } = mesh;
+    const { d, v, wt, cols, rows } = mesh, W1 = cols + 1;
+    // Velocities first (from the current shape), then move every point, so the ripple stays even.
+    for (let j = 0, i = 0; j <= rows; j++) for (let q = 0; q <= cols; q++, i++) {
+      if (wt[i] < 0.002) { v[i * 2] = v[i * 2 + 1] = 0; continue; }
+      // Neighbours: points off the picture count as still, like the jelly's dish.
+      const l = q > 0 ? i - 1 : -1, r = q < cols ? i + 1 : -1, u = j > 0 ? i - W1 : -1, b = j < rows ? i + W1 : -1;
+      for (let a = 0; a < 2; a++) {
+        const ix = i * 2 + a;
+        const nb = ((l >= 0 ? d[l * 2 + a] : 0) + (r >= 0 ? d[r * 2 + a] : 0) + (u >= 0 ? d[u * 2 + a] : 0) + (b >= 0 ? d[b * 2 + a] : 0)) / 4;
+        const acc = k * (tg[ix] - d[ix]) + c * wt[i] * (nb - d[ix]) - damp * v[ix];
+        v[ix] += acc * dt;
+      }
+    }
     for (let i = 0; i < mesh.n; i++) {
       if (wt[i] < 0.002) { d[i * 2] = d[i * 2 + 1] = 0; continue; }
-      for (let c = 0; c < 2; c++) {
-        const j = i * 2 + c;
-        const a = k * (tg[j] - d[j]) - damp * v[j];
-        v[j] += a * dt;
-        d[j] += v[j] * dt;
-      }
+      d[i * 2] += v[i * 2] * dt; d[i * 2 + 1] += v[i * 2 + 1] * dt;
     }
   }
 
@@ -446,11 +585,13 @@
       ui.gl.hidden = false;
       if (!initGl()) ui.gl.getContext('2d');
       uploadGl();
-      poke({ x: st.img.width / 2, y: st.img.height / 2 }, 0.6);
+      poke(centre(), 0.6);
       startLoop();
     } else {
+      cancelGif();
       grabs.clear();
       st.auto = false;
+      ui.gl.style.cursor = '';
       renderPaint();
     }
     updateUi();
@@ -465,11 +606,13 @@
       try { ui.wrap.setPointerCapture(e.pointerId); } catch {}
       const p = toImg(e);
       if (st.mode === 'paint') {
+        pushUndo();
         painting = { last: p };
         dab(p);
         renderPaint();
         return;
       }
+      ui.gl.style.cursor = 'grabbing';
       const g = { g: p, p, t: performance.now(), inf: new Float32Array(mesh.n) };
       for (let i = 0; i < mesh.n; i++) g.inf[i] = influence(i, p);
       grabs.set(e.pointerId, g);
@@ -489,12 +632,14 @@
       }
       const g = grabs.get(e.pointerId);
       if (g) g.p = p;
+      else if (e.pointerType === 'mouse') ui.gl.style.cursor = squishAt(p) > 0.05 ? 'grab' : 'default';
     });
     const end = (e) => {
       if (st.mode === 'paint') { painting = null; return; }
       const g = grabs.get(e.pointerId);
       if (!g) return;
       grabs.delete(e.pointerId);
+      if (!grabs.size) ui.gl.style.cursor = squishAt(g.p) > 0.05 ? 'grab' : 'default';
       if (Math.hypot(g.p.x - g.g.x, g.p.y - g.g.y) < 4 && performance.now() - g.t < 300) poke(g.g);
     };
     ui.wrap.addEventListener('pointerup', end);
@@ -542,7 +687,12 @@
     ui.rec.hidden = false;
     ui.gifBtn.disabled = true;
     // If nobody touches it, give it a wobble so the GIF isn't still.
-    setTimeout(() => { if (recording && !grabs.size) poke({ x: st.img.width / 2, y: st.img.height / 2 }, 1.2); }, 400);
+    setTimeout(() => { if (recording && !grabs.size) poke(centre(), 1.2); }, 400);
+  }
+  function cancelGif() {
+    if (!recording) return;
+    recording = null;
+    if (built) { ui.rec.hidden = true; ui.gifBtn.disabled = !st.img; }
   }
   function finishGif() {
     const r = recording;
@@ -572,6 +722,7 @@
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
     grabs.clear();
+    cancelGif();
   };
   J._state = st;
   J._sample = () => { const s = sample(); setPicture(s.img, s.mask); };

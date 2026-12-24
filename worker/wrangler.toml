@@ -50,6 +50,25 @@ class_name = "CallRoom"
 tag = "calls-v1"
 new_sqlite_classes = ["CallRoom"]
 
+# Baldi's Basics Plus multiplayer: relays game messages when a network blocks direct connections,
+# plus the public lobby list. One Durable Object per room code, see src/bbmp.js.
+[[durable_objects.bindings]]
+name = "BBRELAY"
+class_name = "BBRelay"
+
+[[migrations]]
+tag = "bbrelay-v1"
+new_sqlite_classes = ["BBRelay"]
+
+# Music tab listening parties (listen together): one Durable Object per party code. See src/musicparty.js.
+[[durable_objects.bindings]]
+name = "MUSIC_PARTY"
+class_name = "MusicParty"
+
+[[migrations]]
+tag = "musicparty-v1"
+new_sqlite_classes = ["MusicParty"]
+
 # Special-only game files (Changed). Sent only to Special and Admin accounts, see src/special-games.js.
 [[kv_namespaces]]
 binding = "GAMEFILES"
@@ -63,3 +82,12 @@ binding = "BROWSER"
 # src/dog.js stops for the day at 7,000 so it never goes past the free amount. See README.
 [ai]
 binding = "AI"
+
+# Videos tab watch parties: one Durable Object per party code. See src/watch.js.
+[[durable_objects.bindings]]
+name = "WATCH"
+class_name = "WatchParty"
+
+[[migrations]]
+tag = "watch-v1"
+new_sqlite_classes = ["WatchParty"]

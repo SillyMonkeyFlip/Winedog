@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">
+  <rect width="400" height="300" fill="#0f766e"/>
+  <g fill="#fff" fill-opacity=".1"><ellipse cx="50" cy="60" rx="18" ry="16"/><circle cx="30" cy="38" r="8"/><circle cx="46" cy="30" r="8"/><circle cx="62" cy="32" r="8"/><circle cx="74" cy="46" r="8"/><ellipse cx="350" cy="250" rx="18" ry="16"/><circle cx="330" cy="228" r="8"/><circle cx="346" cy="220" r="8"/><circle cx="362" cy="222" r="8"/><circle cx="374" cy="236" r="8"/></g>
+  <rect x="150" y="40" width="200" height="140" rx="18" fill="#fff" stroke="#1a1a1a" stroke-width="8"/>
+  <path d="M180 150c18-40 36-56 54-34s24 22 42 0 24-28 44-16" fill="none" stroke="#0f766e" stroke-width="10" stroke-linecap="round"/>
+  <text x="250" y="100" text-anchor="middle" font-family="Arial Black, sans-serif" font-size="40" fill="#ff9f1c">? ?</text>
+  <path d="M40 200c0-40 18-68 46-74 18-3 28 6 34 17l18 6c8 3 10 11 5 17l-12 12c-6 6-14 6-20 3" fill="#e2a46b" stroke="#1a1a1a" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M68 132c-12-18-8-34 3-40 9 12 12 26 8 38" fill="#a0612f" stroke="#1a1a1a" stroke-width="7" stroke-linejoin="round"/>
+  <circle cx="96" cy="152" r="6" fill="#1a1a1a"/><circle cx="140" cy="155" r="8" fill="#1a1a1a"/>
+  <path d="M40 200v40h86v-45" fill="#e2a46b" stroke="#1a1a1a" stroke-width="7" stroke-linejoin="round"/>
+  <text x="200" y="282" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-size="44" font-weight="900" stroke="#1a1a1a" stroke-width="9" paint-order="stroke" letter-spacing="1"><tspan fill="#ff9f1c">SNIFF</tspan> <tspan fill="#ffd23f">IT</tspan> <tspan fill="#4cc9f0">OUT</tspan></text>
+</svg>

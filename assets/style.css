@@ -292,6 +292,12 @@ html[data-theme="violet"] { --bg: #100b18; --panel: #171022; --panel-2: #20172e;
 html[data-theme="ember"]  { --bg: #140d08; --panel: #1d140c; --panel-2: #2a1b10; --line: #3d2817; --text: #f8ede3; --muted: #b19a86; --accent: #f59e42; --accent-text: #1d1006; --focus: #6a4422; }
 html[data-theme="oled"]   { --bg: #000000; --panel: #0a0a0a; --panel-2: #121212; --line: #1f1f1f; --text: #f2f2f2; --muted: #8a8a8a; --accent: #ffffff; --accent-text: #000000; --focus: #3a3a3a; }
 html[data-theme="light"]  { --bg: #f4f4f6; --panel: #ffffff; --panel-2: #ececf1; --line: #dcdce3; --text: #18181b; --muted: #6b6b76; --accent: #18181b; --accent-text: #ffffff; --focus: #a1a1aa; --danger: #d0353b; }
+html[data-theme="sakura"] { --bg: #170b12; --panel: #20101a; --panel-2: #2b1623; --line: #3f2134; --text: #fbeef5; --muted: #b693a8; --accent: #ff8fc7; --accent-text: #2a0718; --focus: #74385a; }
+html[data-theme="aqua"]   { --bg: #071413; --panel: #0b1c1b; --panel-2: #102725; --line: #1a3b38; --text: #e3f7f5; --muted: #85aaa6; --accent: #2ee6c8; --accent-text: #032621; --focus: #23645a; }
+html[data-theme="sunset"] { --bg: #160a0c; --panel: #1f0f12; --panel-2: #2b1519; --line: #422026; --text: #fdeee9; --muted: #bb9590; --accent: #ff6b4a; --accent-text: #2b0904; --focus: #7a3528; }
+html[data-theme="cyber"]  { --bg: #05090a; --panel: #0a1012; --panel-2: #0f181b; --line: #18282c; --text: #dcfff2; --muted: #7fa59a; --accent: #39ff9f; --accent-text: #02140b; --focus: #1f6b49; }
+html[data-theme="slate"]  { --bg: #0c1016; --panel: #121821; --panel-2: #19212d; --line: #263244; --text: #e5ebf3; --muted: #8b98aa; --accent: #8fb4ff; --accent-text: #0a1426; --focus: #3d5378; }
+html[data-theme="coffee"] { --bg: #120e0b; --panel: #1a1410; --panel-2: #241c16; --line: #382b21; --text: #f5ece3; --muted: #ad9b8b; --accent: #d9a066; --accent-text: #1e1207; --focus: #6a4c30; }
 html[data-theme="light"] .rail-logo, html[data-theme="light"] .logo, html[data-theme="light"] .player-icon:not(.letter) { filter: brightness(.55); }
 html[data-theme="light"] .banner { background: #fff6dc; border-color: #f0d68a; color: #7a5a00; }
 html:not([data-theme="midnight"]):not([data-theme="oled"]) .tab.active { color: var(--accent); }
@@ -874,3 +880,21 @@ html.wd-xr-on #view-videos[hidden], html.wd-xr-on #view-music[hidden] {
   opacity: 0; pointer-events: none; z-index: -1; overflow: hidden;
 }
 .rail .vr-rail-btn { color: var(--accent); }
+
+/* ---------- Profile tab: customize (free name color, card color, Admin crown) ---------- */
+.profile-style h2 { margin-bottom: 4px; }
+.ps-preview { display: flex; align-items: center; gap: 12px; padding: 14px 16px; margin: 10px 0 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel-2); }
+.ps-pv-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ps-row { display: flex; flex-direction: column; gap: 8px; margin: 0 0 14px; }
+.ps-swatches { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ps-sw { position: relative; flex: none; box-sizing: border-box; margin: 0; width: 30px; height: 30px; min-height: 0; padding: 0; border-radius: 50%; border: 2px solid rgba(128,128,128,.35); cursor: pointer; display: grid; place-items: center; font-size: 14px; color: var(--muted); background: var(--panel-2); }
+.ps-sw:hover { transform: scale(1.08); }
+.ps-sw.on { border-color: var(--text); box-shadow: 0 0 0 2px var(--accent); }
+.ps-custom { overflow: hidden; background: conic-gradient(#ff5c8a, #ffd23f, #7ee081, #4cc9f0, #9b5de5, #ff5c8a); }
+.ps-custom span { pointer-events: none; filter: drop-shadow(0 1px 1px rgba(0,0,0,.6)); }
+.ps-pick { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
+.ps-crown { flex-direction: row; align-items: flex-start; gap: 10px; margin-top: 4px; }
+.ps-crown input { margin-top: 3px; }
+.theme-custom { position: relative; overflow: hidden; }
+.theme-custom input[type="color"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
+.theme-custom .sw em { position: absolute; left: 34%; top: 8px; font-style: normal; font-size: 18px; }

@@ -8,17 +8,24 @@ import { roomsRoute, roomsSocket } from './rooms.js';
 import { wallSocket } from './wall.js';
 import { specialGameRoute, publicGameFileRoute } from './special-games.js';
 import { mediaRoute } from './media.js';
+import { bbmpSocket, bbmpLobbies } from './bbmp.js';
+import { videosRoute } from './videos.js';
+import { watchRoute, watchSocket } from './watch.js';
+import { partySocket } from './musicparty.js';
 import { toolsRoute } from './tools.js';
 import { dogRoute, adminDogUsage, DOG_SCHEMA, DOG_COLUMNS } from './dog.js';
-import { shopRoute, adminPoints, adminGifts, lookOf, SHOP_SCHEMA, SHOP_COLUMNS } from './shop.js';
+import { shopRoute, adminPoints, adminGifts, lookOf, setProfileStyle, SHOP_SCHEMA, SHOP_COLUMNS } from './shop.js';
 
 export { Room } from './rooms.js';
 export { Wall } from './wall.js';
+export { BBRelay } from './bbmp.js';
+export { MusicParty } from './musicparty.js';
 import { SOCIAL_SCHEMA, SOCIAL_COLUMNS, setDoing, doingOf, storeImage, serveImage, dmMessageRoute, adminSocialRoute, maybeExpireChats, chatCutoff, dropImageSql } from './social.js';
 import { CALL_SCHEMA, callsRoute, callsSocket } from './calls.js';
 import { CATEGORY_SCHEMA, categoriesRoute, adminCategoriesRoute, categoriesForgetAccount } from './categories.js';
 
 export { CallRoom } from './calls.js';
+export { WatchParty } from './watch.js';
 
 const ADMIN_SESSION_HOURS = 12;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I to avoid confusion
@@ -39,15 +46,22 @@ export default {
       return new Response(null, { status: 204, headers: cors });
     }
     if (new URL(request.url).pathname.startsWith('/p/')) return gameFile(request, cors);
-    // Squillion (Games tab): a friend's game whose answers are checked by squillion.ink. See squillionApi.
-    if (new URL(request.url).pathname.startsWith('/api/squillion/')) return squillionApi(request, cors);
+    // Krillion (Games tab): a friend's game whose prompts and answers live on krillion.io. See krillionApi.
+    if (new URL(request.url).pathname.startsWith('/api/krillion/')) return krillionApi(request, cors);
     // Minellion (Games tab): a friend's game whose prompts and answers live on minellion.io. See minellionApi.
     if (new URL(request.url).pathname.startsWith('/api/minellion/')) return minellionApi(request, cors);
-    // Draw tab live rooms (Shared Canvas, Grapevine, Sniff It Out). See rooms.js.
+    // Baldi's Basics Plus multiplayer relay, for networks that block direct connections. See bbmp.js.
+    if (new URL(request.url).pathname === '/api/bbmp/ws') return bbmpSocket(request, env);
+    if (new URL(request.url).pathname === '/api/bbmp/lobbies') return bbmpLobbies(request, env, cors);
+    // Live rooms: Shared Canvas (Draw tab), Grapevine and Sniff It Out (Games tab). See rooms.js.
     if (new URL(request.url).pathname === '/api/rooms/ws') return roomsSocket(request, env, { requireUser, profileOf });
+    // Music tab listening parties (listen together). See musicparty.js.
+    if (new URL(request.url).pathname === '/api/music/party/ws') return partySocket(request, env, { requireUser, profileOf });
     // Draw tab Corkboard: the shared pixel board. See wall.js.
     if (new URL(request.url).pathname === '/api/wall/ws') return wallSocket(request, env, { requireUser, profileOf });
 
+    // Videos tab watch parties. See watch.js.
+    if (new URL(request.url).pathname === '/api/watch/ws') return watchSocket(request, env, { requireUser, profileOf });
     // Voice and video calls. See calls.js.
     if (new URL(request.url).pathname === '/api/calls/ws') return callsSocket(request, env, { requireUser, profileOf, ensureSchema, nowSec });
     let res;
@@ -118,29 +132,37 @@ async function gameFile(request, cors) {
   return new Response(upstream.body, { status: upstream.status, headers: out });
 }
 
-// ---------------------------------------------------------------- squillion
-// Squillion (Games/Squillion) is Vaya's daily game, copied into WineDog with permission. Its
-// prompts and answer lists live on squillion.ink, which doesn't allow calls from other sites,
-// so the game's page sends /api/games/... here as /api/squillion/games/... and this passes it on.
+// ---------------------------------------------------------------- krillion
+// Krillion (Games/Krillion) is kp's daily rare-answer game, copied into WineDog with permission.
+// Its prompts and answers live on krillion.io, which doesn't allow calls from other sites, so the
+// game's page sends /api/... here as /api/krillion/... and this passes it on. Only the game's own
+// calls are let through: accounts, purchases and Puffer Party stay on krillion.io.
 
-async function squillionApi(request, cors) {
+const KRILLION_ALLOWED = new RegExp(
+  '^(today(/complete)?|submit|shuffle|answer-popularity|announcements/(current|vote)|feedback|suggest' +
+  '|(archive|unlimited|packs/(movies|sports|geography|lexicon))/[0-9]{1,5}(/(submit|reveal|complete))?)$'
+);
+
+async function krillionApi(request, cors) {
   const url = new URL(request.url);
   // Only for WineDog's own pages, so it isn't an open relay.
   if (!cors['Access-Control-Allow-Origin']) return new Response('Forbidden', { status: 403 });
   if (request.method !== 'GET' && request.method !== 'POST') return new Response('Method not allowed', { status: 405, headers: cors });
-  const rest = url.pathname.slice('/api/squillion/'.length);
-  if (!/^games(\/[A-Za-z0-9_-]+(\/[a-z]+)?)?$/.test(rest)) return new Response('Not found', { status: 404, headers: cors });
+  const jsonHeaders = { ...cors, 'Content-Type': 'application/json' };
+  const rest = url.pathname.slice('/api/krillion/'.length);
+  if (!KRILLION_ALLOWED.test(rest)) {
+    return new Response(JSON.stringify({ error: 'Only available on krillion.io' }), { status: 404, headers: jsonHeaders });
+  }
 
-  const headers = { 'Content-Type': request.headers.get('Content-Type') || 'application/json' };
   let upstream;
   try {
-    upstream = await fetch(`https://squillion.ink/api/${rest}${url.search}`, {
+    upstream = await fetch(`https://krillion.io/api/${rest}${url.search}`, {
       method: request.method,
-      headers,
+      headers: { 'Content-Type': request.headers.get('Content-Type') || 'application/json', 'User-Agent': 'WineDog-Krillion-Relay' },
       body: request.method === 'POST' ? await request.text() : undefined,
     });
   } catch {
-    return new Response(JSON.stringify({ error: 'Could not reach Squillion' }), { status: 502, headers: { ...cors, 'Content-Type': 'application/json' } });
+    return new Response(JSON.stringify({ error: 'Could not reach Krillion' }), { status: 502, headers: jsonHeaders });
   }
   const out = new Headers({ 'Content-Type': upstream.headers.get('Content-Type') || 'application/json', 'Cache-Control': 'no-store' });
   for (const [k, v] of Object.entries(cors)) out.set(k, v);
@@ -238,6 +260,12 @@ async function route(request, env, ctx) {
   if (m === 'POST' && path === '/api/logout') return logout(request, env);
   if (m === 'GET' && path === '/api/transcript') return transcript(request, env, url);
   if (m === 'GET' && path === '/api/storyboard') return storyboard(request, env, url);
+  if (path.startsWith('/api/videos/')) {
+    // Videos tab: YouTube search. See videos.js.
+    const res = await videosRoute(request, env, path, url, { requireUser, HttpError, json });
+    if (res) return res;
+  }
+  if (path === '/api/watch') return watchRoute(request, env, path, m, { requireUser, readJson, json, HttpError });
   if (path.startsWith('/api/music/')) {
     // Music tab: finds a song's YouTube video and the top-songs chart. See media.js.
     const res = await mediaRoute(request, env, path, url, { requireUser, HttpError, json });
@@ -263,6 +291,7 @@ async function route(request, env, ctx) {
     if (m === 'POST' && path === '/api/profile/status') return setStatus(request, env);
     if (m === 'POST' && path === '/api/profile/name') return setDisplayName(request, env);
     if (m === 'POST' && path === '/api/profile/doing') return setDoing(request, env, socialHelpers);
+    if (m === 'POST' && path === '/api/profile/style') return setProfileStyle(request, env, { requireUser, readJson, json, HttpError }, (a) => roleOf(a) === 'Admin');
     if (m === 'GET' && path === '/api/players') return players(request, env);
     if (m === 'GET' && path === '/api/pulse') return pulse(request, env, url);
     if (m === 'GET' && path === '/api/notifications') return listNotifications(request, env);
@@ -311,7 +340,7 @@ async function route(request, env, ctx) {
     return shopRoute(request, env, path, m, { requireUser, readJson, json, HttpError, nowSec });
   }
 
-  // Draw tab live rooms (Shared Canvas, Grapevine, Sniff It Out)
+  // Live rooms: Shared Canvas (Draw tab), Grapevine and Sniff It Out (Games tab)
   if (path === '/api/rooms' || path.startsWith('/api/rooms/')) {
     return roomsRoute(request, env, path, m, { requireUser, readJson, json, HttpError });
   }
@@ -1639,7 +1668,7 @@ function corsHeaders(request, env) {
   const allowed = (env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
   const h = {
     'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Authorization, Content-Type, Range, X-Minellion, X-Minellion-Lang',
+    'Access-Control-Allow-Headers': 'Authorization, Content-Type, Range, X-Minellion, X-Minellion-Lang, X-Krillion-Unlock',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',
   };

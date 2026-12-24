@@ -1,0 +1,128 @@
+/* Videos tab: search results, Play on site (floating player) and watch parties.
+   See assets/videos.js and assets/watch-party.js. */
+
+/* ---------- search results ---------- */
+.vid-results { margin: -4px 0 26px; }
+.vid-results-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.vid-results-head h2 { margin: 0; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vid-results-head .linkbtn { margin-left: auto; }
+.vid-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px 16px; }
+.vid-card { cursor: pointer; border-radius: 12px; outline: none; min-width: 0; }
+.vid-card:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+.vid-card-pic { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--panel-2); }
+.vid-card-pic img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .25s ease; }
+.vid-card-pic img.broken { visibility: hidden; }
+.vid-card:hover .vid-card-pic img { transform: scale(1.04); }
+.vid-card-dur { position: absolute; right: 6px; bottom: 6px; background: rgba(0, 0, 0, .8); color: #fff; font-size: 12px; font-weight: 600; padding: 1px 5px; border-radius: 4px; }
+.vid-card-dur.live { background: #e5484d; }
+.vid-card-add {
+  position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; border-radius: 50%; border: 0; padding: 0;
+  background: rgba(0, 0, 0, .75); color: #fff; font-size: 19px; line-height: 30px; opacity: 0; transition: opacity .15s;
+}
+.vid-card:hover .vid-card-add, .vid-card:focus-within .vid-card-add { opacity: 1; }
+@media (hover: none) { .vid-card-add { opacity: 1; } }
+.vid-card-title { margin-top: 8px; font-size: 14px; font-weight: 600; line-height: 1.35; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.vid-card-meta { margin-top: 3px; font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#vid-results-more { margin-top: 14px; }
+#vid-results-status:empty { display: none; }
+
+/* ---------- play on site ---------- */
+#vid-onsite.on { color: var(--accent); }
+.vid-mini-bar, .vid-mini-resize, .vid-docked-note { display: none; }
+
+/* The Videos tab stays laid out (so the player keeps running) but out of sight; only the player shows. */
+#view-videos.vid-floating[hidden] {
+  display: block !important; position: fixed; left: 0; top: 0; width: 0; height: 0; overflow: hidden;
+  visibility: hidden; z-index: 900;
+}
+#view-videos.vid-floating #vid-stage {
+  position: fixed; z-index: 900; visibility: visible;
+  left: var(--mini-x, auto); top: var(--mini-y, auto); width: var(--mini-w, 420px); height: auto; aspect-ratio: 16 / 9;
+  border-radius: 12px; border: 1px solid rgba(255, 255, 255, .12); box-shadow: 0 14px 40px rgba(0, 0, 0, .6);
+}
+#view-videos.vid-floating #vid-stage:fullscreen { left: 0; top: 0; width: 100%; height: 100%; border-radius: 0; border: 0; }
+#view-videos.vid-floating .vid-stage-wrap { min-height: 120px; }
+#view-videos.vid-floating .vid-ambient { display: none; }
+#view-videos.vid-floating:not([hidden]) .vid-docked-note {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center;
+  aspect-ratio: 16 / 9; border: 1px dashed var(--line); border-radius: 14px; color: var(--muted); padding: 20px;
+}
+#view-videos.vid-floating .vid-mini-bar {
+  display: flex; align-items: center; gap: 2px; position: absolute; left: 0; right: 0; top: 0; z-index: 4; height: 34px; padding: 0 4px 0 2px;
+  background: linear-gradient(rgba(0, 0, 0, .8), rgba(0, 0, 0, 0)); color: #fff; cursor: grab; touch-action: none;
+  opacity: 0; transition: opacity .15s;
+}
+#view-videos.vid-floating #vid-stage:hover .vid-mini-bar,
+#view-videos.vid-floating #vid-stage.dragging .vid-mini-bar,
+#view-videos.vid-floating #vid-stage:focus-within .vid-mini-bar { opacity: 1; }
+@media (hover: none) { #view-videos.vid-floating .vid-mini-bar { opacity: 1; } }
+#view-videos.vid-floating #vid-stage.dragging .vid-mini-bar { cursor: grabbing; }
+/* While dragging, a cover over the video keeps the mouse from falling into YouTube's frame. */
+#view-videos.vid-floating #vid-stage.dragging::after { content: ''; position: absolute; inset: 0; z-index: 3; }
+.vid-mini-grip { display: flex; padding: 4px; opacity: .8; }
+.vid-mini-grip svg { width: 16px; height: 16px; fill: currentColor; stroke: none; }
+.vid-mini-title { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px #000; }
+.vid-mini-btn { border: 0; background: none; color: #fff; padding: 5px; border-radius: 6px; display: flex; cursor: pointer; }
+.vid-mini-btn:hover { background: rgba(255, 255, 255, .18); }
+.vid-mini-btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#view-videos.vid-floating .vid-mini-resize {
+  display: block; position: absolute; left: -5px; top: -5px; width: 16px; height: 16px; z-index: 5; cursor: nwse-resize; touch-action: none;
+}
+#view-videos.vid-floating .vid-cc span { font-size: clamp(11px, calc(var(--mini-w, 420px) / 26), 20px) !important; }
+@media (max-width: 640px) {
+  /* Keep the floating player above the bottom tab bar on phones. */
+  #view-videos.vid-floating #vid-stage { max-width: calc(100vw - 16px); }
+}
+
+/* ---------- watch party: on the video ---------- */
+.vid-reacts { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
+.vid-react {
+  position: absolute; bottom: 10px; font-size: 34px; line-height: 1; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .5));
+  animation: vid-react-up 2.5s ease-out forwards;
+}
+@keyframes vid-react-up {
+  0% { transform: translate(0, 0) scale(.6); opacity: 0; }
+  12% { transform: translate(0, -20px) scale(1.15); opacity: 1; }
+  100% { transform: translate(var(--drift, 0), -220px) scale(1); opacity: 0; }
+}
+.vid-sync {
+  position: absolute; left: 50%; bottom: 16%; transform: translateX(-50%); z-index: 4; border: 0; border-radius: 999px;
+  padding: 9px 16px; background: var(--accent); color: var(--accent-text, #000); font-weight: 600; font-size: 13.5px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .5); cursor: pointer; white-space: nowrap;
+}
+
+/* ---------- watch party: the Party pane ---------- */
+.vid-party-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #22c55e; vertical-align: middle; margin-left: 3px; }
+.vid-party-dot.unread { background: #e5484d; }
+.wp-h { margin: 2px 0 6px; font-size: 15px; }
+#wp-start { margin: 12px 0 4px; }
+.wp-join { display: flex; gap: 8px; margin-top: 12px; }
+.wp-join input { flex: 1; text-transform: uppercase; letter-spacing: .15em; font-weight: 600; }
+.wp-top { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.wp-top > div { flex: 1; }
+.wp-code { font-size: 22px; font-weight: 700; letter-spacing: .18em; }
+.wp-people { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.wp-person { display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
+.wp-av {
+  width: 26px; height: 26px; border-radius: 50%; flex: none; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--c, #555); color: #fff; font-size: 12px; font-weight: 700; overflow: hidden; box-shadow: 0 0 0 2px var(--c, #555);
+}
+.wp-av img { width: 100%; height: 100%; object-fit: cover; }
+.wp-host { margin-left: auto; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 6px; background: var(--panel-2); color: var(--muted); }
+.wp-make-host { margin-left: auto; font-size: 12px; }
+#wp-lock-row { margin: 6px 0 10px; font-size: 13px; }
+.wp-reacts { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 14px; }
+.wp-reacts button { border: 1px solid var(--line); background: var(--panel-2); border-radius: 10px; font-size: 19px; padding: 3px 7px; line-height: 1.2; cursor: pointer; transition: transform .1s; }
+.wp-reacts button:hover { transform: scale(1.15); }
+.wp-reacts button:active { transform: scale(.92); }
+.wp-sub { margin-bottom: 6px; }
+.wp-queue-wrap { margin-bottom: 14px; }
+.wp-chat {
+  height: 240px; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: var(--bg);
+  display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 1.4;
+}
+.wp-line { overflow-wrap: anywhere; }
+.wp-line.sys { color: var(--muted); font-size: 12px; font-style: italic; }
+.wp-say { display: flex; gap: 8px; margin-top: 8px; }
+.wp-say input { flex: 1; }
+.vid-results-back { display: block; margin: -8px 0 14px; font-size: 13px; }

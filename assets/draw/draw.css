@@ -283,10 +283,12 @@ html[data-theme="light"] .jl-stage, html[data-theme="light"] .sc-stage { backgro
 .jl-empty-btns { display: flex; gap: 8px; justify-content: center; margin-top: 16px; }
 .jl-hint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); font-size: 12.5px; color: var(--muted); background: color-mix(in srgb, var(--panel) 85%, transparent); border: 1px solid var(--line); padding: 6px 12px; border-radius: 999px; white-space: nowrap; max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis; }
 .jl-hint:empty { display: none; }
+@media (max-width: 700px) { .jl-hint { white-space: normal; text-align: center; width: max-content; } }
 .jl-rec { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); background: #e5484d; color: #fff; font-size: 13px; font-weight: 600; padding: 7px 14px; border-radius: 999px; box-shadow: 0 6px 20px rgba(229,72,77,.4); }
 .jl-side, .sc-side { flex: none; width: 300px; border-left: 1px solid var(--line); overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
 .jl-head p { margin: 6px 0 0; font-size: 13px; line-height: 1.45; }
-.jl-step { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; transition: opacity .15s; }
+.jl-side section + section { margin-top: 0; }
+.jl-step { flex: none; border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; transition: opacity .15s; }
 .jl-step.off { opacity: .45; pointer-events: none; }
 .jl-step h3 { margin: 0; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
 .jl-step h3 b { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; background: var(--accent); color: var(--accent-text); }
@@ -300,6 +302,14 @@ html[data-theme="light"] .jl-stage, html[data-theme="light"] .sc-stage { backgro
 .jl-range input { padding: 0; accent-color: var(--accent); }
 .jl-play { padding: 12px; font-size: 15px !important; }
 .jl button.on { background: color-mix(in srgb, var(--accent) 18%, transparent); border-color: var(--accent); }
+.jl-row > button { flex: 1 1 auto; }
+.jl button:disabled { opacity: .45; cursor: default; }
+.jl-feel { display: flex; flex-direction: column; gap: 6px; }
+.jl-feel .seg { display: flex; }
+.jl-feel .seg button { flex: 1; padding-left: 4px; padding-right: 4px; font-size: 12px; }
+.jl-keys { line-height: 1.9; }
+.jl-keys kbd { font: inherit; font-size: 11px; padding: 1px 5px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; background: color-mix(in srgb, var(--text) 5%, transparent); color: var(--text); }
+@media (hover: none) { .jl-keys { display: none; } }
 
 /* ---------- Scribble Challenge ---------- */
 .sc { flex-direction: column; }

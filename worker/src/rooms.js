@@ -1,8 +1,9 @@
 // WineDog live rooms: the Draw tab's multiplayer modes, joined with a 5-letter room code.
 //
 //   canvas     Shared Canvas: everyone draws on one board at the same time
-//   grapevine  Grapevine: write a prompt, the next person draws it, the next describes the drawing...
-//   sniff      Sniff It Out: one person draws a secret word, everyone else guesses in the chat
+//   grapevine  Grapevine (Games tab): write a prompt, the next person draws it, the next describes the drawing...
+//              Modes: classic, speed, blind, animation, memory, addon, story (see GV_MODES below)
+//   sniff      Sniff It Out (Games tab): one person draws a secret word, everyone else guesses in the chat
 //   race       Zoomies (Games tab): typing race, everyone types the same passage
 //   wordle     Wordle Vs (Games tab, Wordle Unlimited): up to 8 players, same random word or pick a word for each other
 //
@@ -21,6 +22,15 @@ const WORDLE_MAX = 8;            // Wordle Vs: players in one room
 const WORDLE_BACK_SEC = 60;       // Wordle Vs: how long someone who dropped out mid-game has to come back
 const MAX_POINTS = 400_000;       // shared canvas: total stroke points before the board is full
 const MAX_IMAGE = 600_000;        // grapevine drawing (data: URL characters)
+// Grapevine modes. Each round of a vine is one of these steps:
+//   write     write something to draw            draw      draw the text before it
+//   describe  say what the drawing is            frame     draw the next frame of an animation
+//   copy      redraw a drawing from memory       add       add to the drawing before it
+//   continue  write the next line of a story
+const GV_MODES = ['classic', 'speed', 'blind', 'animation', 'memory', 'addon', 'story'];
+const GV_IMG = new Set(['draw', 'frame', 'copy', 'add']);
+const GV_MAX_FRAMES = 24;         // animation: most frames in one flipbook
+const GV_PEEK_SEC = 6;            // memory: how long the drawing to copy is shown
 const COLORS = ['#e5484d', '#3b82f6', '#22c55e', '#f59e0b', '#a855f7', '#ec4899', '#14b8a6', '#f97316', '#6366f1', '#84cc16', '#06b6d4', '#d8456f', '#8b5cf6', '#eab308', '#10b981', '#ef4444'];
 
 export async function roomsRoute(request, env, path, m, h) {
@@ -83,7 +93,7 @@ export class Room {
     this.chat = [];
     this.strokes = [];           // { id, by, c, s, e, p: [x,y,...], done }
     this.points = 0;
-    this.game = { phase: 'lobby', opts: kind === 'grapevine' ? { drawSec: 90, writeSec: 45 } : kind === 'race' ? { len: 'medium' } : kind === 'wordle' ? { mode: 'same', free: false } : { rounds: 3, drawSec: 80 } };
+    this.game = { phase: 'lobby', opts: kind === 'grapevine' ? cleanOpts('grapevine', {}) : kind === 'race' ? { len: 'medium' } : kind === 'wordle' ? { mode: 'same', free: false } : { rounds: 3, drawSec: 80 } };
     this.colorN = 0;
     this.clearTimers();
   }
@@ -371,18 +381,39 @@ export class Room {
     if (order.length < 2) return this.sys('Grapevine needs at least 2 people.');
     shuffle(order);
     const o = cleanOpts('grapevine', { ...g.opts, ...opts });
-    this.game = { phase: 'play', opts: o, order, round: 0, rounds: order.length, chains: order.map(() => []) };
-    this.sys('Grapevine started! Everyone writes something to draw.');
+    const rounds = o.mode === 'animation' ? Math.min(GV_MAX_FRAMES, Math.max(4, order.length * o.loops)) : order.length;
+    this.game = { phase: 'play', opts: o, order, round: 0, rounds, chains: order.map(() => []) };
+    this.sys({
+      animation: 'Grapevine Animation started! Draw the first frame.',
+      memory: 'Grapevine Memory started! Draw anything you like.',
+      addon: 'Grapevine Add-On started! Start a drawing.',
+      story: 'Grapevine Story started! Write the first line.',
+    }[o.mode] || 'Grapevine started! Everyone writes something to draw.');
     this.gvRound();
   }
 
-  gvKind(r) { return r === 0 ? 'write' : r % 2 ? 'draw' : 'describe'; }
+  gvKind(r) {
+    switch (this.game.opts?.mode) {
+      case 'animation': return 'frame';
+      case 'memory': return r === 0 ? 'draw' : 'copy';
+      case 'addon': return r === 0 ? 'draw' : 'add';
+      case 'story': return r === 0 ? 'write' : 'continue';
+      default: return r === 0 ? 'write' : r % 2 ? 'draw' : 'describe';
+    }
+  }
+
+  gvSecs(kind) {
+    const o = this.game.opts;
+    const speed = o.mode === 'speed';
+    if (GV_IMG.has(kind)) return (speed ? 30 : o.drawSec) + (kind === 'copy' ? GV_PEEK_SEC : 0);
+    return speed ? 20 : o.writeSec;
+  }
 
   gvRound() {
     const g = this.game;
     g.subs = new Map();
     g.forced = false;
-    const secs = this.gvKind(g.round) === 'draw' ? g.opts.drawSec : g.opts.writeSec;
+    const secs = this.gvSecs(this.gvKind(g.round));
     g.deadline = Date.now() + secs * 1000;
     clearTimeout(this.timer);
     this.timer = setTimeout(() => this.gvTimeUp(), secs * 1000 + 500);
@@ -405,7 +436,7 @@ export class Room {
     if (i < 0) return;
     const kind = this.gvKind(g.round);
     let v;
-    if (kind === 'draw') {
+    if (GV_IMG.has(kind)) {
       v = String(msg.v || '');
       if (!/^data:image\/(png|webp|jpeg);base64,/.test(v) || v.length > MAX_IMAGE) return;
     } else {
@@ -435,14 +466,23 @@ export class Room {
     g.order.forEach((pid, i) => {
       const chain = (i - g.round + n * 4) % n;
       let v = g.subs.get(pid);
-      if (v == null) v = kind === 'draw' ? '' : kind === 'write' ? IDEAS[(Math.random() * IDEAS.length) | 0] : '(no answer)';
-      g.chains[chain].push({ by: pid, kind: kind === 'draw' ? 'img' : 'text', v });
+      const prev = g.chains[chain][g.chains[chain].length - 1];
+      if (v == null) {
+        // Nothing sent in time. Animations and add-on drawings carry the last picture forward so they don't break.
+        if (kind === 'frame' || kind === 'add') v = prev?.v || '';
+        else if (GV_IMG.has(kind)) v = '';
+        else if (kind === 'write') v = IDEAS[(Math.random() * IDEAS.length) | 0];
+        else if (kind === 'continue') v = '…';
+        else v = '(no answer)';
+      }
+      g.chains[chain].push({ by: pid, kind: GV_IMG.has(kind) ? 'img' : 'text', v });
     });
     g.round++;
     if (g.round >= g.rounds) {
       clearTimeout(this.timer);
       g.phase = 'reveal';
-      g.rv = { chain: 0, step: 0 };
+      // Animations are shown a whole flipbook at a time.
+      g.rv = { chain: 0, step: g.opts.mode === 'animation' ? g.chains[0].length - 1 : 0 };
       this.sys('Time for the reveal!');
       this.sendGame();
       return;
@@ -457,8 +497,11 @@ export class Room {
     if (g.rv.step < chain.length - 1) g.rv.step++;
     else if (g.rv.chain < g.chains.length - 1) g.rv = { chain: g.rv.chain + 1, step: 0 };
     else { g.phase = 'done'; this.sendGame(); return; }
-    const e = g.chains[g.rv.chain][g.rv.step];
-    this.bc({ t: 'rv', chain: g.rv.chain, step: g.rv.step, owner: g.chains[g.rv.chain][0].by, e });
+    const c = g.chains[g.rv.chain], owner = c[0].by;
+    // Animations: send every frame of the next flipbook, one message each.
+    const last = g.opts.mode === 'animation' ? c.length - 1 : g.rv.step;
+    for (let s = g.rv.step; s <= last; s++) this.bc({ t: 'rv', chain: g.rv.chain, step: s, owner, e: c[s], last: s === last });
+    g.rv.step = last;
   }
 
   gvView(pid) {
@@ -469,7 +512,7 @@ export class Room {
     if (g.phase === 'play') {
       const n = g.order.length, i = g.order.indexOf(pid);
       const kind = this.gvKind(g.round);
-      Object.assign(base, { round: g.round, rounds: g.rounds, kind, deadline: g.deadline, done: g.subs.size, total: n, ids: [...g.subs.keys()] });
+      Object.assign(base, { round: g.round, rounds: g.rounds, kind, deadline: g.deadline, done: g.subs.size, total: n, ids: [...g.subs.keys()], peek: kind === 'copy' ? GV_PEEK_SEC : 0 });
       if (i >= 0) {
         const chain = (i - g.round + n * 4) % n;
         base.mine = { chain, prev: g.round ? g.chains[chain][g.round - 1] : null, sent: g.subs.get(pid) ?? null };
@@ -481,6 +524,7 @@ export class Room {
     base.chains = g.chains.slice(0, upto).map((c, ci) => (g.phase === 'reveal' && ci === g.rv.chain ? c.slice(0, g.rv.step + 1) : c));
     base.rv = g.rv;
     base.total = g.chains.length;
+    base.rounds = g.rounds;
     return base;
   }
 
@@ -914,7 +958,10 @@ function cleanPts(a) {
 }
 function pickFrom(v, list, def) { v = Number(v); return list.includes(v) ? v : def; }
 function cleanOpts(kind, o) {
-  if (kind === 'grapevine') return { drawSec: pickFrom(o.drawSec, [60, 90, 120, 180], 90), writeSec: pickFrom(o.writeSec, [30, 45, 60, 90], 45) };
+  if (kind === 'grapevine') {
+    const mode = GV_MODES.includes(o.mode) ? o.mode : 'classic';
+    return { mode, drawSec: pickFrom(o.drawSec, [20, 30, 60, 90, 120, 180], mode === 'animation' ? 30 : 90), writeSec: pickFrom(o.writeSec, [30, 45, 60, 90], 45), loops: pickFrom(o.loops, [1, 2, 3], 2) };
+  }
   if (kind === 'race') return { len: RACE_LEN[o.len] ? o.len : 'medium' };
   if (kind === 'wordle') return { mode: o.mode === 'pick' ? 'pick' : 'same', free: o.free === true };
   return { rounds: pickFrom(o.rounds, [1, 2, 3, 4, 5], 3), drawSec: pickFrom(o.drawSec, [60, 80, 100, 120], 80) };

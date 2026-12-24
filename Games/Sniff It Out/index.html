@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sniff It Out</title>
+<!-- Sniff It Out: a draw-and-guess party game for WineDog. Rooms run on the Worker (worker/src/rooms.js, kind "sniff"). -->
+<script src="/assets/config.js"></script>
+<link rel="stylesheet" href="/assets/draw/party.css">
+<style>
+  :root {
+    --bg: #0f766e; --ink: #1a1a1a; --card: #fff; --card2: #f2f2f2; --accent: #ff9f1c; --accent-ink: #1a1a1a;
+    --muted: #6b6b6b; --line: #d6d6d6; --head: "WD Bungee", "Arial Black", Impact, sans-serif;
+  }
+  body {
+    background-color: var(--bg);
+    background-image:
+      radial-gradient(ellipse at 50% -20%, rgba(255,255,255,.18), transparent 60%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cg fill='%23ffffff' fill-opacity='.08'%3E%3Cellipse cx='30' cy='36' rx='9' ry='8'/%3E%3Ccircle cx='19' cy='24' r='4'/%3E%3Ccircle cx='27' cy='19' r='4'/%3E%3Ccircle cx='36' cy='20' r='4'/%3E%3Ccircle cx='43' cy='27' r='4'/%3E%3Cellipse cx='100' cy='106' rx='9' ry='8'/%3E%3Ccircle cx='89' cy='94' r='4'/%3E%3Ccircle cx='97' cy='89' r='4'/%3E%3Ccircle cx='106' cy='90' r='4'/%3E%3Ccircle cx='113' cy='97' r='4'/%3E%3C/g%3E%3C/svg%3E");
+  }
+  #app { height: 100%; display: flex; flex-direction: column; }
+
+  /* logo: each letter its own color */
+  .sn-logo { font-family: var(--head); font-size: 44px; line-height: 1; display: inline-flex; justify-content: center; gap: 1px; }
+  .sn-logo i { font-style: normal; display: inline-block; text-shadow: 0 4px 0 var(--ink), 3px 0 0 var(--ink), -3px 0 0 var(--ink), 0 -3px 0 var(--ink), 3px 4px 0 var(--ink), -3px 4px 0 var(--ink); animation: snBob 2.4s ease-in-out infinite; }
+  .sn-logo i.sp { width: .35em; }
+  @keyframes snBob { 50% { transform: translateY(-3px) rotate(-3deg); } }
+  .lv-gate-card .sn-logo { font-size: 40px; }
+  .sn-room .lv-top .sn-logo { font-size: 24px; }
+  .sn-room .lv-top .sn-logo i { text-shadow: 0 3px 0 var(--ink), 2px 0 0 var(--ink), -2px 0 0 var(--ink), 0 -2px 0 var(--ink), 2px 3px 0 var(--ink), -2px 3px 0 var(--ink); animation: none; }
+
+  .sn-room { flex: 1; min-height: 0; display: flex; flex-direction: column; max-width: 1400px; width: 100%; margin: 0 auto; }
+  .sn-room > .lv-top { color: #fff; }
+  .sn-room > .lv-top > h2 { display: none; }
+
+  /* the bar above the board: clock, round, word */
+  .sn-bar { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; margin: 0 14px 10px; padding: 6px 12px; background: var(--card); border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 5px 0 rgba(0,0,0,.25); min-height: 58px; }
+  .sn-clockwrap { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 14px; }
+  .sn-clockwrap .lv-clock { border-radius: 50%; width: 46px; height: 46px; min-width: 0; padding: 0; display: grid; place-items: center; font-size: 15px; background: #fff7e6; }
+  .sn-word { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; font-weight: 800; text-align: center; }
+  .sn-word .lbl { font-size: 12px; font-weight: 900; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  .sn-answer { font-size: 24px; font-weight: 900; letter-spacing: .04em; text-transform: capitalize; }
+  .sn-mask { display: inline-flex; gap: 6px; }
+  .sn-mask i { width: 20px; height: 30px; border-bottom: 4px solid var(--ink); font: 900 22px ui-monospace, monospace; font-style: normal; text-align: center; text-transform: lowercase; }
+  .sn-mask i.sp { border: 0; width: 12px; }
+  .sn-mask i.shown { color: #0f766e; }
+  .sn-len { font-size: 13px; color: var(--muted); }
+
+  .sn-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 230px 1fr 290px; gap: 12px; padding: 0 14px 14px; }
+  .sn-panel { background: var(--card); border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 5px 0 rgba(0,0,0,.25); display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+
+  /* scores */
+  .sn-scores { overflow-y: auto; display: flex; flex-direction: column; }
+  .sn-row { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-bottom: 2px solid var(--card2); }
+  .sn-row:nth-child(even) { background: #fafafa; }
+  .sn-row.me .sn-name b { color: #0f766e; }
+  .sn-row.got { background: #dcfce7 !important; }
+  .sn-row.drawing { background: #fff1d6 !important; }
+  .sn-row.off { opacity: .45; }
+  .sn-rank { font-weight: 900; font-size: 14px; width: 26px; }
+  .sn-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .sn-name b { font-size: 14px; font-weight: 900; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sn-name small { font-size: 12px; font-weight: 700; color: var(--muted); }
+  .sn-pen { font-size: 18px; }
+
+  /* board */
+  .sn-center { min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+  .sn-stagecard { flex: 1; min-height: 240px; position: relative; background: var(--card); border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 5px 0 rgba(0,0,0,.25); overflow: hidden; display: flex; }
+  .sn-stagecard .lv-stage { flex: 1; }
+  .sn-toolcard { background: var(--card); border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 5px 0 rgba(0,0,0,.25); }
+  .sn-toolcard .sc-bar { justify-content: center; }
+  .sn-overlay { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; padding: 16px; background: rgba(15,30,28,.62); overflow-y: auto; }
+  .sn-card { width: min(440px, 100%); background: #fff; border: 3px solid var(--ink); border-radius: 22px; box-shadow: 0 8px 0 rgba(0,0,0,.3); padding: 22px; display: flex; flex-direction: column; gap: 12px; text-align: center; animation: snIn .35s cubic-bezier(.2,1.4,.4,1); }
+  @keyframes snIn { from { opacity: 0; transform: scale(.9); } }
+  .sn-card h2 { font-family: var(--head); font-weight: 400; font-size: 24px; line-height: 1.1; }
+  .sn-card > p { margin: 0; font-weight: 700; color: var(--muted); }
+  .sn-card label { font-weight: 900; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); text-align: left; margin-bottom: -6px; }
+  .sn-card > .lv-av { margin: 0 auto; font-size: 22px; border: 3px solid var(--ink); }
+  .sn-choices { display: flex; flex-direction: column; gap: 10px; }
+  .sn-choices button { font-size: 19px; text-transform: capitalize; }
+  .sn-big { font-size: 34px !important; text-transform: capitalize; color: #0f766e; }
+  .sn-gains { display: flex; flex-direction: column; gap: 5px; font-weight: 800; }
+  .sn-gains div { display: flex; justify-content: space-between; padding: 6px 12px; background: var(--card2); border-radius: 10px; }
+  .sn-gains b { color: #16a34a; }
+  .sn-podium { display: flex; align-items: flex-end; justify-content: center; gap: 8px; }
+  .sn-pod { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 8px; border: 3px solid var(--ink); border-bottom: 0; border-radius: 14px 14px 0 0; background: var(--card2); width: 112px; }
+  .sn-pod b { font-size: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sn-pod small { color: var(--muted); font-weight: 700; font-size: 12px; }
+  .sn-pod.p1 { order: 2; padding-top: 22px; padding-bottom: 30px; background: #ffe08a; }
+  .sn-pod.p2 { order: 1; padding-bottom: 18px; background: #e5e7eb; }
+  .sn-pod.p3 { order: 3; background: #fcd9b6; }
+  .sn-medal { font-size: 26px; }
+  .sn-rest { margin: 0; text-align: left; font-weight: 700; color: var(--muted); }
+
+  /* chat */
+  .sn-panel .lv-chat-list .lv-msg:nth-child(even) { background: #f6f6f6; }
+  .sn-panel .lv-chat-form { border-top: 3px solid var(--ink); }
+
+  @media (max-width: 1100px) { .sn-body { grid-template-columns: 180px 1fr 240px; } }
+  @media (max-width: 820px) {
+    body { overflow: auto; }
+    .sn-body { grid-template-columns: 1fr; }
+    .sn-left { max-height: 120px; }
+    .sn-scores { flex-direction: row; overflow-x: auto; }
+    .sn-row { flex: none; border-bottom: 0; }
+    .sn-right { height: 260px; }
+    .sn-stagecard { min-height: 50vh; }
+    .sn-bar { grid-template-columns: auto 1fr; }
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="/assets/draw/party.js"></script>
+<script src="/assets/draw/live.js"></script>
+<script src="sniff.js"></script>
+</body>
+</html>
